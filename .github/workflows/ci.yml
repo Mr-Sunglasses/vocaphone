@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: VocaHQ/vocaphone
-          ref: 5c81a7babc87dff2de19fc6702013c22a5df254d
+          ref: 442e4c1ecec45b7a8779cf91c14a0b948665c9b3
           path: .ci-policy
           persist-credentials: false
       - id: scope
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: VocaHQ/vocaphone
-          ref: 5c81a7babc87dff2de19fc6702013c22a5df254d
+          ref: 442e4c1ecec45b7a8779cf91c14a0b948665c9b3
           persist-credentials: false
       - env:
           NEEDS: ${{ toJSON(needs) }}
