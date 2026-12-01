@@ -385,7 +385,11 @@ where it does:
    ("of" in "Bank of America") are not kept. Fails safe to the text it was given. See
    [tools/grammar-eval](../tools/grammar-eval/README.md) for the recipe.
 5. **Style**, for on-device transcripts only: a gateway has already styled its
-   own.
+   own. A capital is never added after a full stop that belongs to its word:
+   "etc.", "vs.", "approx.", titles such as "Dr.", initialisms such as "p.m."
+   and "e.g.", and an ellipsis (`SentenceAbbreviations`); a capital the engine
+   wrote there stays. Gateway text in English gets one thing from this stage:
+   the pronoun "I" (`PronounCasing`), except in Raw and Very casual.
 6. **Replacements, then custom vocabulary, then the terms from around the
    cursor** (exact letter matches only). Not for Raw. See below.
 7. **Spoken emoji**, when on. Not for Raw.

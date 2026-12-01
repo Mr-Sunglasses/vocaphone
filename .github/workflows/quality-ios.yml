@@ -8,6 +8,8 @@ on:
       # The word lists and emoji suggestions both keyboards ship are read by
       # this suite, so a change to them has to run it.
       - 'assets/keyboard/**'
+      # Dictation fixtures both apps' transcript tests read.
+      - 'assets/dictation/**'
       # Prose next to the code it documents cannot break the build, and macOS
       # minutes bill at ten times the Linux rate.
       - '!ios/**.md'

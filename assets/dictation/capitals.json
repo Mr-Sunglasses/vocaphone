@@ -1,0 +1,279 @@
+{
+  "about": [
+    "Sentence capitals and the pronoun I in finished dictation. Read by",
+    "DictationCapitalsFixtureTests.swift (iOS) and DictationCapitalsFixtureTest.kt",
+    "(Android), so both ports give the same text. Seeded from VocaMac's",
+    "SentenceAbbreviationsTests, PronounCasingTests and english-formatting.jsonl.",
+    "nonTerminal: SentenceAbbreviations.isNonTerminal(word).",
+    "pronoun: PronounCasing.capitalizingPronoun(text).",
+    "finished: DictatedTranscript.finished(raw, style, language, styledUpstream,",
+    "repairSpeech) for each style in expected; numbers, emoji, vocabulary and",
+    "snippets off. styledUpstream true is the gateway route: raw is what the",
+    "gateway returned, already styled. language defaults to en, styledUpstream",
+    "and repairSpeech to false."
+  ],
+  "nonTerminal": [
+    {"word": "p.m.", "expected": true},
+    {"word": "e.g.", "expected": true},
+    {"word": "etc.", "expected": true},
+    {"word": "Dr.", "expected": true},
+    {"word": "U.S.", "expected": true},
+    {"word": "wait...", "expected": true},
+    {"word": "(i.e.", "expected": true},
+    {"word": "vs.", "expected": true},
+    {"word": "approx.", "expected": true},
+    {"word": "“etc.", "expected": true},
+    {"word": "done.", "expected": false},
+    {"word": "am.", "expected": false},
+    {"word": "No.", "expected": false},
+    {"word": "min.", "expected": false},
+    {"word": "it!", "expected": false},
+    {"word": "U.S", "expected": false},
+    {"word": "Inc.", "expected": false},
+    {"word": "5.", "expected": false},
+    {"word": ".", "expected": false}
+  ],
+  "pronoun": [
+    {"text": "i think i'll go, and i’m sure i've said i'd come", "expected": "I think I'll go, and I’m sure I've said I'd come"},
+    {"text": "you and i.", "expected": "you and I."},
+    {"text": "i.e. the rest", "expected": "i.e. the rest"},
+    {"text": "i) first item", "expected": "i) first item"},
+    {"text": "src/i and i_count", "expected": "src/i and i_count"},
+    {"text": "the i-th element", "expected": "the i-th element"},
+    {"text": "iPhone and wifi", "expected": "iPhone and wifi"},
+    {"text": "Is it in?", "expected": "Is it in?"}
+  ],
+  "finished": [
+    {
+      "name": "no capital after p.m. (VocaMac fixture)",
+      "raw": "meet at 5 p.m. and then we leave",
+      "expected": {
+        "clean": "meet at 5 p.m. and then we leave.",
+        "formal": "Meet at 5 p.m. and then we leave.",
+        "casual": "Meet at 5 p.m. and then we leave",
+        "excited": "Meet at 5 p.m. and then we leave!"
+      }
+    },
+    {
+      "name": "no capital after e.g. (VocaMac fixture)",
+      "raw": "use a linter, e.g. the one we picked",
+      "expected": {
+        "formal": "Use a linter, e.g. the one we picked.",
+        "casual": "Use a linter, e.g. the one we picked",
+        "excited": "Use a linter, e.g. the one we picked!"
+      }
+    },
+    {
+      "name": "no capital after an ellipsis (VocaMac fixture)",
+      "raw": "wait... maybe we should not",
+      "expected": {
+        "clean": "wait... maybe we should not.",
+        "formal": "Wait... maybe we should not.",
+        "casual": "Wait... maybe we should not",
+        "excited": "Wait... maybe we should not!"
+      }
+    },
+    {
+      "name": "no capital after etc.",
+      "raw": "we bought apples, pears, etc. and then we left",
+      "expected": {
+        "clean": "we bought apples, pears, etc. and then we left.",
+        "formal": "We bought apples, pears, etc. and then we left.",
+        "casual": "We bought apples, pears, etc. and then we left",
+        "very_casual": "we bought apples, pears, etc. and then we left",
+        "excited": "We bought apples, pears, etc. and then we left!"
+      }
+    },
+    {
+      "name": "no capital after vs.",
+      "raw": "it is tabs vs. spaces again",
+      "expected": {
+        "formal": "It is tabs vs. spaces again.",
+        "casual": "It is tabs vs. spaces again",
+        "excited": "It is tabs vs. spaces again!"
+      }
+    },
+    {
+      "name": "no capital after approx.",
+      "raw": "the file is approx. two megabytes",
+      "expected": {
+        "formal": "The file is approx. two megabytes.",
+        "casual": "The file is approx. two megabytes",
+        "excited": "The file is approx. two megabytes!"
+      }
+    },
+    {
+      "name": "an abbreviation that ends the dictation keeps its dot",
+      "raw": "bring apples, pears, etc.",
+      "expected": {
+        "clean": "bring apples, pears, etc.",
+        "formal": "Bring apples, pears, etc.",
+        "casual": "Bring apples, pears, etc."
+      }
+    },
+    {
+      "name": "a capital the engine wrote after p.m. stays",
+      "raw": "we left at 5 p.m. Then it rained",
+      "expected": {
+        "clean": "we left at 5 p.m. Then it rained.",
+        "formal": "We left at 5 p.m. Then it rained.",
+        "casual": "We left at 5 p.m. Then it rained"
+      }
+    },
+    {
+      "name": "a capital the engine wrote after etc. stays, and is a sentence break",
+      "raw": "we bought pears, etc. Then we left",
+      "expected": {
+        "formal": "We bought pears, etc. Then we left.",
+        "casual": "We bought pears, etc. Then we left",
+        "very_casual": "we bought pears, etc., then we left",
+        "excited": "We bought pears, etc.! Then we left!"
+      }
+    },
+    {
+      "name": "the pronoun I after etc. is a sentence break",
+      "raw": "we bought pears, etc. I left early",
+      "expected": {
+        "excited": "We bought pears, etc.! I left early!"
+      }
+    },
+    {
+      "name": "a name after etc. is not a sentence break",
+      "raw": "we invited Tom, Ann, etc. Sarah left early",
+      "expected": {
+        "formal": "We invited Tom, Ann, etc. Sarah left early.",
+        "excited": "We invited Tom, Ann, etc. Sarah left early!"
+      }
+    },
+    {
+      "name": "a title is never a sentence break",
+      "raw": "ask Dr. Who is on call",
+      "expected": {
+        "excited": "Ask Dr. Who is on call!"
+      }
+    },
+    {
+      "name": "names after an initialism keep their capitals",
+      "raw": "we work in the U.S. with Sarah Jane Smith",
+      "expected": {
+        "clean": "we work in the U.S. with Sarah Jane Smith.",
+        "formal": "We work in the U.S. with Sarah Jane Smith.",
+        "casual": "We work in the U.S. with Sarah Jane Smith"
+      }
+    },
+    {
+      "name": "real stops still capitalize",
+      "raw": "it is done. now ship it",
+      "expected": {
+        "formal": "It is done. Now ship it.",
+        "casual": "It is done. Now ship it",
+        "excited": "It is done! Now ship it!"
+      }
+    },
+    {
+      "name": "a word that only looks like an abbreviation ends its sentence",
+      "raw": "he said no. then he left at 9 am. we stayed",
+      "expected": {
+        "formal": "He said no. Then he left at 9 am. We stayed."
+      }
+    },
+    {
+      "name": "I am. You are (VocaMac fixture)",
+      "raw": "I am. you are",
+      "expected": {
+        "formal": "I am. You are."
+      }
+    },
+    {
+      "name": "title and real sentence end kept (VocaMac fixture)",
+      "raw": "Ask Dr. Patel. Then ship it.",
+      "expected": {
+        "clean": "Ask Dr. Patel. Then ship it.",
+        "formal": "Ask Dr. Patel. Then ship it.",
+        "casual": "Ask Dr. Patel. Then ship it"
+      }
+    },
+    {
+      "name": "question stays (VocaMac fixture)",
+      "raw": "Okay. Which one do you want?",
+      "expected": {
+        "clean": "Okay. Which one do you want?",
+        "formal": "Okay. Which one do you want?",
+        "excited": "Okay! Which one do you want?"
+      }
+    },
+    {
+      "name": "pronoun I on device (VocaMac fixture)",
+      "raw": "i think i'll ship it today",
+      "expected": {
+        "clean": "I think I'll ship it today.",
+        "formal": "I think I'll ship it today.",
+        "casual": "I think I'll ship it today",
+        "very_casual": "i think i'll ship it today",
+        "excited": "I think I'll ship it today!",
+        "raw": "i think i'll ship it today"
+      }
+    },
+    {
+      "name": "pronoun I on gateway-styled text",
+      "raw": "I think i'll ship it today and i'm sure.",
+      "styledUpstream": true,
+      "expected": {
+        "formal": "I think I'll ship it today and I'm sure.",
+        "excited": "I think I'll ship it today and I'm sure."
+      }
+    },
+    {
+      "name": "pronoun I on gateway Clean text, which has no sentence capitals",
+      "raw": "yesterday i said i'd call you.",
+      "styledUpstream": true,
+      "expected": {
+        "clean": "yesterday I said I'd call you.",
+        "casual": "yesterday I said I'd call you."
+      }
+    },
+    {
+      "name": "pronoun I on gateway text in Automatic, English by its words",
+      "raw": "Yes i know that we should do it.",
+      "language": "auto",
+      "styledUpstream": true,
+      "expected": {
+        "formal": "Yes I know that we should do it."
+      }
+    },
+    {
+      "name": "gateway Raw and Very casual keep their lowercase i",
+      "raw": "i think so",
+      "styledUpstream": true,
+      "expected": {
+        "raw": "i think so",
+        "very_casual": "i think so"
+      }
+    },
+    {
+      "name": "gateway text in another language keeps its i",
+      "raw": "Ho visto i ragazzi.",
+      "language": "it",
+      "styledUpstream": true,
+      "expected": {
+        "formal": "Ho visto i ragazzi."
+      }
+    },
+    {
+      "name": "gateway text: an address keeps its i",
+      "raw": "Write to i@example.com and i will answer.",
+      "styledUpstream": true,
+      "expected": {
+        "formal": "Write to i@example.com and I will answer."
+      }
+    },
+    {
+      "name": "with Clean up speech on",
+      "raw": "um we bought pears, etc. and then i left",
+      "repairSpeech": true,
+      "expected": {
+        "formal": "We bought pears, etc. and then I left."
+      }
+    }
+  ]
+}

@@ -24,7 +24,7 @@ object TranscriptStyler {
         // acronyms stay.
         val flattened = when (style) {
             WritingStyle.RAW, WritingStyle.VERY_CASUAL -> normalized
-            else -> flattenModelCaps(normalized, punctuation)
+            else -> flattenModelCaps(normalized, punctuation, spans)
         }
         val result = when (style) {
             WritingStyle.CLEAN -> ensureTerminator(flattened, punctuation, spans)
@@ -105,6 +105,12 @@ object TranscriptStyler {
         val isWord: Boolean = false,
         val shape: Shape = Shape.LOWER,
         val opensSentence: Boolean = false,
+        /**
+         * The word right after a masked span that ends in a full stop ("5 p.m.
+         * Then"): a capital the engine wrote there is kept, as at a sentence
+         * start, without starting a new sentence for the counts.
+         */
+        val afterDottedSpan: Boolean = false,
     )
 
     /**
@@ -150,8 +156,12 @@ object TranscriptStyler {
      * "GraphQL", "iPhone", "NASA", and the pronoun "I" always stay; a longer
      * ALL-CAPS word is the model shouting and is flattened.
      */
-    private fun flattenModelCaps(text: String, punctuation: SentencePunctuation): String {
-        val tokens = tokenize(text, punctuation)
+    private fun flattenModelCaps(
+        text: String,
+        punctuation: SentencePunctuation,
+        spans: ProtectedSpans,
+    ): String {
+        val tokens = tokenize(text, punctuation, spans)
         val sentenceCount = (tokens.lastOrNull()?.sentence ?: 0) + 1
         val eligible = IntArray(sentenceCount)
         val titled = IntArray(sentenceCount)
@@ -206,7 +216,7 @@ object TranscriptStyler {
                 Shape.TITLE -> {
                     val flatten = when {
                         titleCased[token.sentence] -> true
-                        token.opensSentence -> false
+                        token.opensSentence || token.afterDottedSpan -> false
                         functionKey(token.text) !in FUNCTION_WORDS -> false
                         // An opening word is capitalized anyway, so it vouches
                         // for a name only when it could start one ("Doctor Who
@@ -235,10 +245,15 @@ object TranscriptStyler {
 
     private fun functionKey(token: String): String = token.lowercase().replace('’', '\'')
 
-    private fun tokenize(text: String, punctuation: SentencePunctuation): List<Token> {
+    private fun tokenize(
+        text: String,
+        punctuation: SentencePunctuation,
+        spans: ProtectedSpans,
+    ): List<Token> {
         val tokens = mutableListOf<Token>()
         var sentence = 0
         var opensSentence = true
+        var afterDottedSpan = false
         var index = 0
         while (index < text.length) {
             // Copy a protected span whole: flatten would lowercase the digits
@@ -246,8 +261,12 @@ object TranscriptStyler {
             if (text[index] == ProtectedSpans.OPEN) {
                 val end = text.indexOf(ProtectedSpans.CLOSE, index)
                 if (end >= 0) {
-                    tokens += Token(text.substring(index, end + 1), sentence)
+                    val placeholder = text.substring(index, end + 1)
+                    tokens += Token(placeholder, sentence)
                     opensSentence = false
+                    // "5 p.m. Then it rained": the masked text hides that dot,
+                    // so ask what the span stands for.
+                    afterDottedSpan = spans.endsInFullStop(placeholder)
                     index = end + 1
                     continue
                 }
@@ -268,10 +287,13 @@ object TranscriptStyler {
                     isWord = true,
                     shape = shapeOf(word),
                     opensSentence = opensSentence,
+                    afterDottedSpan = afterDottedSpan,
                 )
                 opensSentence = false
+                afterDottedSpan = false
             } else {
                 tokens += Token(character.toString(), sentence)
+                if (!character.isWhitespace()) afterDottedSpan = false
                 if (character in punctuation.terminators) {
                     sentence++
                     opensSentence = true
@@ -307,27 +329,62 @@ object TranscriptStyler {
         return contracted && rest in setOf("m", "ll", "d", "ve", "re", "s")
     }
 
+    /**
+     * A capital after each sentence end, but not after a full stop that belongs
+     * to its word ("etc.", "Dr.", "wait..."): see [SentenceAbbreviations].
+     */
     private fun capitalizeSentenceStarts(
         text: String,
         punctuation: SentencePunctuation,
     ): String {
         val result = StringBuilder(text.length)
         var capitalize = true
-        text.forEach { character ->
+        text.forEachIndexed { index, character ->
             if (capitalize && character.isLetter()) {
                 result.append(character.uppercaseChar())
                 capitalize = false
             } else {
                 result.append(character)
             }
-            if (character in punctuation.terminators) capitalize = true
+            if (character in punctuation.terminators) {
+                capitalize = !endsInAbbreviation(text, index)
+            }
         }
         return result.toString()
     }
 
+    /** Whether the character at [index] is a full stop that belongs to its word. */
+    private fun endsInAbbreviation(text: String, index: Int): Boolean =
+        text[index] == '.' && SentenceAbbreviations.isNonTerminal(text, endingAt = index)
+
+    /**
+     * Whether the sentence goes on after the abbreviation whose full stop is at
+     * [index]. It does after a title ("Dr. Patel") and before a lowercase word
+     * ("etc. and then"). Before a capital it ends only when the engine
+     * capitalized a word that opens sentences ("etc. Then we left"), not a word
+     * that may be a name ("etc. Sarah left").
+     */
+    private fun continuesAfterAbbreviation(text: String, index: Int): Boolean {
+        if (!endsInAbbreviation(text, index)) return false
+        if (SentenceAbbreviations.isTitle(text, endingAt = index)) return true
+        var start = index + 1
+        while (start < text.length && text[start].isWhitespace()) start++
+        var end = start
+        while (end < text.length && (text[end].isLetter() || text[end] == '\'' || text[end] == '’')) end++
+        if (end == start || !text[start].isUpperCase()) return true
+        val word = text.substring(start, end)
+        val key = functionKey(word)
+        return !(key in FUNCTION_WORDS || key in DISCOURSE_OPENERS || isPronounI(word))
+    }
+
     private fun casual(text: String, punctuation: SentencePunctuation): String {
         val capitalized = capitalizeSentenceStarts(text, punctuation)
-        if (punctuation.terminator.isEmpty() || capitalized.endsWith("..")) return capitalized
+        // "etc." keeps its dot, as an ellipsis does.
+        if (punctuation.terminator.isEmpty() || capitalized.isEmpty() ||
+            endsInAbbreviation(capitalized, capitalized.lastIndex)
+        ) {
+            return capitalized
+        }
         return if (capitalized.endsWith(punctuation.terminator)) {
             capitalized.dropLast(punctuation.terminator.length)
         } else {
@@ -348,7 +405,8 @@ object TranscriptStyler {
                 )
             val next = text.getOrNull(index + 1)
             val boundary = character in punctuation.terminators &&
-                !ellipsis && (next == null || next.isWhitespace() || punctuation.join.isEmpty())
+                !ellipsis && !continuesAfterAbbreviation(text, index) &&
+                (next == null || next.isWhitespace() || punctuation.join.isEmpty())
             if (boundary) {
                 result += text.substring(start, index + 1)
                 start = index + 1
@@ -369,7 +427,8 @@ object TranscriptStyler {
         val body = sentence.trim()
         if (body.isEmpty()) return "" to ""
         val last = body.last()
-        if (last in punctuation.terminators && !(last == '.' && body.endsWith(".."))) {
+        // An ellipsis or an abbreviation keeps its dots: "etc.," and "etc.!".
+        if (last in punctuation.terminators && !(last == '.' && endsInAbbreviation(body, body.lastIndex))) {
             return body.dropLast(1) to last.toString()
         }
         return body to ""

@@ -30,6 +30,9 @@ package com.vocahq.vocaphone.core
  * 5. Style — but only for transcripts produced on this device. A gateway has
  *    already applied the writing style the session asked for, and applying it
  *    twice is how "Hello." becomes "Hello.." on one route and not the other.
+ *    Gateway text gets one thing from this step: the English pronoun "I"
+ *    ([PronounCasing]), which the gateway's styles do not write and the
+ *    on-device styler does. Not for `RAW` or `VERY_CASUAL`, which keep "i".
  * 6. Custom vocabulary — after styling, so the user's own capitalization of a
  *    name is the last word on it; before spoken emoji and digits. Every route,
  *    because only Whisper can be prompted with the list. Never for `RAW`. The
@@ -83,7 +86,13 @@ object DictatedTranscript {
         } else {
             repaired
         }
-        val styled = if (styledUpstream) corrected else TranscriptStyler.apply(corrected, style, language)
+        val styled = when {
+            !styledUpstream -> TranscriptStyler.apply(corrected, style, language)
+            style != WritingStyle.RAW && style != WritingStyle.VERY_CASUAL &&
+                TranscriptRepair.isEnglish(corrected, language, isDictionaryWord) ->
+                PronounCasing.capitalizingPronoun(corrected)
+            else -> corrected
+        }
         // Never for RAW, on the same grounds as repair: raw promises the
         // model's own output, and a glyph is not something the model said.
         val spelled = if (style != WritingStyle.RAW) {

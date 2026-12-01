@@ -217,6 +217,11 @@ enum SentenceBoundary {
     ]
     // Not "no": "I said no. We" is far commoner than "No. 5", and a sentence
     // that does not get its capital is the worse mistake.
+    //
+    // Dictation has its own, shorter list (`SentenceAbbreviations`): it leaves
+    // out "inc", "co", "p" and the others that often do end a sentence,
+    // because a typist presses Shift for a missed capital and nobody is there
+    // to correct a dictation as it is written.
 
     /// Whether the text before the cursor genuinely ends a sentence.
     static func endsSentence(_ before: String) -> Bool {

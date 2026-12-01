@@ -11,6 +11,11 @@ import java.util.Locale
 internal object SentenceBoundary {
     /**
      * Not "no": "No. 5" is rare next to a sentence that ends in "no".
+     *
+     * Dictation has its own, shorter list ([com.vocahq.vocaphone.core.SentenceAbbreviations]):
+     * it leaves out "inc", "co", "p" and the others that often do end a
+     * sentence, because a typist presses Shift for a missed capital and nobody
+     * is there to correct a dictation as it is written.
      */
     val ABBREVIATIONS: Set<String> = setOf(
         "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st",
