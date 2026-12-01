@@ -47,6 +47,21 @@ object ImeInputPolicy {
             !FieldClassifier.matchesSensitiveName(fieldName)
     }
 
+    /**
+     * Whether inserting a dictation here may read up to 200 characters before
+     * the cursor and 8 after it to fit the dictation to its sentence
+     * ([InsertionFit]): where [allowsContextRead] allows, and only with Use
+     * nearby text ([useNearbyText]) on. Otherwise the keyboard reads one
+     * character either side, for spacing, and the dictation is a new sentence.
+     */
+    fun allowsInsertionContextRead(
+        inputType: Int,
+        imeOptions: Int,
+        hintText: CharSequence?,
+        fieldName: String?,
+        useNearbyText: Boolean,
+    ): Boolean = useNearbyText && allowsContextRead(inputType, imeOptions, hintText, fieldName)
+
     /** Used only to explain why the mic is hidden. Suggestions also stay off here. */
     fun isSensitive(inputType: Int): Boolean {
         val inputClass = inputType and InputType.TYPE_MASK_CLASS

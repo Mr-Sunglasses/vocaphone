@@ -41,16 +41,31 @@ object TextInsertion {
     /**
      * Splices [transcript] over the selection, adding the spacing a person would
      * have typed. Returns `null` when the transcript is blank or the selection is
-     * not a range inside [existing].
+     * not a range inside [existing]. With [fit], the words are fitted to the
+     * sentence they land in from the same window the keyboard reads
+     * ([InsertionFit.BEFORE_LENGTH] before, [InsertionFit.AFTER_LENGTH] after).
      */
-    fun plan(existing: String, selectionStart: Int, selectionEnd: Int, transcript: String): Plan? {
+    fun plan(
+        existing: String,
+        selectionStart: Int,
+        selectionEnd: Int,
+        transcript: String,
+        field: InsertionFit.Field = InsertionFit.Field.UNKNOWN,
+        fit: InsertionFit.Style? = null,
+    ): Plan? {
         val start = minOf(selectionStart, selectionEnd)
         val end = maxOf(selectionStart, selectionEnd)
         if (start < 0 || end > existing.length) return null
 
         val before = existing.substring(0, start)
         val after = existing.substring(end)
-        val prepared = preparedTranscript(transcript, before, after)
+        val prepared = preparedTranscript(
+            transcript,
+            before.takeLast(InsertionFit.BEFORE_LENGTH),
+            after.take(InsertionFit.AFTER_LENGTH),
+            field,
+            fit,
+        )
         if (prepared.isEmpty()) return null
 
         return Plan(before + prepared + after, prepared, start)
@@ -59,17 +74,30 @@ object TextInsertion {
     /**
      * Mirrors the iOS spacing rule: separate the transcript from adjacent words,
      * but never from punctuation the user is dictating into.
+     *
+     * With [fit], the words are fitted to the sentence they land in first
+     * ([InsertionFit]): mid-sentence "That" becomes "that", and a full stop
+     * before text that goes on in lowercase goes. [before] and [after] null
+     * means the field would not say: a new sentence, spaced as an empty field.
      */
-    fun preparedTranscript(transcript: String, before: String, after: String): String {
+    fun preparedTranscript(
+        transcript: String,
+        before: String?,
+        after: String?,
+        field: InsertionFit.Field = InsertionFit.Field.UNKNOWN,
+        fit: InsertionFit.Style? = null,
+    ): String {
         var result = transcript.trim()
         if (result.isEmpty()) return result
+        if (fit != null) result = InsertionFit.fit(result, before, after, field, fit)
+        if (result.isEmpty()) return result
 
-        val previous = before.lastOrNull()
+        val previous = before?.lastOrNull()
         if (previous != null && !previous.isWhitespace() && !isPunctuation(result.first())) {
             result = " $result"
         }
 
-        val next = after.firstOrNull()
+        val next = after?.firstOrNull()
         if (next != null && !next.isWhitespace() && !isPunctuation(next) && !result.last().isWhitespace()) {
             result += " "
         }

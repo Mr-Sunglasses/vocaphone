@@ -138,6 +138,13 @@ data class DictationState(
      * "Transcribing" reads as the app having hung.
      */
     val statusDetail: String? = null,
+    /**
+     * How [transcript] may be fitted to the sentence it lands in, decided when
+     * it was finished, from that dictation's style and output language. The
+     * keyboard's Insert for a saved transcript uses this rather than today's
+     * settings, so a Raw transcript stays exactly as the model returned it.
+     */
+    val insertionFit: InsertionFit.Style? = null,
 ) {
     val isRecording: Boolean get() = phase.holdsMicrophone
     val canRetry: Boolean get() = phase == DictationPhase.FAILED && failure?.recoverable == true

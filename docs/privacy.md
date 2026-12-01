@@ -77,7 +77,9 @@ trailing silence were left out.
 **Use nearby text for spelling** is on by default, next to Custom words
 (iOS: Settings › Dictation › Custom words; Android: Settings › Words ›
 Dictation). It applies only to a dictation started from the VocaPhone
-keyboard, never to the floating mic, Shortcuts or the in-app scratchpad.
+keyboard, never to the floating mic, Shortcuts or the in-app scratchpad. On
+Android, turning it off also stops the wider read the keyboard makes when it
+inserts a dictation (see Android keyboard below).
 
 - **What is read, and when.** Once, when the user taps Dictate: at most 1,000
   characters before and 1,000 after the cursor of the field being dictated
@@ -462,7 +464,10 @@ The iOS keyboard completes, corrects and predicts entirely on the device.
   it to the app; see [Text around the cursor](#text-around-the-cursor-use-nearby-text-for-spelling).
   After a dictation, the same snapshot is compared off the main thread for up
   to 20 seconds to learn the user's spelling fixes; only the pairs reach the
-  app (Learning from corrections, above).
+  app (Learning from corrections, above). Inserting a dictation reads the same
+  two properties once, as it always has, to space it and to fit it to the
+  sentence it lands in (Insertion fit, under Android keyboard); nothing beyond
+  the window iOS hands the keyboard is read for that, and it is not kept.
 - **Sensitive fields.** Suggestions, correction, prediction and learning are all
   switched off — not merely hidden — in password, new-password, one-time-code,
   card-number and number-pad fields.
@@ -550,9 +555,24 @@ The iOS keyboard completes, corrects and predicts entirely on the device.
 ## Android keyboard
 
 The Android IME inserts through `InputConnection`. When inserting a finished
-dictation, it reads at most one character before and after the cursor or selected
-range to add spacing between adjacent words. That context stays in memory,
-is never logged, and is not sent to the gateway. With Suggestions enabled, the
+dictation, it reads the text either side of the cursor or selected range once,
+just before the insertion, to add spacing between adjacent words and to fit the
+dictation to the sentence it lands in (Insertion fit, below): at most
+**200 characters before** (`getTextBeforeCursor(200)`) and **8 characters
+after** (`getTextAfterCursor(8)`), never the selected text. The read runs on a
+background thread and is given 300 ms; the text is used only if the field, the
+cursor and the selection are still the same when it arrives. A field that is
+late, refuses, has changed, or may not be read gets the old read of one
+character either side instead. The
+wider read is made only where `ImeInputPolicy.allowsContextRead` allows it:
+never in a password or PIN field, a field that asked keyboards not to learn
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`: incognito tabs, private messaging), or a
+field whose hint or id names a secret (one-time codes, card numbers, recovery
+phrases). It also needs **Use nearby text** on: with it off, the keyboard
+reads one character either side and the dictation goes in as a new sentence
+(only a one-line field's own rule, which reads nothing, still applies). It is
+made only for a dictation inserted by the keyboard, and not for Raw. That context stays in memory for the one insertion, is never logged
+or stored, and is not sent to the gateway. With Suggestions enabled, the
 keyboard may call `getTextBeforeCursor(32)`
 and `getTextAfterCursor(32)` in non-password fields so next-word guesses and
 corrections have a token. That window stays in memory, is never logged, and is
@@ -574,6 +594,15 @@ are English only; the app does not download other keyboard language packs. The c
 optional clipboard history read
 clips only while the input view is showing; history stays on the phone. Neither
 path is used to insert a transcript.
+
+**Insertion fit** (both platforms) uses the text either side of the cursor at
+insertion, and only that, to fit a dictation to the sentence it lands in: in
+the middle of a sentence an everyday first word loses its capital ("I think
+that works"), a full stop before text that goes on in lowercase is dropped,
+and a one-line field such as a search box gets no line breaks. It runs on the
+phone, in the process that inserts, on text already held for spacing; it adds
+nothing to what is stored, logged or sent. When no context is available the
+dictation goes in as a new sentence, as before.
 
 Clipboard history (Android) keeps at most 20 unpinned clips, each for the
 period chosen under Settings › Keyboard › Clipboard › Keep clips for: 1 hour
@@ -599,7 +628,9 @@ need:
   opt-in. The service reads focus events to know when an editable field is
   active and performs `ACTION_SET_TEXT` to place the finished transcript.
   Field reads are the same kind of context the keyboard sees; they stay on
-  the phone, are never logged, and are not sent to the gateway. Password and
+  the phone, are never logged, and are not sent to the gateway. Insertion fit
+  uses the text the service already reads to splice the transcript in (at most
+  200 characters before the cursor and 8 after it); nothing more is read for it. Password and
   other sensitive fields are excluded the same way, and apps the user lists
   under Settings → Floating mic never see the bubble.
 

@@ -31,6 +31,7 @@ import com.vocahq.vocaphone.core.DictatedTranscript
 import com.vocahq.vocaphone.core.DictationPhase
 import com.vocahq.vocaphone.core.DictationState
 import com.vocahq.vocaphone.core.ImeInputPolicy
+import com.vocahq.vocaphone.core.InsertionFit
 import com.vocahq.vocaphone.core.ModelLanguageSupport
 import com.vocahq.vocaphone.core.TranscriptionLanguage
 import com.vocahq.vocaphone.core.TranscriptSanitizer
@@ -158,6 +159,9 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
     private val sensitiveClips = SensitiveClips()
     private var lastImageSource: String? = null
     private var editorSession = 0
+
+    /** A saved transcript's Insert is under way; a second tap waits for it. */
+    private var savedInsertInFlight = false
     private var editorIdentity: EditorIdentity? = null
     private var editorConfig by mutableStateOf(KeyboardEditorConfig.empty())
     private var lastCandidatesStart = -1
@@ -670,7 +674,7 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
         super.onDestroy()
     }
 
-    override suspend fun insert(transcript: String): InsertionReport =
+    override suspend fun insert(transcript: String, fit: InsertionFit.Style?): InsertionReport =
         withContext(Dispatchers.Main.immediate) {
             if (!ImeInputPolicy.acceptsDictation(currentInputType)) {
                 return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
@@ -682,12 +686,20 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                 return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
             }
 
-            val connection = currentInputConnection
+            val reading = currentInputConnection
                 ?: return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
             val cleaned = TranscriptSanitizer.clean(transcript)
             if (cleaned.isBlank()) {
                 return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
             }
+            // The keyboard suspends for this read, so the field may have moved
+            // on meanwhile: everything below is decided again after it.
+            val context = insertionContext(reading, fit)
+            if (!ImeInputPolicy.acceptsDictation(currentInputType) || dictationEditorSession != editorSession) {
+                return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
+            }
+            val connection = currentInputConnection
+                ?: return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
 
             // Over a selection only if it is the one the dictation started
             // over; any other selection is left alone and the transcript goes
@@ -712,6 +724,15 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                 selectionStart = if (target == DictationSelection.Target.AsIs) lastSelStart else -1,
                 selectionEnd = if (target == DictationSelection.Target.AsIs) lastSelEnd else -1,
                 collapseTo = (target as? DictationSelection.Target.CollapseTo)?.position ?: -1,
+                fit = fit,
+                field = InsertionFit.Field.of(currentInputType),
+                context = context?.let {
+                    InsertionContextRead.landing(
+                        it,
+                        collapses = target is DictationSelection.Target.CollapseTo,
+                        selectedText = selectedText,
+                    )
+                },
             )
             val committed = committedText != null
             val insertionStart = when (target) {
@@ -1819,22 +1840,94 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
      * in the field they are in now. Never automatic -- see [insert].
      */
     private fun insertSavedTranscript() {
+        if (savedInsertInFlight) return
         val state = lastState
         if (state.phase != DictationPhase.READY_TO_INSERT) return
         val transcript = state.transcript?.let(TranscriptSanitizer::clean)?.takeIf { it.isNotBlank() } ?: return
         if (!ImeInputPolicy.acceptsDictation(currentInputType)) return
-        val connection = currentInputConnection ?: return
-        selectionForecast.forget()
-        val committedText = commitDictationText(connection, transcript, composingRegionActive, lastSelStart, lastSelEnd)
-        composingRegionActive = false
-        editorConfig = editorConfig.copy(cursorSync = editorConfig.cursorSync + 1)
-        if (committedText == null) return
-        container.diagnostics.recordAction("saved_inserted", DictationSource.IME.name)
-        followDictationForCorrections(committedText)
-        syncShiftFromCursor()
-        refreshEditorText()
-        container.dictation.savedTranscriptInserted(currentInputEditorInfo?.packageName)
+        val reading = currentInputConnection ?: return
+        // Fitted as the dictation was finished (its style and language), not
+        // by today's settings: a Raw transcript stays as the model returned it.
+        val fit = state.insertionFit
+        val session = editorSession
+        // The selection at the tap: Insert replaces it, and only it.
+        val tapStart = lastSelStart
+        val tapEnd = lastSelEnd
+        savedInsertInFlight = true
+        scope.launch {
+            try {
+                // The keyboard suspends for this read; the tap still has to
+                // hold for the same field and the same saved transcript after.
+                val context = insertionContext(reading, fit)
+                if (editorSession != session || lastState.phase != DictationPhase.READY_TO_INSERT ||
+                    lastState.transcript != state.transcript ||
+                    !ImeInputPolicy.acceptsDictation(currentInputType)
+                ) {
+                    return@launch
+                }
+                val connection = currentInputConnection ?: return@launch
+                // A selection made while the read was out is the user's and is
+                // left alone: the transcript goes in at its end, as a
+                // dictation's does (DictationSelection.target).
+                val target = DictationSelection.savedTarget(tapStart, tapEnd, lastSelStart, lastSelEnd)
+                selectionForecast.forget()
+                val committedText = commitDictationText(
+                    connection,
+                    transcript,
+                    composingRegionActive,
+                    selectionStart = if (target == DictationSelection.Target.AsIs) lastSelStart else -1,
+                    selectionEnd = if (target == DictationSelection.Target.AsIs) lastSelEnd else -1,
+                    collapseTo = (target as? DictationSelection.Target.CollapseTo)?.position ?: -1,
+                    fit = fit,
+                    field = InsertionFit.Field.of(currentInputType),
+                    // Read against the tap's selection; any change discarded it.
+                    context = context,
+                )
+                composingRegionActive = false
+                editorConfig = editorConfig.copy(cursorSync = editorConfig.cursorSync + 1)
+                if (committedText == null) return@launch
+                container.diagnostics.recordAction("saved_inserted", DictationSource.IME.name)
+                followDictationForCorrections(committedText)
+                syncShiftFromCursor()
+                refreshEditorText()
+                container.dictation.savedTranscriptInserted(currentInputEditorInfo?.packageName)
+            } finally {
+                savedInsertInFlight = false
+            }
+        }
     }
+
+    /**
+     * The text either side of the cursor for fitting a dictation to its
+     * sentence ([InsertionContextRead]), or null where it may not be read
+     * ([ImeInputPolicy.allowsInsertionContextRead]: secret fields, no
+     * personalized learning, Use nearby text off), for Raw ([fit] null), or
+     * when the read fails, runs late, or the editor moved while it was out.
+     * Suspends; never blocks the keyboard's thread.
+     */
+    private suspend fun insertionContext(
+        connection: InputConnection,
+        fit: InsertionFit.Style?,
+    ): InsertionContextRead.Context? {
+        if (fit == null) return null
+        val info = currentInputEditorInfo ?: return null
+        if (!ImeInputPolicy.allowsInsertionContextRead(
+                info.inputType,
+                info.imeOptions,
+                info.hintText,
+                info.fieldName,
+                useNearbyText = visibleSettings.value.useNearbyText,
+            )
+        ) {
+            return null
+        }
+        val mark = insertionMark()
+        val context = InsertionContextRead.read(connection)
+        return context.takeIf { insertionMark() == mark }
+    }
+
+    private fun insertionMark() =
+        InsertionContextRead.Mark(editorSession, lastSelStart, lastSelEnd, composingRegionActive)
 
     private fun startImeDictation() {
         // The next dictation is the moment VocaMac compares too: the fixes to

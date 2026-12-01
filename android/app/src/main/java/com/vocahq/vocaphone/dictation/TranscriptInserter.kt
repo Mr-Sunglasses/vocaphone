@@ -1,5 +1,9 @@
 package com.vocahq.vocaphone.dictation
 
+import com.vocahq.vocaphone.core.CustomVocabulary
+import com.vocahq.vocaphone.core.InsertionFit
+import com.vocahq.vocaphone.settings.VocaPhoneSettings
+
 /** What was written into a field, and where, so Undo can check it is still there. */
 data class AppliedInsertion(
     val packageName: String?,
@@ -34,7 +38,32 @@ data class InsertionReport(
  * exercised without the keyboard service running.
  */
 interface TranscriptInserter {
-    suspend fun insert(transcript: String): InsertionReport
+    /**
+     * Writes [transcript] into the focused field. With [fit], its words are
+     * fitted to the sentence they land in ([InsertionFit]) where the field
+     * may be read; null (Raw) is spacing only.
+     */
+    suspend fun insert(transcript: String, fit: InsertionFit.Style? = null): InsertionReport
     suspend fun undo(insertion: AppliedInsertion): Boolean
     fun currentTargetPackage(): String?
 }
+
+/**
+ * How a dictation finished with these settings may be fitted to the sentence
+ * it lands in: by its style and the language it is written in, never recasing
+ * the user's own text (snippet expansions, custom vocabulary, replacements).
+ * Null for Raw. A translated dictation is written in [VocaPhoneSettings.translationTarget],
+ * not the language that was spoken (empty on a gateway, which never translates).
+ */
+fun VocaPhoneSettings.insertionFit(
+    text: String,
+    isDictionaryWord: (String) -> Boolean = { false },
+): InsertionFit.Style? = InsertionFit.Style.dictation(
+    style = style,
+    language = translationTarget.ifEmpty { effectiveLanguage.wireValue },
+    text = text,
+    protected = snippets.map { it.expansion } +
+        CustomVocabulary.terms(whisperVocabulary) +
+        replacements.map { it.written },
+    isDictionaryWord = isDictionaryWord,
+)

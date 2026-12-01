@@ -2228,11 +2228,19 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         let contextBefore = textDocumentProxy.documentContextBeforeInput
         let contextAfter = textDocumentProxy.documentContextAfterInput
         let selectedBefore = textDocumentProxy.selectedText ?? ""
+        // Fitted to the sentence it lands in, from the window iOS already
+        // handed the keyboard; nothing more is read. Undo takes back exactly
+        // what went in, fitted or not.
         let prepared = TextInsertion.prepare(
             transcript,
             before: contextBefore,
             after: contextAfter,
-            hasSelection: !selectedBefore.isEmpty
+            hasSelection: !selectedBefore.isEmpty,
+            field: InsertionFit.Field(
+                keyboardType: textDocumentProxy.keyboardType,
+                returnKeyType: textDocumentProxy.returnKeyType
+            ),
+            fit: insertionFit(for: record, transcript: transcript)
         )
         do {
             DiagnosticLog.record(.insertionStarted)
@@ -2296,6 +2304,25 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         } catch {
             flash("Insertion was interrupted; text will not be inserted twice.")
         }
+    }
+
+    /// How a transcript may be fitted to the sentence it lands in: by its own
+    /// style and language, never touching the user's snippets, vocabulary or
+    /// replacements. Nil for Raw.
+    private func insertionFit(for record: SessionRecord, transcript: String) -> InsertionFit.Style? {
+        guard let style = WritingStyle(rawValue: record.style) else { return nil }
+        let protected = SnippetStore.snippets.map(\.expansion)
+            + CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary)
+            + LocalTranscriptionPreferences.replacements.map(\.written)
+        return InsertionFit.Style.dictation(
+            style: style,
+            // The language the text is written in: a translation's target,
+            // not the language that was spoken.
+            language: record.transcriptLanguage ?? record.language,
+            text: transcript,
+            protected: protected,
+            isDictionaryWord: { [gateWordList] in gateWordList.contains($0) }
+        )
     }
 
     private func openContainingApp(for incoming: SessionRecord) {

@@ -88,4 +88,24 @@ class ImeInputPolicyTest {
         assertFalse(ImeInputPolicy.allowsContextRead(text, 0, "Enter your OTP", null))
         assertFalse(ImeInputPolicy.allowsContextRead(text, 0, null, "recovery_phrase"))
     }
+
+    @Test
+    fun `the insertion read also needs Use nearby text`() {
+        val text = InputType.TYPE_CLASS_TEXT
+        assertTrue(ImeInputPolicy.allowsInsertionContextRead(text, 0, "Message", null, useNearbyText = true))
+        // Off: the keyboard keeps its one-character read and a new sentence.
+        assertFalse(ImeInputPolicy.allowsInsertionContextRead(text, 0, "Message", null, useNearbyText = false))
+        // On never overrides the field's own refusal.
+        assertFalse(
+            ImeInputPolicy.allowsInsertionContextRead(
+                text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, null, null, useNearbyText = true,
+            ),
+        )
+        assertFalse(
+            ImeInputPolicy.allowsInsertionContextRead(
+                text or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, null, null, useNearbyText = true,
+            ),
+        )
+        assertFalse(ImeInputPolicy.allowsInsertionContextRead(text, 0, "Enter your OTP", null, useNearbyText = true))
+    }
 }

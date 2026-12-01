@@ -1752,12 +1752,16 @@ class DictationController(
             DictationSource.COMPANION_APP -> null
         }
         val shouldInsert = target != null
+        // Decided once, from this dictation's own settings, and kept with the
+        // transcript for a later Insert.
+        val fit = configuration.insertionFit(transcript, ::isEnglishWord)
 
         if (!shouldInsert) {
             _state.value = _state.value.copy(
                 phase = DictationPhase.READY_TO_INSERT,
                 transcript = transcript,
                 level = 0f,
+                insertionFit = fit,
             )
             history.recordSuccess(
                 sessionId = sessionId.toString(),
@@ -1778,7 +1782,7 @@ class DictationController(
         // The inserter is reacquired here rather than at Start, so a dictation
         // that followed the user into another app lands in the field they are
         // actually looking at.
-        val report = target.insert(transcript)
+        val report = target.insert(transcript, fit)
         lastInsertion = report.applied
         lastInsertionSource = source
         history.recordSuccess(
@@ -1805,6 +1809,7 @@ class DictationController(
             },
             transcript = transcript,
             level = 0f,
+            insertionFit = fit,
         )
         if (report.outcome == InsertionOutcome.INSERTED) {
             // "Inserted" is a confirmation, not a state the user acts on: after a

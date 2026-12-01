@@ -127,6 +127,12 @@ struct SessionRecord: Codable, Equatable, Identifiable, Sendable {
     /// when the grammar model changed something, so History can show what it
     /// changed and give the original back. Optional so older records decode.
     var transcriptWithoutGrammar: String?
+    /// The language `transcript` is written in when it differs from what was
+    /// asked for: a translation's target, or the language an on-device model
+    /// detected under Automatic. Insertion fit reads it, so a German dictation
+    /// translated into English is fitted as English. Nil means `language`.
+    /// Optional so older records decode.
+    var transcriptLanguage: String?
     var error: SessionFailure?
     /// Set when the keyboard was hosted by vocaphone itself. Such a session has
     /// no other app to return to, so the hand-off guidance must be suppressed.

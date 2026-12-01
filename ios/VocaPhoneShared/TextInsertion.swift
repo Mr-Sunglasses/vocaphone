@@ -54,18 +54,26 @@ enum TextInsertion {
     /// Spacing follows the characters either side, as it always did, with one
     /// refinement: opening brackets and quotes hold on to what follows them, so
     /// "(" + "note" is "(note", and "said" + "“hi”" is "said “hi”".
+    ///
+    /// With `fit`, the words are fitted to the sentence they land in first
+    /// (`InsertionFit`): mid-sentence "That" becomes "that", and a full stop
+    /// before text that goes on in lowercase goes. Without context it is a new
+    /// sentence, as it always was.
     static func prepare(
         _ transcript: String,
         before: String?,
         after: String?,
-        hasSelection: Bool = false
+        hasSelection: Bool = false,
+        field: InsertionFit.Field = .unknown,
+        fit: InsertionFit.Style? = nil
     ) -> PreparedInsertion {
         var result = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let firstCharacter = result.first, let lastCharacter = result.last else {
+        guard !result.isEmpty else {
             return PreparedInsertion(cursorAdvance: 0, text: result, following: after)
         }
 
         var preceding = before?.last
+        var context = before
         var following = after
         var cursorAdvance = 0
         if !hasSelection, let before, let after, endsInsideWord(before, followedBy: after) {
@@ -73,8 +81,16 @@ enum TextInsertion {
             if let end = word.last {
                 cursorAdvance = word.utf16.count
                 preceding = end
+                context = before + word
                 following = String(after.dropFirst(word.count))
             }
+        }
+
+        if let fit {
+            result = InsertionFit.fit(result, before: context, after: following, field: field, style: fit)
+        }
+        guard let firstCharacter = result.first, let lastCharacter = result.last else {
+            return PreparedInsertion(cursorAdvance: cursorAdvance, text: result, following: following)
         }
 
         if let previous = preceding,

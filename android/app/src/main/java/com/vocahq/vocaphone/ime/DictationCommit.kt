@@ -1,7 +1,12 @@
 package com.vocahq.vocaphone.ime
 
 import android.view.inputmethod.InputConnection
+import com.vocahq.vocaphone.core.InsertionFit
 import com.vocahq.vocaphone.core.TextInsertion
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * One bounded context read at each boundary per finished dictation, never per key.
@@ -28,7 +33,16 @@ internal fun commitDictation(
 
 /**
  * [commitDictation], returning the text as committed — the transcript with
- * the spacing added around it — or null when the editor refused it.
+ * the spacing added around it, fitted to its sentence when [fit] allows — or
+ * null when the editor refused it.
+ *
+ * [context] is the text the transcript lands between, read beforehand by
+ * [InsertionContextRead] (up to [InsertionFit.BEFORE_LENGTH] characters
+ * before, [InsertionFit.AFTER_LENGTH] after) and checked to still describe
+ * this editor. Without it — the field may not be read, Use nearby text is
+ * off, or the read failed, ran late or went stale — the commit reads one
+ * character either side for spacing, as it always did, and only [field]'s own
+ * rule applies: the text is a new sentence.
  */
 internal fun commitDictationText(
     connection: InputConnection,
@@ -37,6 +51,9 @@ internal fun commitDictationText(
     selectionStart: Int = -1,
     selectionEnd: Int = -1,
     collapseTo: Int = -1,
+    fit: InsertionFit.Style? = null,
+    field: InsertionFit.Field = InsertionFit.Field.UNKNOWN,
+    context: InsertionContextRead.Context? = null,
 ): String? {
     if (transcript.isBlank()) return null
     runCatching { connection.beginBatchEdit() }
@@ -52,12 +69,75 @@ internal fun commitDictationText(
         if (collapseTo >= 0) runCatching { connection.setSelection(collapseTo, collapseTo) }
         // These APIs return context outside the selection being replaced. Missing
         // context is allowed; editors that omit it should still accept dictation.
-        val before = runCatching { connection.getTextBeforeCursor(1, 0)?.toString() }.getOrNull().orEmpty()
-        val after = runCatching { connection.getTextAfterCursor(1, 0)?.toString() }.getOrNull().orEmpty()
-        val prepared = TextInsertion.preparedTranscript(transcript, before, after)
+        val prepared = if (fit != null && context != null) {
+            TextInsertion.preparedTranscript(transcript, context.before, context.after, field, fit)
+        } else {
+            val before = runCatching { connection.getTextBeforeCursor(1, 0)?.toString() }.getOrNull().orEmpty()
+            val after = runCatching { connection.getTextAfterCursor(1, 0)?.toString() }.getOrNull().orEmpty()
+            // No sentence to fit to: a new sentence, with only the field's own rule.
+            val words = if (fit != null) InsertionFit.fit(transcript.trim(), null, null, field, fit) else transcript
+            TextInsertion.preparedTranscript(words, before, after)
+        }
         return prepared.takeIf { runCatching { connection.commitText(prepared, 1) }.getOrDefault(false) }
     } finally {
         runCatching { connection.endBatchEdit() }
+    }
+}
+
+/**
+ * The text a dictation lands between, read once at insertion to fit it to its
+ * sentence ([InsertionFit]): at most [InsertionFit.BEFORE_LENGTH] characters
+ * before the cursor and [InsertionFit.AFTER_LENGTH] after it, never the
+ * selected text. Held in memory for the one commit and dropped; never
+ * logged, stored or sent.
+ *
+ * `getTextBeforeCursor` is a blocking Binder call into the app being typed
+ * into, so the read runs on an IO thread and the keyboard's thread only
+ * suspends for it, at most [TIMEOUT_MS] — the cursor read a dictation starts
+ * with is bounded the same way. Late or failed is null. The read happens
+ * before the commit's batch edit, so the caller takes a [Mark] before it and
+ * keeps the text only if the editor still looks the same afterwards.
+ */
+internal object InsertionContextRead {
+    class Context(val before: String, val after: String)
+
+    /**
+     * What the text was read against: the editor session, the selection the
+     * editor last reported, and whether the keyboard was composing. Any change
+     * while the read was out means the text no longer surrounds the cursor.
+     */
+    data class Mark(val session: Int, val selectionStart: Int, val selectionEnd: Int, val composing: Boolean)
+
+    const val TIMEOUT_MS = 300L
+
+    suspend fun read(connection: InputConnection, timeoutMillis: Long = TIMEOUT_MS): Context? {
+        val result = CompletableDeferred<Context?>()
+        runCatching {
+            Dispatchers.IO.asExecutor().execute {
+                result.complete(
+                    runCatching {
+                        val before = connection.getTextBeforeCursor(InsertionFit.BEFORE_LENGTH, 0)
+                        val after = connection.getTextAfterCursor(InsertionFit.AFTER_LENGTH, 0)
+                        if (before == null || after == null) null else Context(before.toString(), after.toString())
+                    }.getOrNull(),
+                )
+            }
+        }.onFailure { return null }
+        // A Binder call cannot be interrupted; a late one finishes on its own
+        // thread and its answer is dropped.
+        return withTimeoutOrNull(timeoutMillis) { result.await() }
+    }
+
+    /**
+     * [context], read around the editor's selection, for where the transcript
+     * goes: over the selection or at a plain cursor, as read; at the end of a
+     * selection left alone ([collapses]), after the selected text, which the
+     * keyboard already read ([selectedText]) — or nothing when it could not.
+     */
+    fun landing(context: Context, collapses: Boolean, selectedText: String?): Context? {
+        if (!collapses) return context
+        selectedText ?: return null
+        return Context((context.before + selectedText).takeLast(InsertionFit.BEFORE_LENGTH), context.after)
     }
 }
 
@@ -76,6 +156,19 @@ internal object DictationSelection {
 
         /** Put the cursor at [position] first, leaving the selected text alone. */
         data class CollapseTo(val position: Int) : Target
+    }
+
+    /**
+     * Where a saved transcript's Insert goes, given the selection when Insert
+     * was tapped ([tapStart]..[tapEnd]) and the one the editor has once the
+     * context read is back ([start]..[end]). As for a dictation: over the
+     * selection only while it is the one there at the tap; a selection made
+     * since is left alone and the transcript goes in at its end.
+     */
+    fun savedTarget(tapStart: Int, tapEnd: Int, start: Int, end: Int): Target {
+        if (start < 0 || end < 0 || start == end) return Target.AsIs
+        val same = minOf(start, end) == minOf(tapStart, tapEnd) && maxOf(start, end) == maxOf(tapStart, tapEnd)
+        return if (same) Target.AsIs else Target.CollapseTo(maxOf(start, end))
     }
 
     /** The selection to remember when dictation starts, or null for a plain cursor. */

@@ -13,6 +13,7 @@ import com.vocahq.vocaphone.core.BubblePolicy
 import com.vocahq.vocaphone.core.FieldClassifier
 import com.vocahq.vocaphone.core.FieldEligibility
 import com.vocahq.vocaphone.core.FieldSignals
+import com.vocahq.vocaphone.core.InsertionFit
 import com.vocahq.vocaphone.core.TextInsertion
 import com.vocahq.vocaphone.dictation.AppliedInsertion
 import com.vocahq.vocaphone.dictation.InsertionOutcome
@@ -237,7 +238,7 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
     override fun currentTargetPackage(): String? =
         runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
 
-    override suspend fun insert(transcript: String): InsertionReport =
+    override suspend fun insert(transcript: String, fit: InsertionFit.Style?): InsertionReport =
         withContext(Dispatchers.Main.immediate) {
             if (isDeviceLocked()) return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
 
@@ -311,7 +312,16 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
                         .takeIf { it?.packageName == node.packageName?.toString() }
                         ?.inserted,
                 )
-                val plan = TextInsertion.plan(existing, selectionStart, selectionEnd, transcript)
+                // Fitted to its sentence from the text this service already
+                // holds to splice it; nothing more is read.
+                val plan = TextInsertion.plan(
+                    existing,
+                    selectionStart,
+                    selectionEnd,
+                    transcript,
+                    field = if (node.isMultiLine) InsertionFit.Field.MULTI_LINE else InsertionFit.Field.of(node.inputType),
+                    fit = fit,
+                )
                     ?: return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
 
                 val setText = Bundle().apply {

@@ -1642,6 +1642,7 @@ final class RecordingCoordinator {
             ) {
                 // A gateway transcript: Fix grammar is on-device only.
                 record.transcriptWithoutGrammar = nil
+                record.transcriptLanguage = nil
                 record.transcript = DictatedTranscript.finished(
                     transcript,
                     style: WritingStyle(rawValue: record.style) ?? .casual,
@@ -1744,6 +1745,7 @@ final class RecordingCoordinator {
             }
             // A gateway transcript: Fix grammar is on-device only.
             record.transcriptWithoutGrammar = nil
+            record.transcriptLanguage = nil
             record.transcript = DictatedTranscript.finished(
                 transcript,
                 style: WritingStyle(rawValue: record.style) ?? .casual,
@@ -2006,6 +2008,9 @@ final class RecordingCoordinator {
                 record.transcript = finish(nil)
                 record.transcriptWithoutGrammar = nil
             }
+            // What the finished text is written in, when that is not what was
+            // asked for, for fitting it where it lands.
+            record.transcriptLanguage = language == record.language ? nil : language
             record.error = nil
             try record.transition(to: .readyToInsert)
             try commit(&record)

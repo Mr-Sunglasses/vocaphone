@@ -1,29 +1,48 @@
 package com.vocahq.vocaphone.ime
 
 import android.view.inputmethod.InputConnection
+import com.vocahq.vocaphone.core.InsertionFit
 import java.lang.reflect.Proxy
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DictationCommitTest {
-    private class Editor(val before: String?, val after: String?, val accepts: Boolean = true) {
+    /**
+     * An editor holding [before] and [after] around the cursor, answering a
+     * read with as much of them as was asked for. [readDelayMillis] makes the
+     * wide read late.
+     */
+    private class Editor(
+        val before: String?,
+        val after: String?,
+        val accepts: Boolean = true,
+        val readDelayMillis: Long = 0,
+    ) {
         var inserted: String? = null
         val reads = mutableListOf<String>()
+        val readLengths = mutableListOf<Int>()
         val calls = mutableListOf<String>()
         var selection: Pair<Int, Int>? = null
         val connection = Proxy.newProxyInstance(
             InputConnection::class.java.classLoader,
             arrayOf(InputConnection::class.java),
         ) { _, method, args ->
-            calls += method.name
+            synchronized(this) { calls += method.name }
             when (method.name) {
                 "getTextBeforeCursor", "getTextAfterCursor" -> {
-                    assertEquals(1, args!![0])
+                    val length = args!![0] as Int
                     assertEquals(0, args[1])
-                    reads += method.name
-                    if (method.name == "getTextBeforeCursor") before else after
+                    if (length > 1 && readDelayMillis > 0) Thread.sleep(readDelayMillis)
+                    synchronized(this) {
+                        reads += method.name
+                        readLengths += length
+                    }
+                    if (method.name == "getTextBeforeCursor") before?.takeLast(length) else after?.take(length)
                 }
                 "commitText" -> {
                     inserted = args!![0].toString()
@@ -184,6 +203,38 @@ class DictationCommitTest {
     }
 
     @Test
+    fun `a saved Insert replaces only the selection there at the tap`() {
+        val asIs = DictationSelection.Target.AsIs
+        // Nothing selected at either moment: at the cursor.
+        assertEquals(asIs, DictationSelection.savedTarget(4, 4, 4, 4))
+        // The tap's own selection, either direction: replaced.
+        assertEquals(asIs, DictationSelection.savedTarget(2, 7, 2, 7))
+        assertEquals(asIs, DictationSelection.savedTarget(7, 2, 2, 7))
+        // A word selected while the context read was out: left alone, the
+        // transcript goes in at its end.
+        assertEquals(DictationSelection.Target.CollapseTo(15), DictationSelection.savedTarget(4, 4, 10, 15))
+        assertEquals(DictationSelection.Target.CollapseTo(15), DictationSelection.savedTarget(2, 7, 10, 15))
+        // A selection dropped meanwhile: at the cursor, nothing to replace.
+        assertEquals(asIs, DictationSelection.savedTarget(2, 7, 9, 9))
+    }
+
+    @Test
+    fun `a saved Insert after a new selection commits at its end without replacing it`() {
+        val editor = Editor("word", " more")
+        val target = DictationSelection.savedTarget(4, 4, 10, 15) as DictationSelection.Target.CollapseTo
+        val committed = commitDictationText(
+            editor.connection,
+            "That works.",
+            composingActive = true,
+            collapseTo = target.position,
+        )
+        assertEquals(" That works.", committed)
+        // The selection is collapsed to its end before the commit; never put
+        // back as a range for the transcript to replace.
+        assertEquals(15 to 15, editor.selection)
+    }
+
+    @Test
     fun `the transcript replaces the selection only while it is the same one`() {
         val started = DictationSelection.remember(4, 9, "quick")
         assertEquals(DictationSelection.Range(4, 9, "quick"), started)
@@ -235,4 +286,146 @@ class DictationCommitTest {
         assertEquals(null, DictationUndo.replacedSelection(replacesSelection = true, selectedText = "wor", selectionLength = 5))
         assertEquals(null, DictationUndo.replacedSelection(replacesSelection = true, selectedText = null, selectionLength = 5))
     }
+
+    // region Fitting to the sentence
+
+    private val english = InsertionFit.Style(capitalizes = true, english = true)
+
+    private fun read(editor: Editor, timeoutMillis: Long = InsertionContextRead.TIMEOUT_MS) =
+        runBlocking { InsertionContextRead.read(editor.connection, timeoutMillis) }
+
+    @Test
+    fun `the context read is 200 before and 8 after, and nothing else`() {
+        val editor = Editor("x".repeat(500) + "I think", " the plan works today")
+        val context = read(editor)!!
+        assertEquals(InsertionFit.BEFORE_LENGTH, context.before.length)
+        assertEquals(" the pla", context.after)
+        assertEquals(listOf(InsertionFit.BEFORE_LENGTH, InsertionFit.AFTER_LENGTH), editor.readLengths)
+        assertEquals(listOf("getTextBeforeCursor", "getTextAfterCursor"), editor.calls)
+    }
+
+    @Test
+    fun `a read context is fitted and committed in one batch, with no further reads`() {
+        val editor = Editor("I think", " the plan works")
+        val context = read(editor)
+        editor.readLengths.clear()
+        editor.calls.clear()
+        val committed = commitDictationText(
+            editor.connection,
+            "We should ship.",
+            composingActive = false,
+            fit = english,
+            field = InsertionFit.Field.MULTI_LINE,
+            context = context,
+        )
+        assertEquals(" we should ship", committed)
+        assertTrue(editor.readLengths.isEmpty())
+        assertEquals(listOf("beginBatchEdit", "commitText", "endBatchEdit"), editor.calls)
+    }
+
+    @Test
+    fun `without a context the one-character read stays and the dictation is a new sentence`() {
+        // A field that may not be read, Use nearby text off, or a stale read.
+        val editor = Editor("I think", "")
+        val committed = commitDictationText(
+            editor.connection,
+            "That works.",
+            composingActive = false,
+            fit = english,
+            field = InsertionFit.Field.MULTI_LINE,
+            context = null,
+        )
+        assertEquals(" That works.", committed)
+        assertEquals(listOf(1, 1), editor.readLengths)
+    }
+
+    @Test
+    fun `a one-line field gets its rule even without a context`() {
+        val editor = Editor("", "")
+        val committed = commitDictationText(
+            editor.connection,
+            "Coffee near me.",
+            composingActive = false,
+            fit = english,
+            field = InsertionFit.Field.SINGLE_LINE,
+        )
+        assertEquals("Coffee near me", committed)
+    }
+
+    @Test
+    fun `an editor that will not say gives no context`() {
+        assertEquals(null, read(Editor(null, null)))
+    }
+
+    @Test
+    fun `a late read gives up at its limit without waiting for the editor`() {
+        val editor = Editor("I think", "", readDelayMillis = 2_000)
+        val started = System.nanoTime()
+        val context = read(editor, timeoutMillis = 100)
+        val waitedMillis = (System.nanoTime() - started) / 1_000_000
+        assertEquals(null, context)
+        assertTrue("waited $waitedMillis ms", waitedMillis < 1_000)
+    }
+
+    @Test
+    fun `the read suspends the calling thread rather than blocking it`() {
+        val editor = Editor("I think", "", readDelayMillis = 200)
+        val ticks = java.util.concurrent.atomic.AtomicInteger()
+        runBlocking {
+            // One thread: the ticker only runs if the read gives the thread up.
+            val ticker = launch {
+                while (true) {
+                    ticks.incrementAndGet()
+                    delay(10)
+                }
+            }
+            InsertionContextRead.read(editor.connection)
+            ticker.cancel()
+        }
+        assertTrue("ticks ${ticks.get()}", ticks.get() > 5)
+    }
+
+    @Test
+    fun `a selection left alone puts the selected text before the dictation`() {
+        val read = InsertionContextRead.Context("I think ", " today")
+        val asRead = InsertionContextRead.landing(read, collapses = false, selectedText = "that")
+        assertEquals("I think ", asRead?.before)
+        val after = InsertionContextRead.landing(read, collapses = true, selectedText = "that")
+        assertEquals("I think that", after?.before)
+        assertEquals(" today", after?.after)
+        assertEquals(null, InsertionContextRead.landing(read, collapses = true, selectedText = null))
+    }
+
+    @Test
+    fun `an editor that moved while the read was out is a different mark`() {
+        val before = InsertionContextRead.Mark(session = 3, selectionStart = 7, selectionEnd = 7, composing = false)
+        assertEquals(before, before.copy())
+        assertTrue(before != before.copy(selectionStart = 8, selectionEnd = 8))
+        assertTrue(before != before.copy(session = 4))
+        assertTrue(before != before.copy(composing = true))
+    }
+
+    @Test
+    fun `without a fit nothing but the spacing changes`() {
+        val editor = Editor("I think", "the plan")
+        val committed = commitDictationText(editor.connection, "That works.", composingActive = false)
+        assertEquals(" That works. ", committed)
+        assertEquals(listOf(1, 1), editor.readLengths)
+    }
+
+    @Test
+    fun `undo matches exactly the fitted text it committed`() {
+        val editor = Editor("I think ", "")
+        val committed = commitDictationText(
+            editor.connection,
+            "That works.",
+            composingActive = false,
+            fit = english,
+            context = read(editor),
+        )!!
+        assertEquals("that works.", committed)
+        assertTrue(DictationUndo.matches(committed, 8, "that works.", 8 + committed.length))
+    }
+
+    // endregion
 }
