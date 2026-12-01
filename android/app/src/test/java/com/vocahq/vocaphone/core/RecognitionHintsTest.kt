@@ -200,22 +200,30 @@ class RecognitionHintsTest {
     fun `each model takes its own hotwords`() {
         val terms = RecognitionHints.terms(listOf("Kanishk", "Tailscale"))
         val qwen = LocalModelCatalog.find("qwen3-asr-0.6b")!!
-        val unified = LocalModelCatalog.find("parakeet-unified-0.6b-en")!!
         assertEquals("Kanishk,Tailscale", RecognitionHints.sherpaHotwords(qwen, terms))
-        assertEquals("Kanishk/Tailscale", RecognitionHints.sherpaHotwords(unified, terms))
-        assertNull(RecognitionHints.sherpaHotwords(unified, emptyList()))
+        val transducers = listOf("parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en")
+            .map { LocalModelCatalog.find(it)!! }
+        transducers.forEach {
+            assertEquals(it.id, "Kanishk/Tailscale", RecognitionHints.sherpaHotwords(it, terms))
+            assertNull(it.id, RecognitionHints.sherpaHotwords(it, emptyList()))
+        }
         val others = LocalModelCatalog.all.filter {
-            it.engine == LocalModelEngine.SHERPA_ONNX && it.sherpaFamily != SherpaFamily.QWEN3_ASR && it.id != unified.id
+            it.engine == LocalModelEngine.SHERPA_ONNX && it.sherpaFamily != SherpaFamily.QWEN3_ASR && it !in transducers
         }
         assertTrue(others.size > 5)
         others.forEach { assertNull(it.id, RecognitionHints.sherpaHotwords(it, terms)) }
     }
 
     @Test
-    fun `whisper qwen3 and unified are the models a vocabulary reaches while decoding`() {
+    fun `whisper qwen3 and the parakeet transducers are the models a vocabulary reaches while decoding`() {
         val reached = LocalModelCatalog.all.filter { it.supportsCustomVocabulary }.map { it.id }.toSet()
         val whisper = LocalModelCatalog.all.filter { it.engine == LocalModelEngine.WHISPER }.map { it.id }.toSet()
-        assertEquals(whisper + setOf("qwen3-asr-0.6b", "oruk-fourier-2b", "parakeet-unified-0.6b-en"), reached)
-        assertFalse(LocalModelCatalog.find("parakeet-tdt-0.6b-v2-en")!!.supportsCustomVocabulary)
+        val transducers = setOf("parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en")
+        assertEquals(whisper + setOf("qwen3-asr-0.6b", "oruk-fourier-2b") + transducers, reached)
+        // A CTC model, v3 (whose beam search still drops clauses with a long
+        // list) and the unmeasured GigaAM still take nothing.
+        listOf("parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-v3", "giga-am-v3-ru").forEach { id ->
+            assertFalse(id, LocalModelCatalog.find(id)!!.supportsCustomVocabulary)
+        }
     }
 }

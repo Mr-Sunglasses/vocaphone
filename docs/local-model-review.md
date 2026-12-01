@@ -210,7 +210,8 @@ Model License.
 
 Only Parakeet Unified, an RNN-T. Parakeet v2 and v3 are TDT models, whose
 beam search on 1.13.8 can drop whole sentences (sherpa-onnx #3267, fixed by
-#4084, which no release carries); they stay greedy until the runtime moves.
+#4084 in 2.0.2); they stayed greedy until the runtime moved (v2 since
+2026-12-01, below).
 
 **Tuning.** The sherpa-onnx 1.13.8 Python wheel, the same C++ path, on the 50
 `vocab-en` clips (120 term uses) with each clip's own vocabulary as per-stream
@@ -298,6 +299,93 @@ Mac); on LibriSpeech with all 56 terms, RTF 0.064 to 0.085 against greedy's
 0.049 to 0.060 on the same day. The simulator's RTF says little about a phone,
 and nothing here was measured on one. A user without custom words keeps
 greedy search and pays nothing.
+
+## Parakeet v2 hears custom words too; v3 does not yet (2026-12-01)
+
+sherpa-onnx 2.0.2 fixed the TDT beam search that kept Parakeet v2 and v3
+greedy (#4084: hypotheses on different frames are no longer ranked against
+each other, and the hotword boost only picks candidates instead of staying in
+the score). With the runtime at 2.0.3, both were wired exactly like Unified:
+`tools/model-pins/bpe_vocab.py` derives each vocabulary from NVIDIA's `.nemo`
+(`nvidia/parakeet-tdt-0.6b-v2@c00e3877`, tokenizer SHA-256 `5a3a82c4…`, 1,024
+pieces; `nvidia/parakeet-tdt-0.6b-v3@541d1f99`, `eacec2b0…`, 8,192 pieces),
+both rebuild their pinned `tokens.txt`, and the search is the same beam 4 at
+score 2.0.
+
+**Results.** `just ios accuracy` in the simulator, limit 100 per set, before
+(greedy, sherpa-onnx 2.0.3) and after (beam with hotwords). `vocab-en` clips
+carry their own vocabulary; every other clip is decoded with all 56 `vocab-en`
+terms boosted (`background=vocab-en`), the worst case of a long list on
+unrelated speech. WER on finished text; terms are raw / finished.
+
+| Model | Set | Path | WER before | WER after | Terms before | Terms after |
+| --- | --- | --- | --- | --- | --- | --- |
+| v2 | vocab-en | file | 14.31 | **9.80** | 45.0 / 70.0 | **75.0 / 82.5** |
+| v2 | vocab-en | streamed | 14.31 | **10.39** | 43.3 / 69.2 | **75.8 / 81.7** |
+| v2 | LibriSpeech clean | file | 1.47 | 1.47 | | |
+| v2 | LibriSpeech clean | streamed | 1.38 | 1.43 | | |
+| v2 | LibriSpeech other | file | 4.63 | 4.57 | | |
+| v2 | LibriSpeech other | streamed | 4.46 | 4.35 | | |
+| v2 | LibriSpeech long | file | 2.17 | 2.12 | | |
+| v2 | LibriSpeech long | streamed | 2.21 | 2.13 | | |
+| v3 | vocab-en | file | 14.12 | 10.39 | 36.7 / 70.8 | 60.0 / 79.2 |
+| v3 | vocab-en | streamed | 13.73 | 10.20 | 36.7 / 70.8 | 60.0 / 79.2 |
+| v3 | LibriSpeech clean | file | 3.31 | 3.27 | | |
+| v3 | LibriSpeech clean | streamed | 2.16 | 2.12 | | |
+| v3 | LibriSpeech other | file | 7.03 | 7.32 | | |
+| v3 | LibriSpeech other | streamed | 7.09 | 6.12 | | |
+| v3 | LibriSpeech long | file | 9.72 | **11.51** | | |
+| v3 | LibriSpeech long | streamed | 3.29 | **4.29** | | |
+
+No `vocab-en` clip typed one of its unspoken terms and none doubled a word,
+for either model. v2 with all 56 terms boosted is level with greedy on every
+LibriSpeech row, long-form included, so it takes hotwords. v3 gains as much on
+`vocab-en`, but with 56 terms boosted it loses whole clauses mid-window on the
+long-form set (deletions 49 → 120 streamed, 376 → 504 file): "Constantine
+easily believed that the heretics, who presumed to dispute his opinions," and
+"turned back, and soon came in front of the little party, who had not yet done
+giving" vanish from the middle of their windows. That is the failure that kept
+the TDT models greedy, at a smaller rate, and `SherpaHotwordCheck` cannot see
+a drop in the middle of a window. v3 stays greedy. #4084 adds a per-stream
+`length_reward` against exactly this ("paths that skip the onset of a sentence
+after a pause"); it is the thing to try before v3 is offered again. Its
+vocabulary is not bundled.
+
+Separately, v3's finished-recording path loses sentences on long-form with
+**greedy** search as well, on both runtimes (9.3 on 1.13.8, 9.7 on 2.0.3,
+against 3.3 to 3.4 streamed). That is not a hotword problem.
+
+**The guard.** A build that logs instead of acting on `SherpaHotwordCheck` ran
+the same file-path sets with all 56 terms boosted (LibriSpeech other and
+long-form, plus `vocab-en` with each clip's own list). Neither check fired
+once, for Parakeet v2 or for Unified, across 348 clips (long-form ones in
+several windows); WER with and without the guard differs only by dither
+(Unified other 3.77 / 3.83, long-form 1.97 / 1.95, `vocab-en` 10.00 / 10.00;
+v2 4.57 / 4.63, 2.12 / 2.10, 9.80 / 10.39). On 1.13.8 it fired on a handful of
+LibriSpeech clips. #4084 removed the bonus-holding it was written for. It
+stays, as a backstop that costs one loudness scan per window, and is a
+candidate for removal once phones agree.
+
+**Unified on 2.0.3.** The same all-56 check on Parakeet Unified, file path:
+LibriSpeech other 3.77 and long-form 1.97 with every term boosted, against
+4.46 and 2.04 greedy on the same runtime (#486). On 1.13.8 the same boost cost
+Unified half a point to nearly a point on LibriSpeech other (see the
+2026-11-04 section); on 2.0.3 it costs nothing measurable.
+
+**Score.** The Python wheel (sherpa-onnx 2.0.3, `vocab-en`, raw terms, one
+dither draw each) suggests 2.0 is now on the low side for all three models:
+Unified 72.5 / 75.8 / 76.7 / 80.0 at 2.0 / 2.5 / 3.0 / 3.5, v2 75.8 / 80.0 /
+80.0 / 82.5, v3 65.8 / 65.8 / 67.5 / 68.3, with no unspoken term typed up to
+3.0 and the first ones at 3.5 (v2, v3). Unified's term accuracy on 2.0.3 at
+2.0 is a little below 1.13.8's (#486), which fits the boost no longer staying
+in the score. Retuning to 2.5 needs the LibriSpeech all-56 check on iOS for
+each model; not done here.
+
+Speed: the simulator shared the Mac with several other runs, and RTF moved
+between 0.06 and 0.2 for the same model and set across runs, so no speed
+difference between greedy and beam can be read from it. On the quiet Unified
+measurement of 2026-11-04 the beam roughly matched greedy on short clips.
+Nothing here was measured on a phone.
 
 ## Names and jargon: the text around the cursor (2026-11-04)
 

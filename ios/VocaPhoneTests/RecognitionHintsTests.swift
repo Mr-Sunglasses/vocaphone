@@ -192,12 +192,15 @@ struct RecognitionHintsTests {
     @Test func eachModelTakesItsOwnHotwords() throws {
         let terms = RecognitionHints.terms(vocabulary: ["Kanishk", "Tailscale"])
         let qwen = try #require(LocalModelCatalog.descriptor(for: "qwen3-asr-0.6b"))
-        let unified = try #require(LocalModelCatalog.descriptor(for: "parakeet-unified-0.6b-en"))
         #expect(RecognitionHints.sherpaHotwords(for: qwen, terms: terms) == "Kanishk,Tailscale")
-        #expect(RecognitionHints.sherpaHotwords(for: unified, terms: terms) == "Kanishk/Tailscale")
-        #expect(RecognitionHints.sherpaHotwords(for: unified, terms: []) == nil)
+        let transducers = ["parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"]
+        for id in transducers {
+            let model = try #require(LocalModelCatalog.descriptor(for: id))
+            #expect(RecognitionHints.sherpaHotwords(for: model, terms: terms) == "Kanishk/Tailscale", "\(id)")
+            #expect(RecognitionHints.sherpaHotwords(for: model, terms: []) == nil, "\(id)")
+        }
         let others = LocalModelCatalog.all.filter {
-            $0.engine == .sherpaOnnx && $0.sherpaFamily != .qwen3Asr && $0.id != unified.id
+            $0.engine == .sherpaOnnx && $0.sherpaFamily != .qwen3Asr && !transducers.contains($0.id)
         }
         #expect(others.count > 5)
         for model in others {
@@ -205,27 +208,41 @@ struct RecognitionHintsTests {
         }
     }
 
-    @Test func whisperQwen3AndUnifiedAreTheModelsAVocabularyReachesWhileDecoding() throws {
+    @Test func whisperQwen3AndTheParakeetTransducersAreTheModelsAVocabularyReachesWhileDecoding() throws {
         let reached = Set(LocalModelCatalog.all.filter(\.supportsCustomVocabulary).map(\.id))
         let whisper = Set(LocalModelCatalog.all.filter { $0.engine == .whisperKit }.map(\.id))
-        #expect(reached == whisper.union(["qwen3-asr-0.6b", "oruk-fourier-2b", "parakeet-unified-0.6b-en"]))
+        #expect(reached == whisper.union([
+            "qwen3-asr-0.6b", "oruk-fourier-2b",
+            "parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en",
+        ]))
+        // A CTC model, v3 (whose beam search still drops clauses with a long
+        // list) and the unmeasured GigaAM still take nothing.
+        for id in ["parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-v3", "giga-am-v3-ru"] {
+            #expect(LocalModelCatalog.descriptor(for: id)?.supportsCustomVocabulary == false, "\(id)")
+        }
     }
 
     // MARK: - Transducer search
 
-    @Test func onlyParakeetUnifiedHasAHotwordVocabulary() {
+    @Test func theParakeetTransducersHaveAHotwordVocabulary() {
         let models = LocalModelCatalog.all.filter { $0.hotwordVocabularyFile != nil }
-        #expect(models.map(\.id) == ["parakeet-unified-0.6b-en"])
-        #expect(models.first?.hotwordVocabularyFile == "parakeet-unified-0.6b-en.bpe.vocab")
-        // The TDT Parakeets drop sentences in beam search on the pinned runtime.
-        for id in ["parakeet-tdt-0.6b-v2-en", "parakeet-tdt-0.6b-v3"] {
+        // Unified, an RNN-T, and the TDT v2 since sherpa-onnx 2.0.2 stopped
+        // its beam search dropping speech. v3 still drops clauses with a long
+        // list (docs/local-model-review.md).
+        #expect(Set(models.map(\.id)) == ["parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"])
+        for model in models {
+            #expect(model.sherpaFamily == .nemoTransducer, "\(model.id)")
+            #expect(model.hotwordVocabularyFile == "\(model.id).bpe.vocab")
+        }
+        for id in ["parakeet-tdt-0.6b-v3", "giga-am-v3-ru"] {
             #expect(LocalModelCatalog.descriptor(for: id)?.hotwordVocabularyFile == nil, "\(id)")
         }
     }
 
-    @Test func theBundledVocabularyIsWhereTheProjectBundlesIt() throws {
-        let unified = try #require(LocalModelCatalog.descriptor(for: "parakeet-unified-0.6b-en"))
-        let name = try #require(unified.hotwordVocabularyFile)
+    @Test(arguments: ["parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"])
+    func theBundledVocabularyIsWhereTheProjectBundlesIt(id: String) throws {
+        let model = try #require(LocalModelCatalog.descriptor(for: id))
+        let name = try #require(model.hotwordVocabularyFile)
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let vocabulary = try String(contentsOf: root.appendingPathComponent("assets/speech/\(name)"), encoding: .utf8)

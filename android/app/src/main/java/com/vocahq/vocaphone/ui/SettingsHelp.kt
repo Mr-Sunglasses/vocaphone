@@ -141,8 +141,9 @@ internal object SettingsHelp {
             "Names, places and jargon a speech model is unlikely to know. One per " +
                 "line, or separated by commas.",
             "Each word is spelled your way when the transcript comes close — " +
-                "\"whisper kit\" becomes \"WhisperKit\". Whisper, Qwen3-ASR and " +
-                "Parakeet Unified models are also nudged toward them while decoding. " +
+                "\"whisper kit\" becomes \"WhisperKit\". Whisper, Qwen3-ASR, " +
+                "Parakeet Unified and Parakeet TDT English models are also nudged " +
+                "toward them while decoding. " +
                 "They have room for only part of a long list, so put the words that " +
                 "matter most first.",
             "In English, a word that sounds like one of yours is fixed too, and two " +
@@ -152,18 +153,19 @@ internal object SettingsHelp {
             "Replacements are for what no spelling fixes: when dictation writes " +
                 "\"get hub\", type \"GitHub\". They match whole words exactly, " +
                 "ignoring case, in every language and every writing style except Raw, " +
-                "and Whisper, Qwen3-ASR and Parakeet Unified models listen for what " +
-                "they write.",
+                "and Whisper, Qwen3-ASR, Parakeet Unified and Parakeet TDT English " +
+                "models listen for what they write.",
             "Use nearby text for spelling: when you dictate from the VocaPhone " +
                 "keyboard, it reads up to 1,000 characters either side of the cursor " +
                 "in the field you are typing in and picks out names and code words — " +
                 "capitalized names that are not ordinary words, and words like GitHub, " +
                 "userId or max_retries. The text is dropped as soon as they are picked out.",
             "Those words stay in memory for that one dictation. Whisper and Qwen3-ASR " +
-                "models listen for them, and Parakeet Unified too while your own words " +
-                "or replacements have it listening; a word you say whose letters match " +
-                "one exactly is spelled the same way. Your own words win when the two " +
-                "disagree, and an ordinary word is never changed. They are not saved, " +
+                "models listen for them, and Parakeet Unified and TDT English too while " +
+                "your own words or replacements have them listening; a word you say " +
+                "whose letters match one exactly is spelled the same way. Your own words " +
+                "win when the two disagree, and an ordinary word is never changed. They " +
+                "are not saved, " +
                 "not added to History or your words, not logged and not sent anywhere, " +
                 "including your gateway. Nothing is read in password or PIN fields, in " +
                 "fields that ask keyboards not to learn (such as incognito tabs), or with " +

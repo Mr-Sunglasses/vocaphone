@@ -107,9 +107,9 @@ inserts a dictation (see Android keyboard below).
   cancelled, then forgets them.
 - **What they do.** They are the least important recognition hints
   (`RecognitionHints`): the Whisper prompt and Qwen3-ASR's hotwords get them
-  after the user's own custom words, and only as room allows; Parakeet
-  Unified's hotwords too, but only while the user's own lists already have it
-  in hotword search. After the
+  after the user's own custom words, and only as room allows; the hotwords of
+  Parakeet Unified and v2 too, but only while the user's own lists already
+  have the model in hotword search. After the
   user's own vocabulary is applied, a transcript word whose letters exactly
   match a term is written the way the field writes it. Never a near miss, never
   a single ordinary English word, never a code identifier made out of several

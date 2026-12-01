@@ -34,8 +34,9 @@ android {
     // platforms started suggesting different words.
     //
     // assets/speech holds what the speech models need beside their downloads:
-    // Parakeet Unified's BPE vocabulary, so it can take custom words as
-    // hotwords. One copy, shared with iOS; see tools/model-pins/bpe_vocab.py.
+    // the BPE vocabularies of Parakeet Unified and v2, so they can take custom
+    // words as hotwords. One copy, shared with iOS; see
+    // tools/model-pins/bpe_vocab.py.
     sourceSets {
         getByName("main") {
             assets.srcDir("${rootDir}/../assets/keyboard")

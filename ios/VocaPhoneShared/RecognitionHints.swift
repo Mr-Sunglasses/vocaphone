@@ -26,13 +26,14 @@ import Foundation
 /// - Whisper (WhisperKit here, whisper.cpp on Android): a comma-separated
 ///   prompt that conditions the decoder, `whisperPrompt(_:maximumTokens:tokenCount:)`.
 /// - Qwen3-ASR: comma-separated hotwords in its chat prompt, `qwen3Hotwords(_:)`.
-/// - Parakeet Unified: hotwords its transducer's beam search boosts while it
-///   decodes, `transducerHotwords(_:)`. sherpa-onnx 1.13.8 biases a transducer
-///   only through beam search and a BPE vocabulary, which the app bundles for
-///   this one model (`LocalModelDescriptor.hotwordVocabularyFile`).
-/// - Every other sherpa-onnx family: nothing. The other Parakeets are TDT
-///   models, whose beam search on 1.13.8 can drop whole sentences, and the
-///   CTC and non-autoregressive families condition on audio alone.
+/// - Parakeet Unified and v2: hotwords their transducer's beam search boosts
+///   while it decodes, `transducerHotwords(_:)`. sherpa-onnx biases a
+///   transducer only through beam search and a BPE vocabulary, which the app
+///   bundles for these models (`LocalModelDescriptor.hotwordVocabularyFile`).
+/// - Every other sherpa-onnx model: nothing. Parakeet v3's beam search still
+///   drops clauses from long dictations with a long list, GigaAM has not been
+///   measured with hotwords, and the CTC and non-autoregressive families
+///   (Parakeet 110M among them) condition on audio alone.
 ///
 /// Every engine still gets `VocabularyCorrection` afterwards, which spells
 /// close misses the user's way from the whole vocabulary, whatever was cut here.

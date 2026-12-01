@@ -542,18 +542,20 @@ get them from one builder, `RecognitionHints` on both platforms
   that decodes to nothing with the prompt is decoded once more without it, so
   a prompt can never turn speech into "no speech".
 - **Qwen3-ASR** gets the last 20 terms, at most 200 characters, as the
-  `hotwords` option on each sherpa-onnx stream. sherpa-onnx 1.13.8 writes them
+  `hotwords` option on each sherpa-onnx stream. sherpa-onnx writes them
   into the system turn of Qwen3-ASR's chat prompt. They are set per stream:
   the recognizer's `createStream(hotwords)` is the transducer contextual-biasing
   path, and every other family answers it by exiting the process.
-- **Parakeet Unified** gets the last 64 terms as transducer hotwords, one
-  phrase each, "/"-separated, on each sherpa-onnx stream. Its beam search
-  (`modified_beam_search`, beam 4) boosts each word piece of a hotword by
-  2.0 while it searches. sherpa-onnx 1.13.8 needs a BPE vocabulary to split
-  the words into the model's pieces; the pinned export has none, so the app
-  bundles one, `assets/speech/parakeet-unified-0.6b-en.bpe.vocab` (12 KB),
+- **Parakeet Unified and v2** get the last 64 terms as transducer hotwords,
+  one phrase each, "/"-separated, on each sherpa-onnx stream. Their beam
+  search (`modified_beam_search`, beam 4) boosts each word piece of a hotword
+  by 2.0 while it searches. sherpa-onnx needs a BPE vocabulary to split the
+  words into the model's pieces; the pinned exports have none, so the app
+  bundles one per model, `assets/speech/<model id>.bpe.vocab` (12 KB each),
   derived from NVIDIA's checkpoint by `tools/model-pins/bpe_vocab.py` and
-  checked against the pinned `tokens.txt` by `check_catalogs.py`. A user with
+  checked against the pinned `tokens.txt` by `check_catalogs.py`. v2 is a TDT
+  model, whose beam search dropped whole sentences before sherpa-onnx 2.0.2
+  (#4084); it joined Unified once the runtime moved to 2.0.3. A user with
   no custom words keeps greedy search, so the beam costs them nothing; adding
   or clearing the list rebuilds the recognizer once, releasing the old one
   first, so two are never resident. Only the copy of the vocabulary leaves
@@ -562,13 +564,17 @@ get them from one builder, `RecognitionHints` on both platforms
   reads them as syntax. A window whose hotword decode left audible speech
   after its last token, or typed a hotword twice in a row, is decoded once
   more without hotwords (`SherpaHotwordCheck`): sherpa-onnx 1.13.8's beam
-  search can hold on to a half-finished hotword and drop the rest of the
-  window, and can loop on a finished one.
-- **Every other sherpa family** (Parakeet v2 and v3, Canary, SenseVoice,
-  Moonshine and the rest) takes no hint. Parakeet v2 and v3 are TDT models,
-  whose beam search on 1.13.8 can drop whole sentences, so they stay greedy
-  until the runtime is bumped. Settings says so under Custom words when one
-  of them is selected.
+  search could hold on to a half-finished hotword and drop the rest of the
+  window, and could loop on a finished one. 2.0.2 fixed the first (#4084),
+  and on 2.0.3 the check has not fired in any measured run, so it stays as
+  a backstop that costs one loudness scan per window.
+- **Every other sherpa model** (Parakeet v3 and 110M, Canary, SenseVoice,
+  GigaAM and the rest) takes no hint. Parakeet v3 is a TDT model too, but on
+  2.0.3 its beam search with a long list still drops clauses from long
+  dictations (docs/local-model-review.md), so it stays greedy. GigaAM has
+  not been measured with hotwords; the rest are CTC or non-autoregressive
+  models that condition on audio alone. Settings says so under Custom words
+  when one of them is selected.
 
 A gateway decodes with whatever its engine does; the vocabulary is not sent to
 it.
@@ -618,13 +624,13 @@ Android (one process)
 Ranking is VocaMac's: shown more often (up to three times), then nearest the
 cursor, then first shown; at most 100, which is all `RecognitionHints` takes.
 They are the least important hints, so the user's own words always go into a
-short Whisper prompt or Qwen3-ASR's 20 hotwords first. Parakeet Unified is
-different: the cursor's terms never switch it into beam search. Whether its
-recognizer is built for hotwords stays the user's lists' decision alone (a
-warm-up asks for it before the field is read, and a mismatch would load the
-660 MB model twice). When the user's lists already have it in hotword search,
-the cursor's terms join its 64 hotwords after the user's; with no list of the
-user's, Unified gets them only through the spelling pass below
+short Whisper prompt or Qwen3-ASR's 20 hotwords first. Parakeet Unified and
+v2 are different: the cursor's terms never switch them into beam search. Whether the recognizer is built for hotwords stays the
+user's lists' decision alone (a warm-up asks for it before the field is read,
+and a mismatch would load the 660 MB model twice). When the user's lists
+already have it in hotword search, the cursor's terms join its 64 hotwords
+after the user's; with no list of the user's, the model gets them only through
+the spelling pass below
 (`RecognitionHints.sherpaHotwords(for:vocabulary:replacementTargets:contextTerms:)`).
 
 The spelling pass (`ContextTerms.correct`) runs after `VocabularyCorrection`

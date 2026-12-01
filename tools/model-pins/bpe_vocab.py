@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the BPE vocabulary a sherpa-onnx NeMo transducer needs for hotwords.
 
-sherpa-onnx 1.13.8 biases a transducer toward the user's words only with
+sherpa-onnx biases a transducer toward the user's words only with
 `modified_beam_search`, `modeling_unit = "bpe"` and a `bpe_vocab` file: it
 splits each hotword into the model's own word pieces with that file and boosts
 those piece sequences while it searches. The pinned sherpa-onnx exports carry
@@ -18,6 +18,11 @@ before it is written: same pieces, same order, then the blank.
 
     tools/model-pins/bpe_vocab.py parakeet-unified-0.6b-en          # write it
     tools/model-pins/bpe_vocab.py parakeet-unified-0.6b-en --check  # compare
+
+One file per model in `SOURCES`: Parakeet Unified, and Parakeet v2 since
+sherpa-onnx 2.0.2 fixed TDT beam search (#4084). Parakeet v3 is left out: with
+hotwords its beam search still drops clauses from long dictations
+(docs/local-model-review.md).
 
 Standard library only (the tokenizer is a small protobuf, read by hand), so it
 needs no package beyond Python 3. It needs the network; the offline check that
@@ -53,6 +58,15 @@ SOURCES = {
         "tokenizer_suffix": "_tokenizer.model",
         "tokenizer_sha256": "07d4e5a63840a53ab2d4d106d2874768143fb3fbdd47938b3910d2da05bfb0a9",
         "license": "NVIDIA Open Model License",
+    },
+    # CC-BY-4.0: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+    "parakeet-tdt-0.6b-v2-en": {
+        "repository": "nvidia/parakeet-tdt-0.6b-v2",
+        "revision": "c00e38779b028d48624b08ab3d9909952db43901",
+        "checkpoint": "parakeet-tdt-0.6b-v2.nemo",
+        "tokenizer_suffix": "_tokenizer.model",
+        "tokenizer_sha256": "5a3a82c48998709f9bc9f5db2924d99a899d20bf82550ca52272da7c7557b0a0",
+        "license": "CC-BY-4.0",
     },
 }
 

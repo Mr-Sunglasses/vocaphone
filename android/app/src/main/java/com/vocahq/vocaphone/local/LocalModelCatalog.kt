@@ -188,7 +188,10 @@ data class PinnedFile(
 )
 
 /** The models with a [LocalModelDescriptor.hotwordVocabularyFile]. */
-internal val MODELS_WITH_HOTWORD_VOCABULARY = setOf("parakeet-unified-0.6b-en")
+internal val MODELS_WITH_HOTWORD_VOCABULARY = setOf(
+    "parakeet-unified-0.6b-en",
+    "parakeet-tdt-0.6b-v2-en",
+)
 
 data class LocalModelDescriptor(
     val id: String,
@@ -277,11 +280,12 @@ data class LocalModelDescriptor(
      *
      * Whisper's decoder reads previous text tokens, which is the slot a
      * vocabulary prompt goes into, Qwen3-ASR is a language model whose chat
-     * prompt takes hotwords, and Parakeet Unified's transducer boosts them in
-     * its beam search (see [com.vocahq.vocaphone.core.RecognitionHints]). The
-     * other sherpa families have no equivalent: the CTC and non-autoregressive
-     * ones condition on audio alone, and the other transducers are left out
-     * for the reasons under [hotwordVocabularyFile].
+     * prompt takes hotwords, and Parakeet Unified's and v2's transducers
+     * boost them in their beam search (see
+     * [com.vocahq.vocaphone.core.RecognitionHints]). The other sherpa families
+     * have no equivalent: the CTC and non-autoregressive ones condition on
+     * audio alone, and the other transducers are left out for the reasons
+     * under [hotwordVocabularyFile].
      */
     val supportsCustomVocabulary: Boolean
         get() = engine == LocalModelEngine.WHISPER ||
@@ -292,22 +296,23 @@ data class LocalModelDescriptor(
      * The app-bundled BPE vocabulary that lets this model's transducer take
      * the user's words as hotwords, or null for a model that does not.
      *
-     * sherpa-onnx 1.13.8 biases a NeMo transducer only in
-     * `modified_beam_search`, and only with a vocabulary to split each hotword
-     * into the model's word pieces. The pinned exports carry the token table
-     * but not the vocabulary, so the app ships one per model, derived from
-     * NVIDIA's checkpoint by `tools/model-pins/bpe_vocab.py` and checked
-     * against the pinned `tokens.txt` by `check_catalogs.py`.
+     * sherpa-onnx biases a NeMo transducer only in `modified_beam_search`, and
+     * only with a vocabulary to split each hotword into the model's word
+     * pieces. The pinned exports carry the token table but not the vocabulary,
+     * so the app ships one per model, derived from NVIDIA's checkpoint by
+     * `tools/model-pins/bpe_vocab.py` and checked against the pinned
+     * `tokens.txt` by `check_catalogs.py`.
      *
-     * Parakeet Unified only. It is an RNN-T, and its beam search on the pinned
-     * runtime dropped no speech where greedy kept it. Parakeet v2 and v3 are
-     * TDT models, whose beam search on 1.13.8 can drop whole sentences
-     * (sherpa-onnx #3267, fixed by #4084, which no release carries yet), so
-     * they stay greedy until the runtime is bumped and each is measured again;
-     * no other transducer has been measured with hotwords. Opting one in is a
-     * vocabulary file and an entry in [MODELS_WITH_HOTWORD_VOCABULARY]. The
-     * file is named `<model id>.bpe.vocab`, the same on both platforms; it is
-     * an asset here.
+     * Parakeet Unified, an RNN-T, and Parakeet v2, a TDT model. Before
+     * sherpa-onnx 2.0.2 a TDT model's beam search could drop whole sentences
+     * (sherpa-onnx #3267, fixed by #4084), so v2 stayed greedy until the
+     * runtime moved; on 2.0.3 it was measured again with the same beam and
+     * score as Unified (docs/local-model-review.md). Parakeet v3, the other
+     * TDT model, still drops clauses from long dictations when its beam search
+     * boosts a long list, so it stays greedy. No other transducer has been
+     * measured with hotwords. Opting one in is a vocabulary file and an entry
+     * in [MODELS_WITH_HOTWORD_VOCABULARY]. The file is named
+     * `<model id>.bpe.vocab`, the same on both platforms; it is an asset here.
      */
     val hotwordVocabularyFile: String?
         get() = if (id in MODELS_WITH_HOTWORD_VOCABULARY) "$id.bpe.vocab" else null

@@ -215,8 +215,9 @@ enum SettingsHelp {
                 "Names, places and jargon a speech model is unlikely to know. One "
                     + "per line, or separated by commas.",
                 "Each word is spelled your way when the transcript comes close — "
-                    + "\"whisper kit\" becomes \"WhisperKit\". Whisper, Qwen3-ASR and "
-                    + "Parakeet Unified models are also nudged toward them while decoding. "
+                    + "\"whisper kit\" becomes \"WhisperKit\". Whisper, Qwen3-ASR, "
+                    + "Parakeet Unified and Parakeet TDT English models are also nudged "
+                    + "toward them while decoding. "
                     + "They have room for only part of a long list, so put the words that "
                     + "matter most first.",
                 "Other models cannot be nudged while they decode, so only close "
@@ -231,8 +232,9 @@ enum SettingsHelp {
                     + "GitHub. List several heard forms with commas between them.",
                 "Replacements match whole words, ignoring case, in every language and "
                     + "on every route except Raw, before custom words are applied. What "
-                    + "they write is also passed to Whisper, Qwen3-ASR and Parakeet Unified "
-                    + "models like a custom word. They stay on this iPhone.",
+                    + "they write is also passed to Whisper, Qwen3-ASR, Parakeet Unified "
+                    + "and Parakeet TDT English models like a custom word. They stay on "
+                    + "this iPhone.",
             ]),
             .init(heading: "Nearby text", paragraphs: [
                 "When you dictate from the vocaphone keyboard, it reads up to 1,000 "

@@ -331,6 +331,7 @@
 		77664C4D67289CB43F701C79 /* GrammarTagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81C6A75C96E185ED196E833B /* GrammarTagger.swift */; };
 		777B161853E723E6B76B3098 /* PosTagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35A4ABD0CD254E7130E2BE5D /* PosTagger.swift */; };
 		77E93C2F64DEB6AAB50C09F0 /* TranscriptSanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B121356A503DF83BFA0E0D0C /* TranscriptSanitizer.swift */; };
+		78640D241F49B57951642DC8 /* parakeet-tdt-0.6b-v2-en.bpe.vocab in Resources */ = {isa = PBXBuildFile; fileRef = C6461C8A56B41A9F68FFFA04 /* parakeet-tdt-0.6b-v2-en.bpe.vocab */; };
 		78D493F3552BE347D8931376 /* DictationBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE3489C985467C23EB6A90AD /* DictationBarView.swift */; };
 		792593F5CF84C09EEA577B81 /* GrammarCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC110B92782CCAD8EEE07F4 /* GrammarCorrector.swift */; };
 		79D51827CA805EB6D890699C /* SherpaLongAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 054B6576EFBD7797C0B0F433 /* SherpaLongAudio.swift */; };
@@ -1081,6 +1082,7 @@
 		C45D98EAFE18C689DC7551E9 /* LanguageMenuTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageMenuTests.swift; sourceTree = "<group>"; };
 		C4ABCA9AE680E3AD5604F718 /* ModelDownloadStartDecision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownloadStartDecision.swift; sourceTree = "<group>"; };
 		C58B1DE9315B3E2EDF796B58 /* StreamingAudioBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamingAudioBridge.swift; sourceTree = "<group>"; };
+		C6461C8A56B41A9F68FFFA04 /* parakeet-tdt-0.6b-v2-en.bpe.vocab */ = {isa = PBXFileReference; path = "parakeet-tdt-0.6b-v2-en.bpe.vocab"; sourceTree = "<group>"; };
 		C65E98C264DBA873CB518C78 /* TapSpatialScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapSpatialScore.swift; sourceTree = "<group>"; };
 		C74332751D59ED9AF80166CF /* RetiredModelFileCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetiredModelFileCleanup.swift; sourceTree = "<group>"; };
 		C7842B22D05FB171B261101A /* DictationBarStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationBarStyle.swift; sourceTree = "<group>"; };
@@ -1408,6 +1410,7 @@
 		4ECB307A2A224CD2172F5BC4 /* speech */ = {
 			isa = PBXGroup;
 			children = (
+				C6461C8A56B41A9F68FFFA04 /* parakeet-tdt-0.6b-v2-en.bpe.vocab */,
 				3EAE6E4118212045DAB69133 /* parakeet-unified-0.6b-en.bpe.vocab */,
 			);
 			name = speech;
@@ -1881,6 +1884,7 @@
 				36A5F07E79173A14F240A47F /* local_model_pins.json in Resources */,
 				4007CADE3C5E633A5A4714D0 /* never-suggest.LICENSE in Resources */,
 				8E737B9E38EDB1AB7300A893 /* never-suggest.tsv in Resources */,
+				78640D241F49B57951642DC8 /* parakeet-tdt-0.6b-v2-en.bpe.vocab in Resources */,
 				DA034803621048E540603FF8 /* parakeet-unified-0.6b-en.bpe.vocab in Resources */,
 				66535B114962F592723E110D /* s2hant.tsv in Resources */,
 				7466C707EC283E26021BB710 /* sherpa_model_pins.json in Resources */,

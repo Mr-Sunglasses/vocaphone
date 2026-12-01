@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Parakeet Unified's beam search with hotwords, short of the native runtime,
+ * The Parakeet transducers' beam search with hotwords, short of the native runtime,
  * which the host JVM cannot load: which models get it, the config they are
  * built with, and when the recognizer has to be rebuilt. Mirrors the iOS
  * client's transducer tests in `RecognitionHintsTests`.
@@ -20,13 +20,20 @@ class SherpaSearchTest {
     private val unified = LocalModelCatalog.find("parakeet-unified-0.6b-en")!!
 
     @Test
-    fun `only parakeet unified has a hotword vocabulary`() {
+    fun `the parakeet transducers have a hotword vocabulary`() {
         val models = LocalModelCatalog.all.filter { it.hotwordVocabularyFile != null }
-        assertEquals(listOf("parakeet-unified-0.6b-en"), models.map { it.id })
-        assertEquals("parakeet-unified-0.6b-en.bpe.vocab", unified.hotwordVocabularyFile)
-        assertEquals(SherpaFamily.NEMO_TRANSDUCER, unified.sherpaFamily)
-        // The TDT Parakeets drop sentences in beam search on the pinned runtime.
-        listOf("parakeet-tdt-0.6b-v2-en", "parakeet-tdt-0.6b-v3").forEach { id ->
+        // Unified, an RNN-T, and the TDT v2 since sherpa-onnx 2.0.2 stopped
+        // its beam search dropping speech. v3 still drops clauses with a long
+        // list (docs/local-model-review.md).
+        assertEquals(
+            setOf("parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"),
+            models.map { it.id }.toSet(),
+        )
+        models.forEach {
+            assertEquals(it.id, SherpaFamily.NEMO_TRANSDUCER, it.sherpaFamily)
+            assertEquals("${it.id}.bpe.vocab", it.hotwordVocabularyFile)
+        }
+        listOf("parakeet-tdt-0.6b-v3", "giga-am-v3-ru").forEach { id ->
             assertNull(id, LocalModelCatalog.find(id)!!.hotwordVocabularyFile)
         }
     }
@@ -124,10 +131,14 @@ class SherpaSearchTest {
 
     @Test
     fun `beam search is only for a model with a vocabulary and a user with words`() {
-        assertTrue(takesHotwordSearch(unified, sherpaHotwords(unified, "Kanishk\nTailscale")))
-        assertFalse(takesHotwordSearch(unified, sherpaHotwords(unified, "")))
-        assertFalse(takesHotwordSearch(unified, sherpaHotwords(unified, " ,\n")))
-        LocalModelCatalog.all.filter { it.id != unified.id }.forEach { model ->
+        val transducers = LocalModelCatalog.all.filter { it.hotwordVocabularyFile != null }
+        assertEquals(2, transducers.size)
+        transducers.forEach { model ->
+            assertTrue(model.id, takesHotwordSearch(model, sherpaHotwords(model, "Kanishk\nTailscale")))
+            assertFalse(model.id, takesHotwordSearch(model, sherpaHotwords(model, "")))
+            assertFalse(model.id, takesHotwordSearch(model, sherpaHotwords(model, " ,\n")))
+        }
+        (LocalModelCatalog.all - transducers.toSet()).forEach { model ->
             assertFalse(model.id, takesHotwordSearch(model, sherpaHotwords(model, "Kanishk")))
         }
     }
@@ -176,10 +187,12 @@ class SherpaSearchTest {
     fun `the vocabulary is an asset at the name the catalog gives`() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }
             .first { File(it, "assets/speech").isDirectory }
-        val vocabulary = File(root, "assets/speech/${unified.hotwordVocabularyFile}")
-        val lines = vocabulary.readLines()
-        assertEquals(1_024, lines.size)
-        assertEquals("<unk>\t0.0", lines.first())
+        listOf("parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en").forEach { id ->
+            val model = LocalModelCatalog.find(id)!!
+            val lines = File(root, "assets/speech/${model.hotwordVocabularyFile}").readLines()
+            assertEquals(id, 1_024, lines.size)
+            assertEquals(id, "<unk>\t0.0", lines.first())
+        }
         // The source set that makes it an asset, by that same name.
         val gradle = File(root, "android/app/build.gradle.kts").readText()
         assertTrue(gradle.contains("assets.srcDir(\"\${rootDir}/../assets/speech\")"))

@@ -76,6 +76,12 @@ internal data class SherpaSearch(
  * "tell Aoife on Slack Slack Slack" where the speaker said Slack once
  * (`vocab-en`, one clip in 50 at score 2.0). [repeatsAHotword] catches that,
  * and the window is decoded again without hotwords too.
+ *
+ * sherpa-onnx 2.0.2 stopped keeping the boost in the score (#4084). On 2.0.3
+ * neither check fired once for Parakeet Unified or v2 across `vocab-en` and
+ * LibriSpeech with all 56 terms boosted (docs/local-model-review.md), so this
+ * is a backstop now, kept because a missed fire loses speech and a check costs
+ * one loudness scan of the window.
  */
 internal object SherpaHotwordCheck {
     const val MARGIN_SECONDS = 0.5
