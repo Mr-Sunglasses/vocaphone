@@ -59,7 +59,7 @@ const PLAY_LISTING =
   "https://play.google.com/store/apps/details?id=com.vocahq.vocaphone";
 const FDROID_LISTING = "https://f-droid.org/packages/com.vocahq.vocaphone/";
 const ANDROID_TAG =
-  "https://github.com/VocaHQ/vocaphone/releases/tag/android/v0.2.9";
+  "https://github.com/VocaHQ/vocaphone/releases/tag/android/v0.2.10";
 
 function htmlBlock(source, pattern, label) {
   const match = source.match(pattern);
@@ -338,7 +338,7 @@ test("availability and install paths are honest", () => {
   // The home install block leads with Play and hands sideloading to /android/.
   const androidCard = androidInstallBlock(html);
   assert.match(androidCard, /<b>Requires<\/b><span>Android 13 or newer<\/span>/);
-  assert.match(androidCard, /<b>Latest<\/b><span>v0\.2\.9<\/span>/);
+  assert.match(androidCard, /<b>Latest<\/b><span>v0\.2\.10<\/span>/);
   assert.ok(androidCard.includes(PLAY_LISTING), "install block is missing the Google Play link");
   assert.ok(!androidCard.includes(ANDROID_TAG), "install block should send Android visitors to Play, not the GitHub APK");
   assert.ok(
@@ -356,7 +356,7 @@ test("availability and install paths are honest", () => {
   }
 
   // The sideload page keeps the order the install card used to enforce.
-  assert.match(androidHtml, /sideload v0\.2\.9/);
+  assert.match(androidHtml, /sideload v0\.2\.10/);
   assert.match(androidHtml, /Android 13 or newer/);
   assert.doesNotMatch(androidHtml, /releases\/latest/);
   for (const href of hrefsContaining(androidHtml, "play.google.com")) {
