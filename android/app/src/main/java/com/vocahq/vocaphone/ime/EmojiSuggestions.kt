@@ -40,6 +40,14 @@ internal object EmojiSuggestions {
      */
     const val PREFIX_SLACK = 2
 
+    /**
+     * Glyphs offered for their exact trigger only, never through the prefix or
+     * insert/delete paths. Typing "shit" may offer 💩; one dropped letter
+     * turned "shift" into "shit" and "poor" into "poo", which put 💩 on the
+     * strip under ordinary words.
+     */
+    private val EXACT_ONLY_GLYPHS = setOf("💩")
+
     fun glyph(word: String): String? = glyphs(word).firstOrNull()
 
     fun glyphs(word: String): List<String> {
@@ -55,6 +63,7 @@ internal object EmojiSuggestions {
 
         val prefixGlyphs = LinkedHashSet<String>()
         for ((trigger, glyph) in TRIGGERS) {
+            if (glyph in EXACT_ONLY_GLYPHS) continue
             if (
                 trigger.length > key.length &&
                 trigger.startsWith(key) &&
@@ -71,6 +80,7 @@ internal object EmojiSuggestions {
         val scratch = SuggestionEngine.EditDistanceScratch(key.length + 1)
         for ((trigger, glyph) in TRIGGERS) {
             if (kotlin.math.abs(trigger.length - key.length) != 1) continue
+            if (glyph in EXACT_ONLY_GLYPHS) continue
             // A leading extra letter is how "they" becomes "hey". Trailing or
             // mid-word inserts are typos of the trigger itself (`piza` / `pizza`).
             if (isLeadingExtraLetter(key, trigger)) continue

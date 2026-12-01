@@ -131,6 +131,11 @@ PROSE_BLOCKLIST = {
     "made", "make", "many", "may", "me", "mean", "meet", "more", "most", "move",
     "much", "must", "my", "myself",
     "no", "nor", "not",
+    # "one" was ambiguous only while 🔞 (no one under eighteen) also owned it;
+    # without that it would resolve to the 1:30 clock. "pile" was 💩. "non"
+    # (non-potable water) is one deleted letter from "noon", so Android's
+    # insert/delete match offered 🚱 after "at noon".
+    "non", "one", "pile",
     "near", "next", "of", "off", "offer", "old", "on", "once", "only", "open",
     "or", "other", "our", "ours", "ourselves", "out", "over", "own",
     "page", "pay", "play", "pretty", "put",
@@ -149,6 +154,15 @@ PROSE_BLOCKLIST = {
     "young",
     "yes", "you", "your", "yours", "yourself", "yourselves",
 }
+
+# Emoji the suggestion strip never offers, whatever word is typed. Each is
+# either age-restricted (🔞) or reads as sexual or obscene in chat (🍆 🍑 💦
+# 👅 🫦 🥵 🖕), and the names Unicode gives them are everyday words: "middle"
+# and "finger" were 🖕, "lip" and "biting" 🫦, and Android's prefix match took
+# "noon" to `noone` (no one under eighteen) and offered 🔞 after "at noon".
+# Someone who wants one of these picks it from the panel, which still has them.
+# Curated overrides may not use them either; the build fails if one does.
+STRIP_NEVER = {"🔞", "🍆", "🍑", "💦", "👅", "🫦", "🥵", "🖕"}
 
 ZWJ = "\u200d"
 MIN_AUTO_WORD = 3
@@ -513,6 +527,11 @@ def build_suggestions() -> tuple[list[str], dict[str, int]]:
 
     table: dict[str, str] = {}
     unknown: list[str] = []
+    never = [f"{word}→{glyph}" for word, glyph in overrides.items() if glyph in STRIP_NEVER]
+    if never:
+        raise SystemExit(
+            f"{OVERRIDES.name} maps to glyphs the strip never offers: " + ", ".join(never)
+        )
     for word, glyph in overrides.items():
         if glyph not in known:
             stats["override_unknown"] += 1
@@ -528,6 +547,8 @@ def build_suggestions() -> tuple[list[str], dict[str, int]]:
     by_token: dict[str, list[tuple[str, list[str], list[str]]]] = {}
     by_concat: dict[str, list[tuple[str, list[str], list[str]]]] = {}
     for glyph, _uname, _tts, name_tokens, tts_tokens in emoji:
+        if glyph in STRIP_NEVER:
+            continue
         item = (glyph, name_tokens, tts_tokens)
         seen: set[str] = set()
         for token in name_tokens + tts_tokens:

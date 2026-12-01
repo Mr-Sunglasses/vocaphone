@@ -87,6 +87,55 @@ class EmojiSuggestionsTest {
     }
 
     @Test
+    fun noonOffersNothing() {
+        // "noon" is a two-letter prefix of `noone` (no one under eighteen),
+        // which put 🔞 on the strip after "see you at noon."; with that gone,
+        // one deleted letter reached `non` (non-potable water) and 🚱.
+        assertNull(EmojiSuggestions.glyph("noon"))
+        assertNull(EmojiSuggestions.glyph("Noon"))
+    }
+
+    @Test
+    fun everydayWordsNeverOfferAdultOrObsceneEmoji() {
+        for (word in listOf(
+            "noon", "middle", "finger", "fingers", "lip", "lips", "biting",
+            "eighteen", "under", "peach", "peaches", "eggplant", "tongue",
+            "sweat", "droplets", "hot", "face", "one", "none",
+        )) {
+            val offered = EmojiSuggestions.glyphs(word)
+            assertTrue("$word offered $offered", offered.none { it in NEVER_OFFERED })
+        }
+        assertTrue(EmojiSuggestions.TRIGGERS.values.none { it in NEVER_OFFERED })
+    }
+
+    @Test
+    fun aTypoPathNeverTurnsAWordIntoPoo() {
+        // One dropped letter is "shit" and "poo". 💩 stays on the exact words.
+        for (word in listOf("shift", "shifts", "poor", "pool", "pile", "crape", "craps")) {
+            assertTrue(word, "💩" !in EmojiSuggestions.glyphs(word))
+        }
+        assertEquals("💩", EmojiSuggestions.glyph("poop"))
+        assertEquals("💩", EmojiSuggestions.glyph("shit"))
+    }
+
+    /** The keyboard's own word list, swept through the strip's matching. */
+    @Test
+    fun noListedWordOffersAnAdultOrObsceneEmoji() {
+        val list = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .map { java.io.File(it, "assets/keyboard/en.txt") }
+            .firstOrNull(java.io.File::isFile)
+        org.junit.Assume.assumeTrue("assets/keyboard is only present in the repository", list != null)
+        val words = list!!.readLines().mapNotNull { it.trim().substringBefore(' ').takeIf(String::isNotEmpty) }
+        assertTrue("the word list looks empty", words.size > 1_000)
+        val poo = EmojiSuggestions.TRIGGERS.filterValues { it == "💩" }.keys
+        val offending = words.filter { word ->
+            val offered = EmojiSuggestions.glyphs(word)
+            offered.any { it in NEVER_OFFERED } || ("💩" in offered && word.lowercase() !in poo)
+        }
+        assertEquals(emptyList<String>(), offending)
+    }
+
+    @Test
     fun feelingWordsOfferRelatedEmoji() {
         assertEquals(listOf("😢", "😭", "😞"), EmojiSuggestions.glyphs("sad"))
         assertEquals(listOf("😊", "😄", "😁"), EmojiSuggestions.glyphs("happy"))
@@ -164,5 +213,10 @@ class EmojiSuggestionsTest {
         assertTrue("the catalog looks empty", known.size > 1_000)
         val missing = offered.filterNot { it in known }
         assertEquals("offered but not in the catalog", emptyList<String>(), missing)
+    }
+
+    private companion object {
+        /** Mirrors STRIP_NEVER in tools/generate-emoji-catalog.py. */
+        val NEVER_OFFERED = setOf("🔞", "🍆", "🍑", "💦", "👅", "🫦", "🥵", "🖕")
     }
 }

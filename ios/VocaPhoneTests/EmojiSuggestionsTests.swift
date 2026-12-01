@@ -80,6 +80,31 @@ struct EmojiSuggestionsTests {
         }
     }
 
+    /// The strip never offers an age-restricted or sexual/obscene glyph. Their
+    /// Unicode names are everyday words: "middle" and "finger" were 🖕, "lip"
+    /// and "biting" 🫦, "eighteen" 🔞. Mirrors `STRIP_NEVER` in
+    /// tools/generate-emoji-catalog.py; the panel still carries all of them.
+    @Test func adultOrObsceneEmojiAreNeverOffered() {
+        let neverOffered: Set<String> = ["🔞", "🍆", "🍑", "💦", "👅", "🫦", "🥵", "🖕"]
+        for word in [
+            "noon", "middle", "finger", "lip", "biting", "eighteen", "noone",
+            "undereighteen", "peach", "eggplant", "tongue", "droplets", "hotface",
+        ] {
+            let glyph = EmojiSuggestions.glyph(for: word) ?? ""
+            let offered = neverOffered.contains(glyph)
+            #expect(!offered, "\(word) offered \(glyph)")
+        }
+        var offending: [String] = []
+        for (word, glyph) in EmojiSuggestions.triggers where neverOffered.contains(glyph) {
+            offending.append(word)
+        }
+        #expect(offending.isEmpty, "\(offending.sorted())")
+        // Everyday words that the regenerated table must leave alone.
+        #expect(EmojiSuggestions.glyph(for: "noon") == nil)
+        #expect(EmojiSuggestions.glyph(for: "one") == nil)
+        #expect(EmojiSuggestions.glyph(for: "pile") == nil)
+    }
+
     /// Distinctive Unicode names are generated; the curated list is only the
     /// slang and the cases where the obvious glyph is not the literal name.
     @Test func distinctiveNamesAreOffered() {
