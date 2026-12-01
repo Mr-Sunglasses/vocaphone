@@ -72,7 +72,11 @@ import Foundation
 ///    gateway has done it already.
 /// 8. Digits. After styling, never before: the styler capitalizes the first
 ///    letter of a sentence, so a sentence already reduced to "20 people came"
-///    would have it look past the digits and capitalize "People".
+///    would have it look past the digits and capitalize "People". With
+///    `smallNumbersAsWords` (Spell out one to nine), newspaper style: one to
+///    nine stay words unless a unit, a numbering word or a large partner makes
+///    them a figure, and in English text a lone figure the engine wrote for
+///    one of them becomes the word (`NumberWriting`); never for `raw`.
 /// 9. Snippet expansion, last of all. A trigger's expansion is literal text
 ///    the user wrote themselves — an email address, a signature — and must
 ///    not be run back through capitalization or digit conversion. Trigger
@@ -88,6 +92,7 @@ enum DictatedTranscript {
         repairSpeech: Bool,
         spokenPunctuation: Bool = false,
         numbersAsDigits: Bool,
+        smallNumbersAsWords: Bool = false,
         spokenEmoji: Bool,
         chineseScript: ChineseScript = .unchanged,
         snippets: [Snippet] = SnippetStore.snippets,
@@ -201,8 +206,61 @@ enum DictatedTranscript {
         let emojified = spokenEmoji && style != .raw
             ? SpokenEmoji.glyphs(in: contextSpelled, language: language)
             : contextSpelled
-        let digited = numbersAsDigits ? SpokenNumbers.digits(in: emojified) : emojified
+        // Read before styling: which words after a figure were lowercase.
+        let lowercase = NumberWriting.lowercaseAfterFigures(in: cleaned)
+        let digited = numbersAsDigits
+            ? numbers(
+                emojified,
+                snippets: snippets,
+                smallNumbersAsWords: smallNumbersAsWords,
+                figuresAsWords: smallNumbersAsWords && style != .raw
+                    && TranscriptRepair.isEnglish(emojified, language: language, isDictionaryWord: isDictionaryWord),
+                capitalizingSentenceStarts: style != .veryCasual,
+                wasLowercase: { word in
+                    lowercase.contains(word) && !vocabulary.contains { $0.caseInsensitiveCompare(word) == .orderedSame }
+                }
+            )
+            : emojified
         return snippetExpander.expand(in: digited, using: snippets)
+    }
+
+    /// Step 8, with every snippet trigger masked while the numbers are
+    /// written, as Android's `SnippetExpander.protect` does: a trigger such as
+    /// "2 ideas" or "two ideas" must reach the expander exactly as saved.
+    private static func numbers(
+        _ text: String,
+        snippets: [Snippet],
+        smallNumbersAsWords: Bool,
+        figuresAsWords: Bool,
+        capitalizingSentenceStarts: Bool,
+        wasLowercase: (String) -> Bool
+    ) -> String {
+        let ranges = SnippetExpander.triggerRanges(in: text, using: snippets)
+        var masked = text
+        for (index, range) in ranges.enumerated().reversed() {
+            masked.replaceSubrange(range, with: "\u{E100}\(index)\u{E101}")
+        }
+        var digited = SpokenNumbers.digits(in: masked, smallNumbersAsWords: smallNumbersAsWords)
+        if figuresAsWords {
+            digited = NumberWriting.wordsForFigures(
+                in: digited, capitalizingSentenceStarts: capitalizingSentenceStarts, wasLowercase: wasLowercase
+            )
+        }
+        guard !ranges.isEmpty, let placeholder = try? NSRegularExpression(pattern: "\u{E100}(\\d+)\u{E101}") else {
+            return digited
+        }
+        let ns = digited as NSString
+        var restored = ""
+        var copied = 0
+        for match in placeholder.matches(in: digited, range: NSRange(location: 0, length: ns.length)) {
+            restored += ns.substring(with: NSRange(location: copied, length: match.range.location - copied))
+            let index = Int(ns.substring(with: match.range(at: 1))) ?? -1
+            restored += ranges.indices.contains(index)
+                ? String(text[ranges[index]])
+                : ns.substring(with: match.range)
+            copied = match.range.upperBound
+        }
+        return restored + ns.substring(from: copied)
     }
 
     /// Step 6: the user's replacements, then their custom words.

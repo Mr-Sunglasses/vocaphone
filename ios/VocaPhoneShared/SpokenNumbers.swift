@@ -68,7 +68,9 @@ enum SpokenNumbers {
 
     // MARK: - Conversion
 
-    static func digits(in text: String) -> String {
+    /// With `smallNumbersAsWords`, one to nine stay words unless a figure is
+    /// what a reader expects there (`NumberWriting.keepsFigure`): newspaper style.
+    static func digits(in text: String, smallNumbersAsWords: Bool = false) -> String {
         guard !text.isEmpty else { return text }
         let string = text as NSString
         let words = Self.wordPattern.matches(
@@ -117,7 +119,9 @@ enum SpokenNumbers {
                   let phrase = parse(tokens),
                   isWorthConverting(
                       tokens: tokens, openedByArticle: article != nil, endingAt: last, in: words, text: string
-                  )
+                  ),
+                  !smallNumbersAsWords || !phrase.decimals.isEmpty || phrase.value >= 10
+                      || keepsFigure(from: index, to: last, in: words, text: string)
             else {
                 // Left exactly as dictated — including a run that did not parse,
                 // which stays whole rather than being picked apart into the
@@ -176,6 +180,15 @@ enum SpokenNumbers {
         // "one, pm" is not a time; only a plain space keeps the unit attached.
         guard let following, following.gap == " " else { return false }
         return quantifyingUnits.contains(following.word)
+    }
+
+    /// `NumberWriting.keepsFigure` for the run of words from `first` to `last`.
+    private static func keepsFigure(
+        from first: Int, to last: Int, in words: [NSTextCheckingResult], text: NSString
+    ) -> Bool {
+        let before = text.substring(to: words[first].range.location)
+        let after = text.substring(from: words[last].range.upperBound)
+        return NumberWriting.keepsFigure(before: before, after: after)
     }
 
     /// The one of "one hundred" when the word at `index` is the article in

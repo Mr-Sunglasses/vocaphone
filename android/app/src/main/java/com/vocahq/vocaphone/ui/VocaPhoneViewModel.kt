@@ -474,6 +474,9 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun setNumbersAsDigits(enabled: Boolean) =
         viewModelScope.launch { container.settings.setNumbersAsDigits(enabled) }
 
+    fun setSmallNumbersAsWords(enabled: Boolean) =
+        viewModelScope.launch { container.settings.setSmallNumbersAsWords(enabled) }
+
     fun setStopAfterPause(enabled: Boolean) =
         viewModelScope.launch { container.settings.setStopAfterPause(enabled) }
 

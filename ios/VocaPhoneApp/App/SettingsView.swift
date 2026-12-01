@@ -627,6 +627,10 @@ struct DictationSettingsView: View {
         store: KeyboardPreferences.defaults
     ) private var numbersAsDigits = KeyboardDefaults.numbersAsDigits
     @AppStorage(
+        KeyboardPreferences.smallNumbersAsWordsKey,
+        store: KeyboardPreferences.defaults
+    ) private var smallNumbersAsWords = KeyboardDefaults.smallNumbersAsWords
+    @AppStorage(
         KeyboardPreferences.spokenEmojiKey,
         store: KeyboardPreferences.defaults
     ) private var spokenEmoji = KeyboardDefaults.spokenEmoji
@@ -759,6 +763,16 @@ struct DictationSettingsView: View {
             )
             Toggle(isOn: $numbersAsDigits) {
                 SettingLabel("Write numbers as digits", detail: "“six pm” becomes “6 pm”. English only.")
+            }
+            // Hidden rather than disabled while digits are off: it only
+            // changes how digits are written.
+            if numbersAsDigits {
+                Toggle(isOn: $smallNumbersAsWords) {
+                    SettingLabel(
+                        "Spell out one to nine",
+                        detail: "“two ideas” stays as said; “5 pm” and “23 chairs” stay digits."
+                    )
+                }
             }
             Toggle(isOn: $spokenEmoji) {
                 SettingLabel("Spoken emoji", detail: "“crying emoji” becomes 😭.")

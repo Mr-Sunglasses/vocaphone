@@ -14,7 +14,7 @@ import java.util.Locale
 object SpokenNumbers {
     const val MAXIMUM = 999_999_999_999L
 
-    private val quantifyingUnits = setOf(
+    internal val quantifyingUnits = setOf(
         "am", "pm", "o'clock", "oclock",
         "hour", "hours", "hr", "hrs",
         "minute", "minutes", "min", "mins",
@@ -40,8 +40,12 @@ object SpokenNumbers {
 
     private val wordPattern = Regex("[A-Za-z]+(?:['’][A-Za-z]+)*")
 
-    /** Converts only number phrases that can be parsed without guessing. */
-    fun digitsIn(text: String): String {
+    /**
+     * Converts only number phrases that can be parsed without guessing. With
+     * [smallNumbersAsWords], one to nine stay words unless a figure is what a
+     * reader expects there ([NumberWriting.keepsFigure]): newspaper style.
+     */
+    fun digitsIn(text: String, smallNumbersAsWords: Boolean = false): String {
         if (text.isEmpty()) return text
         val words = wordPattern.findAll(text).toList()
         if (words.isEmpty()) return text
@@ -74,7 +78,10 @@ object SpokenNumbers {
             }
 
             val phrase = tokens.takeIf { it.isNotEmpty() }?.let(::parse)
-            if (phrase == null || !isWorthConverting(tokens, article != null, last, words, text)) {
+            if (phrase == null || !isWorthConverting(tokens, article != null, last, words, text) ||
+                (smallNumbersAsWords && phrase.decimals.isEmpty() && phrase.value < 10 &&
+                    !keepsFigure(index, last, words, text))
+            ) {
                 // Keep an invalid run whole rather than converting pieces of it.
                 index = last + 1
                 continue
@@ -110,6 +117,13 @@ object SpokenNumbers {
         if (!bare) return true
         return following?.let { (word, gap) -> gap == " " && word in quantifyingUnits } == true
     }
+
+    /** [NumberWriting.keepsFigure] for the run of words from [first] to [last]. */
+    private fun keepsFigure(first: Int, last: Int, words: List<MatchResult>, text: String): Boolean =
+        NumberWriting.keepsFigure(
+            before = text.substring(0, words[first].range.first),
+            after = text.substring(words[last].range.last + 1),
+        )
 
     /**
      * The one of "one hundred" when the word at [index] is the article in

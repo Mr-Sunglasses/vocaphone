@@ -255,6 +255,12 @@ data class VocaPhoneSettings(
     /** Whether dictated English number words are written as digits. Off by default. */
     val numbersAsDigits: Boolean = false,
     /**
+     * With [numbersAsDigits], one to nine stay words in prose ("two ideas",
+     * "5 pm", "23 chairs"): newspaper style. Off by default, so digits stay
+     * what they were.
+     */
+    val smallNumbersAsWords: Boolean = false,
+    /**
      * Whether a dictation finishes by itself after a pause in speech. Off by
      * default: people pause to think. See [com.vocahq.vocaphone.core.PauseDetector].
      */
@@ -727,6 +733,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNumbersAsDigits(enabled: Boolean) = put(Keys.NUMBERS_AS_DIGITS, enabled)
 
+    suspend fun setSmallNumbersAsWords(enabled: Boolean) = put(Keys.SMALL_NUMBERS_AS_WORDS, enabled)
+
     suspend fun setChineseScript(script: ChineseScript) = put(Keys.CHINESE_SCRIPT, script.storedValue)
 
     suspend fun setStopAfterPause(enabled: Boolean) = put(Keys.STOP_AFTER_PAUSE, enabled)
@@ -1152,6 +1160,7 @@ class SettingsRepository(private val context: Context) {
         grammarModelRequested = this[Keys.GRAMMAR_MODEL_REQUESTED] ?: false,
         grammarSureOnly = this[Keys.GRAMMAR_SURE_ONLY] ?: false,
         numbersAsDigits = this[Keys.NUMBERS_AS_DIGITS] ?: false,
+        smallNumbersAsWords = this[Keys.SMALL_NUMBERS_AS_WORDS] ?: false,
         stopAfterPause = this[Keys.STOP_AFTER_PAUSE] ?: false,
         maximumRecordingLength = MaximumRecordingLength.fromMinutes(this[Keys.MAXIMUM_RECORDING_MINUTES]),
         spokenEmoji = this[Keys.SPOKEN_EMOJI] ?: false,
@@ -1256,6 +1265,7 @@ class SettingsRepository(private val context: Context) {
         val GRAMMAR_MODEL_REQUESTED = booleanPreferencesKey("grammar_model_requested")
         val GRAMMAR_SURE_ONLY = booleanPreferencesKey("grammar_sure_only")
         val NUMBERS_AS_DIGITS = booleanPreferencesKey("numbers_as_digits")
+        val SMALL_NUMBERS_AS_WORDS = booleanPreferencesKey("small_numbers_as_words")
         val CHINESE_SCRIPT = stringPreferencesKey("chinese_script")
         val STOP_AFTER_PAUSE = booleanPreferencesKey("stop_after_pause")
         val MAXIMUM_RECORDING_MINUTES = intPreferencesKey("maximum_recording_minutes")

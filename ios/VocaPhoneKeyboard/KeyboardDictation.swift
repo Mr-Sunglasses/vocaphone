@@ -563,6 +563,7 @@ final class KeyboardDictation {
             repairSpeech: KeyboardPreferences.repairSpeech,
             spokenPunctuation: KeyboardPreferences.spokenPunctuation,
             numbersAsDigits: KeyboardPreferences.numbersAsDigits,
+            smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
             spokenEmoji: KeyboardPreferences.spokenEmoji,
             chineseScript: KeyboardPreferences.chineseScript,
             // Spelling in this process only: the terms are never sent.

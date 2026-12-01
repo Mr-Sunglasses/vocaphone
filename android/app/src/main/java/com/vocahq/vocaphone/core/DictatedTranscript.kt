@@ -72,7 +72,10 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    Applies whichever route produced the transcript: unlike styling, no
  *    gateway has done it already.
  * 8. Digits — after styling, so sentence capitalization can still see the
- *    first word. Matching snippets are protected so a number-word trigger
+ *    first word. With `smallNumbersAsWords` (Spell out one to nine), newspaper
+ *    style: one to nine stay words unless a unit, a numbering word or a large
+ *    partner makes them a figure, and in English text a lone figure the engine
+ *    wrote for one of them becomes the word ([NumberWriting]); never for `RAW`. Matching snippets are protected so a number-word trigger
  *    still expands literally after digit conversion finishes.
  */
 object DictatedTranscript {
@@ -85,6 +88,7 @@ object DictatedTranscript {
         repairSpeech: Boolean,
         spokenPunctuation: Boolean = false,
         numbersAsDigits: Boolean = false,
+        smallNumbersAsWords: Boolean = false,
         spokenEmoji: Boolean = false,
         chineseScript: ChineseScript = ChineseScript.UNCHANGED,
         snippets: List<Snippet> = emptyList(),
@@ -190,7 +194,20 @@ object DictatedTranscript {
         if (!numbersAsDigits) return SnippetExpander.expand(emojified, snippets)
 
         val protected = SnippetExpander.protect(emojified, snippets)
-        return protected.restore(SpokenNumbers.digitsIn(protected.text))
+        val digited = SpokenNumbers.digitsIn(protected.text, smallNumbersAsWords)
+        val newspaper = smallNumbersAsWords && style != WritingStyle.RAW &&
+            TranscriptRepair.isEnglish(digited, language, isDictionaryWord)
+        return protected.restore(
+            if (newspaper) {
+                // Read before styling: which words after a figure were lowercase.
+                val lowercase = NumberWriting.lowercaseAfterFigures(cleaned)
+                NumberWriting.wordsForFigures(digited, style != WritingStyle.VERY_CASUAL) { word ->
+                    word in lowercase && vocabulary.none { it.equals(word, ignoreCase = true) }
+                }
+            } else {
+                digited
+            },
+        )
     }
 
     /** Step 6: the user's replacements, then their custom words. */

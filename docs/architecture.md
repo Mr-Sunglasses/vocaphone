@@ -517,7 +517,24 @@ where it does:
    cursor** (exact letter matches only). Not for Raw. See below.
 7. **Spoken emoji**, when on. Not for Raw. A line break a dictation asked
    for survives it: between two glyphs and after the last one.
-8. **Digits**, when on.
+8. **Digits**, when on. With **Spell out one to nine** (off by default,
+   shown under Write numbers as digits), newspaper style as VocaMac's
+   `NumberWriting.automatic` writes prose (`NumberWriting`): one to nine stay
+   words ("two ideas") unless a unit, a numbering word or a number of ten or
+   more beside them makes them a figure ("5 pm", "version 2", "between 5 and
+   12"); everything else is digits ("23 chairs"). In English text, not Raw, a
+   lone figure from one to nine that the engine itself wrote ("2 ideas") is
+   spelled out on the same terms, never in a decimal, time ("5 p.m."),
+   amount, code, list number (also inline: "bring: 1) milk, 2) bread") or
+   after a name or date, or before a month ("5 June"), and without a capital
+   in Very casual. At a sentence start the capital the styler gave the next
+   word moves to the number ("2 Ideas came up" → "Two ideas came up") only
+   when the text had that word in lowercase before styling and it is not a
+   custom word ("2 English books", "2 Paris hotels" keep theirs). A partner
+   number is read whole, said or written ("twenty three or 5" keeps the 5).
+   Snippet triggers are masked through both number passes, so a saved "2
+   ideas" or "two ideas" still expands. Cases in
+   `assets/dictation/numbers.json`.
 9. **Snippet expansion**, last.
 
 **Insertion fit** (`InsertionFit`, `core/InsertionFit.kt` and

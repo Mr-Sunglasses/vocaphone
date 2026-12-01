@@ -80,6 +80,8 @@ enum KeyboardDefaults {
     /// capital — not their selection rewritten.
     static let shiftChangesSelectionCase = false
     static let numbersAsDigits = true
+    /// Off: digits stay what they were until the user asks for newspaper style.
+    static let smallNumbersAsWords = false
     static let spokenEmoji = true
     static let repairSpeech = true
     /// On: Clean up speech joins a sentence split at a thinking pause. No
@@ -710,6 +712,7 @@ enum KeyboardPreferences {
     static let quickDictationRecoveryMigrationKey = "quickDictationRecoveryMigrationV1"
     static let writingStyleKey = "writingStyle"
     static let numbersAsDigitsKey = "numbersAsDigitsEnabled"
+    static let smallNumbersAsWordsKey = "smallNumbersAsWordsEnabled"
     static let spokenEmojiKey = "spokenEmojiEnabled"
     static let repairSpeechKey = "speechRepairEnabled"
     static let pauseStopRepairKey = "dictationPauseStopRepair"
@@ -1122,6 +1125,11 @@ enum KeyboardPreferences {
     static var numbersAsDigits: Bool {
         get { boolean(numbersAsDigitsKey, default: KeyboardDefaults.numbersAsDigits) }
         set { defaults?.set(newValue, forKey: numbersAsDigitsKey) }
+    }
+
+    static var smallNumbersAsWords: Bool {
+        get { boolean(smallNumbersAsWordsKey, default: KeyboardDefaults.smallNumbersAsWords) }
+        set { defaults?.set(newValue, forKey: smallNumbersAsWordsKey) }
     }
 
     /// Whether "crying emoji" becomes 😭.

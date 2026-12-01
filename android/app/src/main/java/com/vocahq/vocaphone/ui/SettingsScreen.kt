@@ -157,6 +157,7 @@ fun SettingsScreen(
     onFixGrammar: (Boolean) -> Unit = {},
     onCancelGrammarDownload: () -> Unit = {},
     onNumbersAsDigits: (Boolean) -> Unit,
+    onSmallNumbersAsWords: (Boolean) -> Unit = {},
     onSpokenEmoji: (Boolean) -> Unit,
     onChineseScript: (ChineseScript) -> Unit,
     onDictationTone: (DictationTone) -> Unit,
@@ -751,6 +752,17 @@ fun SettingsScreen(
                         checked = settings.numbersAsDigits,
                         onCheckedChange = onNumbersAsDigits,
                     )
+                    // Hidden rather than disabled while digits are off: it
+                    // only changes how digits are written.
+                    if (settings.numbersAsDigits) {
+                        SettingsDivider()
+                        SettingsSwitchRow(
+                            title = "Spell out one to nine",
+                            supporting = "“two ideas” stays as said; “5 pm” and “23 chairs” stay digits.",
+                            checked = settings.smallNumbersAsWords,
+                            onCheckedChange = onSmallNumbersAsWords,
+                        )
+                    }
                     SettingsDivider()
                     SettingsSwitchRow(
                         title = "Spoken emoji",

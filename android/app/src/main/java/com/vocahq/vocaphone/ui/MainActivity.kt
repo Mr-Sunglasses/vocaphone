@@ -443,6 +443,7 @@ fun VocaPhoneApp(
                 onFixGrammar = { viewModel.setFixGrammar(it) },
                 onCancelGrammarDownload = { viewModel.cancelGrammarDownload() },
                 onNumbersAsDigits = { viewModel.setNumbersAsDigits(it) },
+                onSmallNumbersAsWords = { viewModel.setSmallNumbersAsWords(it) },
                 onSpokenEmoji = { viewModel.setSpokenEmoji(it) },
                 onChineseScript = { viewModel.setChineseScript(it) },
                 onDictationTone = { viewModel.setDictationTone(it) },

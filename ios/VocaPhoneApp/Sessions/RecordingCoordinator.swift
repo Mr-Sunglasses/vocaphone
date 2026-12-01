@@ -1654,6 +1654,7 @@ final class RecordingCoordinator {
                     repairSpeech: KeyboardPreferences.repairSpeech,
                     spokenPunctuation: KeyboardPreferences.spokenPunctuation,
                     numbersAsDigits: KeyboardPreferences.numbersAsDigits,
+                    smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
                     spokenEmoji: KeyboardPreferences.spokenEmoji,
                     chineseScript: KeyboardPreferences.chineseScript,
                     // Spelling on this iPhone only: the terms are never sent.
@@ -1755,6 +1756,7 @@ final class RecordingCoordinator {
                 repairSpeech: KeyboardPreferences.repairSpeech,
                 spokenPunctuation: KeyboardPreferences.spokenPunctuation,
                 numbersAsDigits: KeyboardPreferences.numbersAsDigits,
+                smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
                 spokenEmoji: KeyboardPreferences.spokenEmoji,
                 chineseScript: KeyboardPreferences.chineseScript,
                 // Spelling on this iPhone only: the terms are never sent.
@@ -1969,6 +1971,7 @@ final class RecordingCoordinator {
             let repairSpeech = KeyboardPreferences.repairSpeech
             let spokenPunctuation = KeyboardPreferences.spokenPunctuation
             let numbersAsDigits = KeyboardPreferences.numbersAsDigits
+            let smallNumbersAsWords = KeyboardPreferences.smallNumbersAsWords
             let spokenEmoji = KeyboardPreferences.spokenEmoji
             let chineseScript = KeyboardPreferences.chineseScript
             let snippets = SnippetStore.snippets
@@ -1989,6 +1992,7 @@ final class RecordingCoordinator {
                     repairSpeech: repairSpeech,
                     spokenPunctuation: spokenPunctuation,
                     numbersAsDigits: numbersAsDigits,
+                    smallNumbersAsWords: smallNumbersAsWords,
                     spokenEmoji: spokenEmoji,
                     chineseScript: chineseScript,
                     snippets: snippets,
