@@ -41,6 +41,8 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
     private var bubble: BubbleController? = null
     private var excludedPackages: Set<String> = emptySet()
     private var bubbleBehavior: BubbleBehavior = BubbleBehavior.EVERY_EDITABLE_FIELD
+    /** Spoken punctuation: a dictated break at either end of a transcript reaches the field. */
+    private var keepsEdgeBreaks = false
     private var disclosureAccepted = false
     // The last write this service made, kept for the stale-caret check in
     // insert(). Tokenized editors (Messages' recipient field is the measured
@@ -61,6 +63,7 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
             .onEach { settings ->
                 excludedPackages = settings.excludedPackages
                 bubbleBehavior = settings.bubbleBehavior
+                keepsEdgeBreaks = settings.spokenPunctuation
                 // The system lets a service be switched on straight from
                 // Accessibility settings, without the in-app disclosure ever
                 // being accepted. Until it has been, this service reports
@@ -321,6 +324,7 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
                     transcript,
                     field = if (node.isMultiLine) InsertionFit.Field.MULTI_LINE else InsertionFit.Field.of(node.inputType),
                     fit = fit,
+                    keepsEdgeBreaks = keepsEdgeBreaks,
                 )
                     ?: return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
 

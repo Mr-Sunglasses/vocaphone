@@ -428,6 +428,35 @@ where it does:
    `assets/dictation/hallucinations.json`.
 2. **Chinese script**, when Traditional characters are chosen. Every route and
    style.
+   Then **spoken punctuation** (`SpokenPunctuation`), when the user turns it
+   on (off by default): "comma", "period" / "full stop", "question mark",
+   "exclamation mark", "colon" and "semicolon" are written as the mark, and
+   "new line" / "new paragraph" as a line break or a blank line. English only,
+   not for Raw. Each name is also an ordinary word, so a name is a mark only
+   when its neighbours say so: never after a determiner ("the period"), after
+   a word it forms a noun with ("trial period", "the Jurassic period", "the
+   Oxford comma") or before one ("comma separated", "new line of thinking"),
+   and a mark the engine already wrote beside it is replaced, not doubled.
+   Nothing inside quotes or brackets is a command (`He wrote "milk comma
+   eggs"`). Written before repair, so repair counts the sentences the speaker
+   named; a dictated break splits the text into lines, and repair, grammar and
+   style each finish every line on its own, keeping a comma, colon or
+   semicolon a line ends on before a break ("Dear Sam,", "Items:"). A named
+   mark is never rewritten: once repair, grammar and style have run, each one
+   is put back on the word it went on, as named (`SpokenPunctuation.reassert`),
+   so "is it ready period" stays "Is it ready." and "Items colon" stays
+   "Items:" in every style, with Clean up speech on or off. That includes a
+   stop pause-stop repair (3b) would join: "I stayed home period because the
+   server was down" keeps its full stop. A mark
+   named after a hesitation goes on the word before it ("hello um comma
+   there" is "Hello, there."). Two breaks in a row make a blank line. With the setting on, insertion keeps a break the dictation opens or
+   closes with (`TextInsertion`, `keepsEdgeBreaks`), so "hello new line" ends
+   its line and a dictation of only "new paragraph" inserts a blank line;
+   with it off, a transcript is trimmed as before. The insertion fit does not
+   reach across a dictated break: text after one starts a new line and text
+   before one ends its line. In a one-line field breaks are not kept: the fit
+   flattens them and the edges are trimmed. Cases in
+   `assets/dictation/spoken_punctuation.json`.
 3. **Repair** (Clean up speech): hesitation sounds, false starts, missing
    sentence punctuation. Not for Raw. Every route, gateway text included.
    - **3b. Pause stops** (English only, between tidying the marks and adding

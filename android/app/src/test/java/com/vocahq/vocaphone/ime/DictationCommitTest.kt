@@ -428,4 +428,32 @@ class DictationCommitTest {
     }
 
     // endregion
+
+    /**
+     * A dictation of only a break, in a one-line field, leaves nothing to
+     * write: nothing is committed, so a selection is not replaced by nothing.
+     */
+    @Test
+    fun `a break-only dictation in a one-line field commits nothing`() {
+        val editor = Editor("Dear Sam,", "")
+        val committed = commitDictationText(
+            editor.connection,
+            "\n\n",
+            composingActive = false,
+            selectionStart = 0,
+            selectionEnd = 4,
+            field = InsertionFit.Field.SINGLE_LINE,
+            keepsEdgeBreaks = true,
+        )
+        assertEquals(null, committed)
+        assertEquals(null, editor.inserted)
+        assertFalse("commitText" in editor.calls)
+        // In a field that takes lines, the break goes in.
+        val multiLine = Editor("Dear Sam,", "")
+        assertEquals(
+            "\n\n",
+            commitDictationText(multiLine.connection, "\n\n", composingActive = false, keepsEdgeBreaks = true),
+        )
+        assertEquals("\n\n", multiLine.inserted)
+    }
 }

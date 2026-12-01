@@ -635,6 +635,10 @@ struct DictationSettingsView: View {
         store: KeyboardPreferences.defaults
     ) private var repairSpeech = KeyboardDefaults.repairSpeech
     @AppStorage(
+        KeyboardPreferences.spokenPunctuationKey,
+        store: KeyboardPreferences.defaults
+    ) private var spokenPunctuation = KeyboardDefaults.spokenPunctuation
+    @AppStorage(
         KeyboardPreferences.transcriptionLanguageKey,
         store: KeyboardPreferences.defaults
     ) private var transcriptionLanguageRawValue = TranscriptionLanguage.automatic.rawValue
@@ -746,6 +750,9 @@ struct DictationSettingsView: View {
                 .accessibilityLabel("Sample: \(selectedWritingStyle.example)")
             Toggle(isOn: $repairSpeech) {
                 SettingLabel("Clean up speech", detail: "Drops “um”, “uh” and false starts.")
+            }
+            Toggle(isOn: $spokenPunctuation) {
+                SettingLabel("Spoken punctuation", detail: "Say “comma”, “period” or “new line”. English only.")
             }
             FixGrammarToggle(
                 store: coordinator.grammarModel, grammar: coordinator.grammar, style: selectedWritingStyle

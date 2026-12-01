@@ -54,8 +54,10 @@ internal fun commitDictationText(
     fit: InsertionFit.Style? = null,
     field: InsertionFit.Field = InsertionFit.Field.UNKNOWN,
     context: InsertionContextRead.Context? = null,
+    keepsEdgeBreaks: Boolean = false,
 ): String? {
-    if (transcript.isBlank()) return null
+    // A dictation of only "new paragraph" is blank but asks for a break.
+    if (transcript.isBlank() && !(keepsEdgeBreaks && '\n' in transcript)) return null
     runCatching { connection.beginBatchEdit() }
     try {
         if (composingActive) {
@@ -70,14 +72,24 @@ internal fun commitDictationText(
         // These APIs return context outside the selection being replaced. Missing
         // context is allowed; editors that omit it should still accept dictation.
         val prepared = if (fit != null && context != null) {
-            TextInsertion.preparedTranscript(transcript, context.before, context.after, field, fit)
+            TextInsertion.preparedTranscript(transcript, context.before, context.after, field, fit, keepsEdgeBreaks)
         } else {
             val before = runCatching { connection.getTextBeforeCursor(1, 0)?.toString() }.getOrNull().orEmpty()
             val after = runCatching { connection.getTextAfterCursor(1, 0)?.toString() }.getOrNull().orEmpty()
             // No sentence to fit to: a new sentence, with only the field's own rule.
-            val words = if (fit != null) InsertionFit.fit(transcript.trim(), null, null, field, fit) else transcript
-            TextInsertion.preparedTranscript(words, before, after)
+            // A break the dictation opens or closes with stays (Spoken punctuation).
+            val keepsBreaks = keepsEdgeBreaks && field != InsertionFit.Field.SINGLE_LINE
+            val words = if (fit != null) {
+                InsertionFit.fit(transcript.trim(), null, null, field, fit)
+                    .let { if (keepsBreaks) TextInsertion.withEdgeBreaks(transcript, it) else it }
+            } else {
+                transcript
+            }
+            TextInsertion.preparedTranscript(words, before, after, field, keepsEdgeBreaks = keepsBreaks)
         }
+        // Nothing left to write (a dictated "new paragraph" in a one-line
+        // field): committing "" would replace the selection with nothing.
+        if (prepared.isEmpty()) return null
         return prepared.takeIf { runCatching { connection.commitText(prepared, 1) }.getOrDefault(false) }
     } finally {
         runCatching { connection.endBatchEdit() }

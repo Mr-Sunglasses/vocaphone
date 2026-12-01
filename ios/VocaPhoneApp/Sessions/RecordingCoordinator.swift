@@ -1652,6 +1652,7 @@ final class RecordingCoordinator {
                     language: record.language,
                     styledUpstream: true,
                     repairSpeech: KeyboardPreferences.repairSpeech,
+                    spokenPunctuation: KeyboardPreferences.spokenPunctuation,
                     numbersAsDigits: KeyboardPreferences.numbersAsDigits,
                     spokenEmoji: KeyboardPreferences.spokenEmoji,
                     chineseScript: KeyboardPreferences.chineseScript,
@@ -1752,6 +1753,7 @@ final class RecordingCoordinator {
                 language: record.language,
                 styledUpstream: true,
                 repairSpeech: KeyboardPreferences.repairSpeech,
+                spokenPunctuation: KeyboardPreferences.spokenPunctuation,
                 numbersAsDigits: KeyboardPreferences.numbersAsDigits,
                 spokenEmoji: KeyboardPreferences.spokenEmoji,
                 chineseScript: KeyboardPreferences.chineseScript,
@@ -1965,6 +1967,7 @@ final class RecordingCoordinator {
             )
             let speech = transcribed.speech
             let repairSpeech = KeyboardPreferences.repairSpeech
+            let spokenPunctuation = KeyboardPreferences.spokenPunctuation
             let numbersAsDigits = KeyboardPreferences.numbersAsDigits
             let spokenEmoji = KeyboardPreferences.spokenEmoji
             let chineseScript = KeyboardPreferences.chineseScript
@@ -1984,6 +1987,7 @@ final class RecordingCoordinator {
                     language: language,
                     speech: speech,
                     repairSpeech: repairSpeech,
+                    spokenPunctuation: spokenPunctuation,
                     numbersAsDigits: numbersAsDigits,
                     spokenEmoji: spokenEmoji,
                     chineseScript: chineseScript,

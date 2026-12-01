@@ -152,6 +152,7 @@ fun SettingsScreen(
     onTranslateTo: (TranscriptionLanguage) -> Unit,
     onStyle: (WritingStyle) -> Unit,
     onRepairSpeech: (Boolean) -> Unit,
+    onSpokenPunctuation: (Boolean) -> Unit = {},
     grammarModel: GrammarModelState = GrammarModelState(),
     onFixGrammar: (Boolean) -> Unit = {},
     onCancelGrammarDownload: () -> Unit = {},
@@ -729,6 +730,13 @@ fun SettingsScreen(
                         supporting = "Drops “um”, “uh” and false starts.",
                         checked = settings.repairSpeech,
                         onCheckedChange = onRepairSpeech,
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = "Spoken punctuation",
+                        supporting = "Say “comma”, “period” or “new line”. English only.",
+                        checked = settings.spokenPunctuation,
+                        onCheckedChange = onSpokenPunctuation,
                     )
                     SettingsDivider()
                     // Hidden where there is no ONNX Runtime to run it: the

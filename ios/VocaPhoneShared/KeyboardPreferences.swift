@@ -85,6 +85,9 @@ enum KeyboardDefaults {
     /// On: Clean up speech joins a sentence split at a thinking pause. No
     /// switch in Settings; the key is there to turn it off for a release.
     static let pauseStopRepair = true
+    /// Off: "comma", "period" and "new line" are ordinary words too, and
+    /// VocaMac writes them as marks only when asked (`SpokenPunctuation`).
+    static let spokenPunctuation = false
     /// Off: a 28 MB download that can change a sentence that was right.
     static let fixGrammar = false
     /// Off: it reads what is typed, and needs the same 28 MB model.
@@ -710,6 +713,7 @@ enum KeyboardPreferences {
     static let spokenEmojiKey = "spokenEmojiEnabled"
     static let repairSpeechKey = "speechRepairEnabled"
     static let pauseStopRepairKey = "dictationPauseStopRepair"
+    static let spokenPunctuationKey = "spokenPunctuationEnabled"
     static let fixGrammarKey = "fixGrammarEnabled"
     static let typingGrammarKey = "typingGrammarEnabled"
     static let grammarSureOnlyKey = "grammarSureOnly"
@@ -1149,6 +1153,11 @@ enum KeyboardPreferences {
     static var pauseStopRepair: Bool {
         get { boolean(pauseStopRepairKey, default: KeyboardDefaults.pauseStopRepair) }
         set { defaults?.set(newValue, forKey: pauseStopRepairKey) }
+    }
+
+    static var spokenPunctuation: Bool {
+        get { boolean(spokenPunctuationKey, default: KeyboardDefaults.spokenPunctuation) }
+        set { defaults?.set(newValue, forKey: spokenPunctuationKey) }
     }
 
     /// "Fix grammar (English)". Only the containing app reads it: the keyboard

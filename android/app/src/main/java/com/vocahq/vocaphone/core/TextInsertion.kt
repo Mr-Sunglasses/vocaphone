@@ -52,6 +52,7 @@ object TextInsertion {
         transcript: String,
         field: InsertionFit.Field = InsertionFit.Field.UNKNOWN,
         fit: InsertionFit.Style? = null,
+        keepsEdgeBreaks: Boolean = false,
     ): Plan? {
         val start = minOf(selectionStart, selectionEnd)
         val end = maxOf(selectionStart, selectionEnd)
@@ -65,6 +66,7 @@ object TextInsertion {
             after.take(InsertionFit.AFTER_LENGTH),
             field,
             fit,
+            keepsEdgeBreaks,
         )
         if (prepared.isEmpty()) return null
 
@@ -79,6 +81,15 @@ object TextInsertion {
      * ([InsertionFit]): mid-sentence "That" becomes "that", and a full stop
      * before text that goes on in lowercase goes. [before] and [after] null
      * means the field would not say: a new sentence, spaced as an empty field.
+     *
+     * [keepsEdgeBreaks] keeps the line breaks the transcript opens or closes
+     * with, which only a dictated "new line" or "new paragraph" puts there
+     * (Spoken punctuation): "hello new line" goes in as "Hello.\n", and a
+     * dictation of only "new paragraph" as a blank line. Text after a dictated
+     * break starts a new line and text before one ends its line, so neither is
+     * fitted to the sentence around the cursor on that side. In a one-line
+     * field a break would split the text or submit the form, so there the
+     * edges are trimmed as before and the fit flattens the rest.
      */
     fun preparedTranscript(
         transcript: String,
@@ -86,14 +97,36 @@ object TextInsertion {
         after: String?,
         field: InsertionFit.Field = InsertionFit.Field.UNKNOWN,
         fit: InsertionFit.Style? = null,
+        keepsEdgeBreaks: Boolean = false,
     ): String {
         var result = transcript.trim()
-        if (result.isEmpty()) return result
-        if (fit != null) result = InsertionFit.fit(result, before, after, field, fit)
+        val leading: String
+        val trailing: String
+        if (keepsEdgeBreaks && field != InsertionFit.Field.SINGLE_LINE) {
+            leading = if (result.isEmpty()) transcript.filter { it == '\n' } else
+                transcript.takeWhile { it.isWhitespace() }.filter { it == '\n' }
+            trailing = if (result.isEmpty()) "" else transcript.takeLastWhile { it.isWhitespace() }.filter { it == '\n' }
+        } else {
+            leading = ""
+            trailing = ""
+        }
+        if (result.isEmpty() && leading.isEmpty()) return result
+        if (fit != null && result.isNotEmpty()) {
+            result = InsertionFit.fit(
+                result,
+                before.takeIf { leading.isEmpty() },
+                after.takeIf { trailing.isEmpty() },
+                field,
+                fit,
+            )
+        }
+        result = leading + result + trailing
         if (result.isEmpty()) return result
 
         val previous = before?.lastOrNull()
-        if (previous != null && !previous.isWhitespace() && !isPunctuation(result.first())) {
+        if (previous != null && !previous.isWhitespace() && !result.first().isWhitespace() &&
+            !isPunctuation(result.first())
+        ) {
             result = " $result"
         }
 
@@ -102,6 +135,14 @@ object TextInsertion {
             result += " "
         }
         return result
+    }
+
+    /** [trimmed] with the line breaks [original] opened and closed with. */
+    fun withEdgeBreaks(original: String, trimmed: String): String {
+        if (trimmed.isEmpty()) return original.filter { it == '\n' }
+        val leading = original.takeWhile { it.isWhitespace() }.filter { it == '\n' }
+        val trailing = original.takeLastWhile { it.isWhitespace() }.filter { it == '\n' }
+        return leading + trimmed + trailing
     }
 
     /**

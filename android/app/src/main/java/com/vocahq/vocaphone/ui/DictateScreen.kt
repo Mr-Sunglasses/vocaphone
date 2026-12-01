@@ -118,7 +118,13 @@ fun DictateScreen(
         if (transcript != null && state.phase == DictationPhase.READY_TO_INSERT) {
             val text = scratchpad.text
             val selection = scratchpad.selection
-            val plan = TextInsertion.plan(text, selection.start, selection.end, transcript)
+            val plan = TextInsertion.plan(
+                text,
+                selection.start,
+                selection.end,
+                transcript,
+                keepsEdgeBreaks = settings.spokenPunctuation,
+            )
             if (plan != null) {
                 scratchpad = TextFieldValue(
                     text = plan.updatedText,

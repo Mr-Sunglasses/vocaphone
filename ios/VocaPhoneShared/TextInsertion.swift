@@ -59,16 +59,29 @@ enum TextInsertion {
     /// (`InsertionFit`): mid-sentence "That" becomes "that", and a full stop
     /// before text that goes on in lowercase goes. Without context it is a new
     /// sentence, as it always was.
+    ///
+    /// `keepsEdgeBreaks` keeps the line breaks the transcript opens or closes
+    /// with, which only a dictated "new line" or "new paragraph" puts there
+    /// (Spoken punctuation): "hello new line" goes in as "Hello.\n", and a
+    /// dictation of only "new paragraph" as a blank line. Text after a
+    /// dictated break starts a new line and text before one ends its line, so
+    /// neither is fitted to the sentence around the cursor on that side. In a
+    /// one-line field a break would split the text or submit the form, so
+    /// there the edges are trimmed as before and the fit flattens the rest.
     static func prepare(
         _ transcript: String,
         before: String?,
         after: String?,
         hasSelection: Bool = false,
         field: InsertionFit.Field = .unknown,
-        fit: InsertionFit.Style? = nil
+        fit: InsertionFit.Style? = nil,
+        keepsEdgeBreaks: Bool = false
     ) -> PreparedInsertion {
         var result = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !result.isEmpty else {
+        let breaks = keepsEdgeBreaks && field != .singleLine
+            ? edgeBreaks(of: transcript, around: result)
+            : (leading: "", trailing: "")
+        guard !result.isEmpty || !breaks.leading.isEmpty else {
             return PreparedInsertion(cursorAdvance: 0, text: result, following: after)
         }
 
@@ -86,15 +99,23 @@ enum TextInsertion {
             }
         }
 
-        if let fit {
-            result = InsertionFit.fit(result, before: context, after: following, field: field, style: fit)
+        if let fit, !result.isEmpty {
+            result = InsertionFit.fit(
+                result,
+                before: breaks.leading.isEmpty ? context : nil,
+                after: breaks.trailing.isEmpty ? following : nil,
+                field: field,
+                style: fit
+            )
         }
+        result = breaks.leading + result + breaks.trailing
         guard let firstCharacter = result.first, let lastCharacter = result.last else {
             return PreparedInsertion(cursorAdvance: cursorAdvance, text: result, following: following)
         }
 
         if let previous = preceding,
            !previous.isWhitespace,
+           !firstCharacter.isWhitespace,
            !opensGroup(previous),
            !attachesToPrevious(firstCharacter),
            usesSpaces(previous), usesSpaces(firstCharacter)
@@ -112,6 +133,15 @@ enum TextInsertion {
             result += " "
         }
         return PreparedInsertion(cursorAdvance: cursorAdvance, text: result, following: following)
+    }
+
+    /// The line breaks `original` opens and closes with around its `trimmed`
+    /// text; all of them as leading when there is no text.
+    static func edgeBreaks(of original: String, around trimmed: String) -> (leading: String, trailing: String) {
+        guard !trimmed.isEmpty else { return (String(original.filter { $0 == "\n" }), "") }
+        let leading = original.prefix { $0.isWhitespace }.filter { $0 == "\n" }
+        let trailing = original.reversed().prefix { $0.isWhitespace }.filter { $0 == "\n" }
+        return (String(leading), String(trailing))
     }
 
     /// Part of a word: letters and digits in any script. A Swift `Character`

@@ -561,6 +561,7 @@ final class KeyboardDictation {
             language: current.language,
             styledUpstream: true,
             repairSpeech: KeyboardPreferences.repairSpeech,
+            spokenPunctuation: KeyboardPreferences.spokenPunctuation,
             numbersAsDigits: KeyboardPreferences.numbersAsDigits,
             spokenEmoji: KeyboardPreferences.spokenEmoji,
             chineseScript: KeyboardPreferences.chineseScript,

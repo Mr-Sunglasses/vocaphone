@@ -34,6 +34,7 @@ import com.vocahq.vocaphone.core.ImeInputPolicy
 import com.vocahq.vocaphone.core.InsertionFit
 import com.vocahq.vocaphone.core.ModelLanguageSupport
 import com.vocahq.vocaphone.core.TranscriptionLanguage
+import com.vocahq.vocaphone.core.TextInsertion
 import com.vocahq.vocaphone.core.TranscriptSanitizer
 import com.vocahq.vocaphone.core.WritingStyle
 import com.vocahq.vocaphone.dictation.AppliedInsertion
@@ -688,8 +689,12 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
 
             val reading = currentInputConnection
                 ?: return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
-            val cleaned = TranscriptSanitizer.clean(transcript)
-            if (cleaned.isBlank()) {
+            // Line breaks a dictated "new line" put at either end stay.
+            val keepsBreaks = visibleSettings.value.spokenPunctuation
+            val cleaned = TranscriptSanitizer.clean(transcript).let {
+                if (keepsBreaks) TextInsertion.withEdgeBreaks(transcript, it) else it
+            }
+            if (cleaned.isBlank() && !(keepsBreaks && '\n' in cleaned)) {
                 return@withContext InsertionReport(InsertionOutcome.NO_TARGET)
             }
             // The keyboard suspends for this read, so the field may have moved
@@ -733,6 +738,7 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                         selectedText = selectedText,
                     )
                 },
+                keepsEdgeBreaks = keepsBreaks,
             )
             val committed = committedText != null
             val insertionStart = when (target) {
@@ -1843,7 +1849,11 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
         if (savedInsertInFlight) return
         val state = lastState
         if (state.phase != DictationPhase.READY_TO_INSERT) return
-        val transcript = state.transcript?.let(TranscriptSanitizer::clean)?.takeIf { it.isNotBlank() } ?: return
+        // Line breaks a dictated "new line" put at either end stay, as in [insert].
+        val keepsBreaks = visibleSettings.value.spokenPunctuation
+        val transcript = state.transcript?.let { saved ->
+            TranscriptSanitizer.clean(saved).let { if (keepsBreaks) TextInsertion.withEdgeBreaks(saved, it) else it }
+        }?.takeIf { it.isNotBlank() || (keepsBreaks && '\n' in it) } ?: return
         if (!ImeInputPolicy.acceptsDictation(currentInputType)) return
         val reading = currentInputConnection ?: return
         // Fitted as the dictation was finished (its style and language), not
@@ -1882,6 +1892,7 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                     field = InsertionFit.Field.of(currentInputType),
                     // Read against the tap's selection; any change discarded it.
                     context = context,
+                    keepsEdgeBreaks = keepsBreaks,
                 )
                 composingRegionActive = false
                 editorConfig = editorConfig.copy(cursorSync = editorConfig.cursorSync + 1)

@@ -2240,7 +2240,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
                 keyboardType: textDocumentProxy.keyboardType,
                 returnKeyType: textDocumentProxy.returnKeyType
             ),
-            fit: insertionFit(for: record, transcript: transcript)
+            fit: insertionFit(for: record, transcript: transcript),
+            keepsEdgeBreaks: KeyboardPreferences.spokenPunctuation
         )
         do {
             DiagnosticLog.record(.insertionStarted)
@@ -2248,16 +2249,26 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             try store.save(record)
             // Out of the middle of a word first, so "hel|lo" gets the
             // transcript after "hello" rather than through it.
-            if prepared.cursorAdvance > 0 {
+            // Nothing left to write (a dictated "new paragraph" in a one-line
+            // field): inserting "" would replace a selection with nothing, so
+            // the field is not touched at all.
+            let writes = !prepared.text.isEmpty
+            if writes, prepared.cursorAdvance > 0 {
                 textDocumentProxy.adjustTextPosition(byCharacterOffset: prepared.cursorAdvance)
             }
-            textDocumentProxy.insertText(prepared.text)
-            followDictationForCorrections(prepared, before: contextBefore, after: contextAfter)
+            if writes {
+                textDocumentProxy.insertText(prepared.text)
+                followDictationForCorrections(prepared, before: contextBefore, after: contextAfter)
+            }
             // The transcript replaced the selection. Undo puts it back, and a
             // selection too long to trust the proxy with gets no Undo rather
             // than one that loses text.
             let replaced = prepared.cursorAdvance == 0 ? selectedBefore : ""
-            if replaced.isEmpty || SelectionEditGuard.allows(replaced) {
+            if !writes {
+                lastInsertedText = nil
+                lastInsertedReplaced = nil
+                lastEdit = nil
+            } else if replaced.isEmpty || SelectionEditGuard.allows(replaced) {
                 lastInsertedText = prepared.text
                 lastInsertedFollowing = prepared.following
                 lastInsertedDocumentID = currentDocumentID

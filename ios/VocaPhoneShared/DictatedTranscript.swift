@@ -27,6 +27,14 @@ import Foundation
 ///    also joins a sentence split at a thinking pause (``FalseStopRepair``,
 ///    step 3b), unless `pauseStopRepair` is off; the user's own words keep
 ///    their capital there.
+/// 3a. Spoken punctuation, when on: "comma", "question mark", "new line" and
+///    the rest written as the mark or break they name (`SpokenPunctuation`).
+///    Before repair, so repair counts the sentences the speaker named and
+///    does not end "is it ready question mark see you then" with a question
+///    mark of its own, nor "is it ready new line" with "new line?". English
+///    only, never for `raw`. A dictated break splits the text into lines, and
+///    repair, grammar and style each finish every line on its own, since all
+///    three read a dictation as one line of sentences.
 /// 4. Grammar — the optional "Fix grammar (English)" model, after repair
 ///    because it reads the sentences repair has finished and was trained on
 ///    punctuated text, and before style so the styler capitalizes and
@@ -75,6 +83,7 @@ enum DictatedTranscript {
         styledUpstream: Bool = false,
         speech: HallucinationGuard.Speech = .unchecked,
         repairSpeech: Bool,
+        spokenPunctuation: Bool = false,
         numbersAsDigits: Bool,
         spokenEmoji: Bool,
         chineseScript: ChineseScript = .unchanged,
@@ -94,39 +103,70 @@ enum DictatedTranscript {
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
             script: chineseScript, language: language
         )
-        let pauseStops = pauseStopRepair
-            ? FalseStopRepair.Lexicon(
+        let pauseStops: FalseStopRepair.Lexicon?
+        if pauseStopRepair {
+            // Repair runs once per dictated line; the tagger still loads once.
+            var loaded: PosTagger??
+            pauseStops = FalseStopRepair.Lexicon(
                 isKnownWord: isDictionaryWord,
                 userWords: userWords(vocabulary + WordReplacements.hintTargets(replacements) + learnedWords),
-                tagger: tagger
+                tagger: {
+                    if let loaded { return loaded }
+                    let found = tagger()
+                    loaded = .some(found)
+                    return found
+                }
             )
-            : nil
+        } else {
+            pauseStops = nil
+        }
+        let dictation = spokenPunctuation && style != .raw
+            && TranscriptRepair.isEnglish(cleaned, language: language, isDictionaryWord: isDictionaryWord)
+            ? SpokenPunctuation.dictate(cleaned)
+            : (text: cleaned, marks: [])
+        let dictated = dictation.text
+        func repair(_ line: String) -> String {
+            TranscriptRepair.apply(line, language: language, pauseStops: pauseStops)
+        }
         let repaired = repairSpeech && style != .raw
-            ? TranscriptRepair.apply(cleaned, language: language, pauseStops: pauseStops)
-            : cleaned
-        let corrected = if let grammar, !styledUpstream, style != .raw,
-            TranscriptRepair.isEnglish(repaired, language: language, isDictionaryWord: isDictionaryWord)
-        {
-            grammar.correct(
-                repaired, keeping: grammarKeeps(vocabulary: vocabulary + learnedWords, snippets: snippets)
-            )
-        } else {
-            repaired
-        }
-        let styled: String
-        if !styledUpstream {
-            styled = TranscriptStyler.apply(
-                corrected, style: style, language: language,
-                capitalizesPronoun: TranscriptRepair.isEnglish(
-                    corrected, language: language, isDictionaryWord: isDictionaryWord
+            ? (spokenPunctuation ? SpokenPunctuation.eachLine(dictated, repair) : repair(dictated))
+            : dictated
+        func correctAndStyle(_ line: String) -> String {
+            let corrected = if let grammar, !styledUpstream, style != .raw,
+                TranscriptRepair.isEnglish(line, language: language, isDictionaryWord: isDictionaryWord)
+            {
+                grammar.correct(
+                    line, keeping: grammarKeeps(vocabulary: vocabulary + learnedWords, snippets: snippets)
                 )
-            )
-        } else if style != .raw, style != .veryCasual,
-                  TranscriptRepair.isEnglish(corrected, language: language, isDictionaryWord: isDictionaryWord) {
-            styled = PronounCasing.capitalizingPronoun(corrected)
-        } else {
-            styled = corrected
+            } else {
+                line
+            }
+            if !styledUpstream {
+                return TranscriptStyler.apply(
+                    corrected, style: style, language: language,
+                    capitalizesPronoun: TranscriptRepair.isEnglish(
+                        corrected, language: language, isDictionaryWord: isDictionaryWord
+                    )
+                )
+            }
+            // Gateway text gets one thing from this step: the pronoun "I".
+            if style != .raw, style != .veryCasual,
+               TranscriptRepair.isEnglish(corrected, language: language, isDictionaryWord: isDictionaryWord)
+            {
+                return PronounCasing.capitalizingPronoun(corrected)
+            }
+            return corrected
         }
+        let lines = spokenPunctuation
+            ? SpokenPunctuation.eachLine(repaired, correctAndStyle)
+            : correctAndStyle(repaired)
+        // A mark the speaker named is not a guess for repair or a style to
+        // rewrite: each goes back on its word, as named.
+        let styled = SpokenPunctuation.reassert(
+            dictation.marks,
+            in: lines,
+            capitalizing: style != .veryCasual && lines.first(where: \.isLetter)?.isUppercase == true
+        )
         // Never for `raw`, on the same grounds as repair: raw promises the
         // model's own output, and a glyph is not something the model said.
         let spelled = style != .raw

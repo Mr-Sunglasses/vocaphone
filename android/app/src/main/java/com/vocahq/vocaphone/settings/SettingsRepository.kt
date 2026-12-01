@@ -273,6 +273,12 @@ data class VocaPhoneSettings(
      * someone is talking *about* an emoji rather than asking for one. Opt in.
      */
     val spokenEmoji: Boolean = false,
+    /**
+     * Whether "comma", "period", "question mark", "new line" and "new
+     * paragraph" are written as the mark or break they name. English only.
+     * Off by default: each name is also an ordinary word (`SpokenPunctuation`).
+     */
+    val spokenPunctuation: Boolean = false,
     /** Which characters Chinese dictation is written in. See [ChineseScript]. */
     val chineseScript: ChineseScript = ChineseScript.DEFAULT,
     val dictationTone: DictationTone = DictationTone.DEFAULT,
@@ -730,6 +736,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSpokenEmoji(enabled: Boolean) = put(Keys.SPOKEN_EMOJI, enabled)
 
+    suspend fun setSpokenPunctuation(enabled: Boolean) = put(Keys.SPOKEN_PUNCTUATION, enabled)
+
     suspend fun setNumberRowEnabled(enabled: Boolean) = put(Keys.NUMBER_ROW, enabled)
 
     suspend fun setKeyboardHeight(height: KeyboardHeight) = put(Keys.KEYBOARD_HEIGHT, height.storedValue)
@@ -1147,6 +1155,7 @@ class SettingsRepository(private val context: Context) {
         stopAfterPause = this[Keys.STOP_AFTER_PAUSE] ?: false,
         maximumRecordingLength = MaximumRecordingLength.fromMinutes(this[Keys.MAXIMUM_RECORDING_MINUTES]),
         spokenEmoji = this[Keys.SPOKEN_EMOJI] ?: false,
+        spokenPunctuation = this[Keys.SPOKEN_PUNCTUATION] ?: false,
         chineseScript = ChineseScript.fromStored(this[Keys.CHINESE_SCRIPT]),
         numberRowEnabled = this[Keys.NUMBER_ROW] ?: true,
         keyboardHeight = KeyboardHeight.fromStored(this[Keys.KEYBOARD_HEIGHT]),
@@ -1251,6 +1260,7 @@ class SettingsRepository(private val context: Context) {
         val STOP_AFTER_PAUSE = booleanPreferencesKey("stop_after_pause")
         val MAXIMUM_RECORDING_MINUTES = intPreferencesKey("maximum_recording_minutes")
         val SPOKEN_EMOJI = booleanPreferencesKey("spoken_emoji")
+        val SPOKEN_PUNCTUATION = booleanPreferencesKey("spoken_punctuation")
         val NUMBER_ROW = booleanPreferencesKey("keyboard_number_row")
         val KEYBOARD_HEIGHT = stringPreferencesKey("keyboard_height")
         val SPLIT_KEYBOARD = stringPreferencesKey("keyboard_split")

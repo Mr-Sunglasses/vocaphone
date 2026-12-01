@@ -29,6 +29,14 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    sentence split at a thinking pause ([FalseStopRepair], step 3b), unless
  *    `pauseStopRepair` is off; the user's own words keep their capital there.
  *    `posTagger` is called at most once, and only if a rule needs the tagger.
+ * 3a. Spoken punctuation, when on: "comma", "question mark", "new line" and
+ *    the rest written as the mark or break they name ([SpokenPunctuation]).
+ *    Before repair, so repair counts the sentences the speaker named and
+ *    does not end "is it ready question mark see you then" with a question
+ *    mark of its own, nor "is it ready new line" with "new line?". English
+ *    only, never for `RAW`. A dictated break splits the text into lines, and
+ *    repair, grammar and style each finish every line on its own, since all
+ *    three read a dictation as one line of sentences.
  * 4. Grammar — the optional "Fix grammar (English)" model, after repair
  *    because it reads the sentences repair has finished and its model was
  *    trained on punctuated text, and before style so the styler capitalizes
@@ -72,6 +80,7 @@ object DictatedTranscript {
         styledUpstream: Boolean = false,
         speech: HallucinationGuard.Speech = HallucinationGuard.Speech.UNCHECKED,
         repairSpeech: Boolean,
+        spokenPunctuation: Boolean = false,
         numbersAsDigits: Boolean = false,
         spokenEmoji: Boolean = false,
         chineseScript: ChineseScript = ChineseScript.UNCHANGED,
@@ -91,37 +100,64 @@ object DictatedTranscript {
             language,
         )
         val pauseStops = if (pauseStopRepair) {
+            // Repair runs once per dictated line; the tagger still loads once.
+            val tagger = lazy(LazyThreadSafetyMode.NONE) { posTagger() }
             FalseStopRepair.Lexicon(
                 isKnownWord = isDictionaryWord,
                 userWords = userWords(vocabulary + WordReplacements.hintTargets(replacements)),
-                tagger = posTagger,
+                tagger = { tagger.value },
             )
         } else {
             null
         }
-        val repaired = if (repairSpeech && style != WritingStyle.RAW) {
-            TranscriptRepair.apply(cleaned, language, pauseStops)
-        } else {
-            cleaned
-        }
-        val corrected = if (
-            grammar != null && !styledUpstream && style != WritingStyle.RAW &&
-            TranscriptRepair.isEnglish(repaired, language, isDictionaryWord)
+        val dictation = if (
+            spokenPunctuation && style != WritingStyle.RAW &&
+            TranscriptRepair.isEnglish(cleaned, language, isDictionaryWord)
         ) {
-            grammar.correct(repaired, grammarKeeps(vocabulary, snippets))
+            SpokenPunctuation.dictate(cleaned)
         } else {
-            repaired
+            SpokenPunctuation.Dictation(cleaned, emptyList())
         }
-        val styled = when {
-            !styledUpstream -> TranscriptStyler.apply(
-                corrected, style, language,
-                capitalizesPronoun = TranscriptRepair.isEnglish(corrected, language, isDictionaryWord),
-            )
-            style != WritingStyle.RAW && style != WritingStyle.VERY_CASUAL &&
-                TranscriptRepair.isEnglish(corrected, language, isDictionaryWord) ->
-                PronounCasing.capitalizingPronoun(corrected)
-            else -> corrected
+        val dictated = dictation.text
+        fun repair(line: String): String = TranscriptRepair.apply(line, language, pauseStops)
+        val repaired = when {
+            !repairSpeech || style == WritingStyle.RAW -> dictated
+            spokenPunctuation -> SpokenPunctuation.eachLine(dictated, ::repair)
+            else -> repair(dictated)
         }
+        fun correctAndStyle(line: String): String {
+            val corrected = if (
+                grammar != null && !styledUpstream && style != WritingStyle.RAW &&
+                TranscriptRepair.isEnglish(line, language, isDictionaryWord)
+            ) {
+                grammar.correct(line, grammarKeeps(vocabulary, snippets))
+            } else {
+                line
+            }
+            return when {
+                !styledUpstream -> TranscriptStyler.apply(
+                    corrected, style, language,
+                    capitalizesPronoun = TranscriptRepair.isEnglish(corrected, language, isDictionaryWord),
+                )
+                // Gateway text gets one thing from this step: the pronoun "I".
+                style != WritingStyle.RAW && style != WritingStyle.VERY_CASUAL &&
+                    TranscriptRepair.isEnglish(corrected, language, isDictionaryWord) ->
+                    PronounCasing.capitalizingPronoun(corrected)
+                else -> corrected
+            }
+        }
+        val lines = if (spokenPunctuation) {
+            SpokenPunctuation.eachLine(repaired, ::correctAndStyle)
+        } else {
+            correctAndStyle(repaired)
+        }
+        // A mark the speaker named is not a guess for repair or a style to
+        // rewrite: each goes back on its word, as named.
+        val styled = SpokenPunctuation.reassert(
+            dictation.marks,
+            lines,
+            capitalizing = style != WritingStyle.VERY_CASUAL && lines.firstOrNull { it.isLetter() }?.isUpperCase() == true,
+        )
         // Never for RAW, on the same grounds as repair: raw promises the
         // model's own output, and a glyph is not something the model said.
         val spelled = if (style != WritingStyle.RAW) {
