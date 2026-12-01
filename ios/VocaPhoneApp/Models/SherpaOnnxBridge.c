@@ -399,12 +399,17 @@ int VocaPhoneSpeechDetectorNext(
     if (SherpaOnnxVoiceActivityDetectorEmpty(native)) return 0;
     const SherpaOnnxSpeechSegment *segment =
         SherpaOnnxVoiceActivityDetectorFront(native);
-    int found = segment != NULL;
+    // sherpa-onnx 2.0 widened `start` to 64 bits, an absolute sample index
+    // over the detector's lifetime. A detector here lives for one recording of
+    // at most ten minutes (see `MaximumRecordingLength.longest`), so an index
+    // never comes near 32 bits; a negative one marks an invalid segment.
+    int found = segment != NULL && segment->start >= 0
+        && segment->start + segment->n <= INT32_MAX;
     if (found) {
-        *start = segment->start;
-        *end = segment->start + segment->n;
-        SherpaOnnxDestroySpeechSegment(segment);
+        *start = (int32_t)segment->start;
+        *end = (int32_t)(segment->start + segment->n);
     }
+    if (segment != NULL) SherpaOnnxDestroySpeechSegment(segment);
     SherpaOnnxVoiceActivityDetectorPop(native);
     return found;
 }

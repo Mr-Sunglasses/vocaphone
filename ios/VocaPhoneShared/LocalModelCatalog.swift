@@ -38,12 +38,13 @@ enum SherpaFamily: String, Codable, Sendable {
     /// `exit(-1)` — not an exception, not an error return, but the process
     /// gone. So the method can never be taken from the user's setting alone.
     ///
-    /// NeMo TDT does accept the value, but its implementation in the bundled
-    /// runtimes can intermittently emit empty or hallucinated text (upstream
-    /// #3267; its proposed fix #3657 is not merged). That keeps the transducer
-    /// false too, until a fixed native runtime is pinned and exercised on a
-    /// phone. Both halves are load-bearing: restoring the transducer here is
-    /// only ever safe for the transducer.
+    /// NeMo TDT does accept the value, but its implementation before
+    /// sherpa-onnx 2.0.2 could intermittently emit empty or hallucinated text
+    /// (upstream #3267, fixed by #4084). The pinned 2.0.3 carries the fix,
+    /// but beam search as an accuracy setting has not been measured or
+    /// exercised on a phone, so the transducer stays false too. Both halves
+    /// are load-bearing: restoring the transducer here is only ever safe for
+    /// the transducer.
     var supportsBeamSearch: Bool { false }
 
     /// Tiny feature noise used only where zero dither can collapse valid speech.
@@ -54,7 +55,7 @@ enum SherpaFamily: String, Codable, Sendable {
     /// setting (sherpa-onnx #2258), and matches the Android client exactly.
     ///
     /// Android passes this into `FeatureConfig.dither`. The pinned iOS runtime
-    /// (sherpa-onnx 1.13.8) has no `dither` field on `SherpaOnnxFeatureConfig`
+    /// (sherpa-onnx 2.0.3) has no `dither` field on `SherpaOnnxFeatureConfig`
     /// at all, so `SherpaFeatureDither` reproduces its effect on the waveform
     /// instead. Move this to `config.feat_config.dither` if a later runtime
     /// grows that field.

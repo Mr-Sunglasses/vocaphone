@@ -3,23 +3,41 @@
 These are the prebuilt native libraries behind the `full` flavor's Sherpa model
 engine. The `fdroid` flavor drops this directory and builds without them.
 
-- Source: [sherpa-onnx v1.13.8](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v1.13.8)
-  (`11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf`). Do not go below it: earlier
-  Canary decoders return an empty transcript whenever end-of-transcript wins
-  the first token, which drops whole windows of a long recording
-  ([sherpa-onnx#3919](https://github.com/k2-fsa/sherpa-onnx/issues/3919))
+- Source: [sherpa-onnx v2.0.3](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3)
+  (`38016c6e0622e90bf417c35e8b47e0eb805af417`). Do not go below v1.13.8:
+  earlier Canary decoders return an empty transcript whenever
+  end-of-transcript wins the first token, which drops whole windows of a long
+  recording ([sherpa-onnx#3919](https://github.com/k2-fsa/sherpa-onnx/issues/3919)).
+  v2.0.2 is the first release whose `modified_beam_search` no longer drops
+  speech for NeMo TDT models ([sherpa-onnx#4084](https://github.com/k2-fsa/sherpa-onnx/pull/4084))
 - ONNX Runtime: **1.28.0**, taken from
   [csukuangfj/onnxruntime-libs](https://github.com/csukuangfj/onnxruntime-libs/releases/tag/v1.28.0),
   which is the same source sherpa-onnx's own build script uses
 - Archive SHA-256 (`onnxruntime-android-1.28.0.zip`):
   `7fb1d81f1fbb3e660e34baf20d8edbe5aebaa0df2793ae27d24aeade39290d1f`
 - Toolchain: NDK 27.2.12479018, `android-21`, `CMAKE_BUILD_TYPE=Release`
+- SHA-256 of the files in this directory. `libonnxruntime.so` is the
+  archive's own `jni/<abi>/libonnxruntime.so`, unchanged:
+
+  | File | SHA-256 |
+  | --- | --- |
+  | `arm64-v8a/libsherpa-onnx-jni.so` | `6fc92a1dbc3ff5de12cf41cd88ab8d1f33a7414ccb91e4017b9aaec28f0d64de` |
+  | `arm64-v8a/libonnxruntime.so` | `106dde5f1ac7418cb2999c5792dd28dda4165a122a16b7a39afef3043204b9c8` |
+  | `armeabi-v7a/libsherpa-onnx-jni.so` | `c48d40163c64f75331ca86bdc2ca341e342146e5ca41a6672b5f9db191e838e1` |
+  | `armeabi-v7a/libonnxruntime.so` | `329ecd72383b4329cab29c4fe166b278d5e44538aa73417056437ddaa29f7a49` |
+
+  The JNI libraries embed their build directory's paths, so a rebuild
+  elsewhere differs in those strings; check the ONNX Runtime pair by digest
+  and the JNI by `llvm-readelf` (16 KB `LOAD` alignment, `OrtGetApiBase@VERS_1.28.0`).
 
 ## Why these are built here rather than downloaded
 
-sherpa-onnx's published Android release pins ONNX Runtime 1.27.1, and the
-version of ONNX Runtime matters on Snapdragon 8 Elite Gen 5 (SM8850), which is
-the first Arm SoC we ship to that implements SME but **not** SME2:
+sherpa-onnx's Android releases up to v1.13.8 pinned ONNX Runtime 1.27.1, and
+v2.0.3 pins 1.28.2. The ONNX Runtime library here is still the 1.28.0 one that
+has shipped since it was verified on SM8850, byte for byte, so a sherpa-onnx
+bump replaces only `libsherpa-onnx-jni.so`. The version of ONNX Runtime
+matters on Snapdragon 8 Elite Gen 5 (SM8850), which is the first Arm SoC we
+ship to that implements SME but **not** SME2:
 
 - Up to and including **1.23.2** — what we shipped through 0.1.0-beta.17 —
   `MLAS_PLATFORM` installs the KleidiAI GEMM and convolution overrides whenever
@@ -49,12 +67,12 @@ curl -LO https://github.com/csukuangfj/onnxruntime-libs/releases/download/v1.28.
 shasum -a 256 onnxruntime-android-1.28.0.zip   # must match the hash above
 unzip -q onnxruntime-android-1.28.0.zip -d onnxruntime-1.28.0
 
-git clone --depth 1 --branch v1.13.8 https://github.com/k2-fsa/sherpa-onnx.git
+git clone --depth 1 --branch v2.0.3 https://github.com/k2-fsa/sherpa-onnx.git
 cd sherpa-onnx
 
 export ANDROID_NDK="$HOME/Library/Android/sdk/ndk/27.2.12479018"
 export PATH="$HOME/Library/Android/sdk/cmake/3.22.1/bin:$PATH"
-# Without this the scripts fetch their own default, which is 1.27.1.
+# Without this the scripts fetch their own default (1.28.2 at v2.0.3).
 export SHERPA_ONNX_ONNXRUNTIME_ROOT="$PWD/../onnxruntime-1.28.0"
 # Same 16 KB page alignment the whisper libraries get from CMakeLists.txt.
 export LDFLAGS="-Wl,-z,max-page-size=16384"
@@ -81,5 +99,7 @@ diarization are compiled in even though VocaPhone only calls
 `app/src/main/java/com/k2fsa/sherpa/onnx/` holds five files copied verbatim from
 `sherpa-onnx/kotlin-api/` at the tag above. The JNI looks its config fields up
 by name at runtime, so a library bump that adds a field — v1.13.6 added
-`qnnConfig`, `hotwords` and `cohereTranscribe` — has to bring those files with
-it or the lookup fails on a model it never used to touch.
+`qnnConfig`, `hotwords` and `cohereTranscribe`; v2.0.x added
+`ctcFstDecoderConfig`, more `qnnConfig`s, `QnnConfig.htpPerfMode` and the
+result's `words` — has to bring those files with it or the lookup fails on a
+model it never used to touch.
