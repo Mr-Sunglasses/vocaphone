@@ -407,7 +407,25 @@ stored for insertion: `DictatedTranscript.finished` on both platforms
 The order is load-bearing, and the two files' comments say why each step sits
 where it does:
 
-1. **Sanitize** model annotations such as `[BLANK_AUDIO]`.
+1. **Sanitize** model annotations such as `[BLANK_AUDIO]`. Then the
+   **hallucination guard** (`HallucinationGuard`): a transcript that is
+   nothing but a stock phrase a model writes over silence ("Thank you.",
+   "Thanks for watching!", the same in the other languages Whisper writes
+   them in) is dropped when the recording held no speech, and the dictation
+   ends as "Didn't catch any speech". Speech that was heard is never touched,
+   and nor is a transcript with anything more in it ("Thank you, Priya.").
+   iOS only, and only for on-device Whisper dictations, on positive evidence
+   of silence: the Silero voice activity detector that already listens to
+   them closed no region of speech, *and* the capture is a second or more
+   with every 50 ms frame under about −54 dBFS and nothing standing out from
+   the room's floor for 150 ms (`SpeechActivity.isNearSilence`). The detector
+   needs 250 ms of speech, so its silence alone could be a short or whispered
+   "Bye"; that reply breaks the level test, and is kept. Sherpa models, the gateway route, the keyboard's own recordings
+   and a capture that lost a chunk are left alone. Android runs no voice
+   activity detector and the input level alone cannot tell a quiet "Thank
+   you" from a silent room, so the guard is not wired there yet. Every style,
+   Raw included. VocaMac's phrase lists; cases in
+   `assets/dictation/hallucinations.json`.
 2. **Chinese script**, when Traditional characters are chosen. Every route and
    style.
 3. **Repair** (Clean up speech): hesitation sounds, false starts, missing

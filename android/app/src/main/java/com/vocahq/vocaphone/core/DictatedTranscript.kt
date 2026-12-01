@@ -9,7 +9,11 @@ package com.vocahq.vocaphone.core
  *
  * 1. Sanitize. The later stages capitalize sentences and add terminators, and
  *    doing that to `[BLANK_AUDIO]` only makes it look more like something the
- *    user meant to say.
+ *    user meant to say. Then the hallucination guard: a transcript that is
+ *    nothing but a stock phrase ("Thank you.") over a recording that held no
+ *    speech is dropped ([HallucinationGuard]). `speech` is what the recording
+ *    says; `UNCHECKED`, the default, never drops anything. Every style, `RAW`
+ *    included: like a marker, it is not something the user said.
  * 2. Chinese script, when the user picked Traditional. Before every stage
  *    that reads words, so repair, custom vocabulary and snippets all see the
  *    characters the user writes — a custom 軟體 is never compared with the
@@ -60,6 +64,7 @@ object DictatedTranscript {
         style: WritingStyle,
         language: String = "auto",
         styledUpstream: Boolean = false,
+        speech: HallucinationGuard.Speech = HallucinationGuard.Speech.UNCHECKED,
         repairSpeech: Boolean,
         numbersAsDigits: Boolean = false,
         spokenEmoji: Boolean = false,
@@ -72,7 +77,11 @@ object DictatedTranscript {
         grammar: GrammarStage? = null,
         contextTerms: List<String> = emptyList(),
     ): String {
-        val cleaned = TraditionalChinese.apply(TranscriptSanitizer.clean(raw), chineseScript, language)
+        val cleaned = TraditionalChinese.apply(
+            HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech, language),
+            chineseScript,
+            language,
+        )
         val repaired = if (repairSpeech && style != WritingStyle.RAW) {
             TranscriptRepair.apply(cleaned, language)
         } else {

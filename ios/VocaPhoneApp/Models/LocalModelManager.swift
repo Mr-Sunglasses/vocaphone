@@ -2252,6 +2252,9 @@ final class LocalModelManager {
         var trimmedMilliseconds = 0
         /// What the engine was unsure of, when it says.
         var confidence: RecognitionConfidence = .unreported
+        /// Whether the voice activity detector heard speech in the recording,
+        /// for `HallucinationGuard`. Unchecked when none listened to all of it.
+        var speech: HallucinationGuard.Speech = .unchecked
     }
 
     /// `whisperSession` is the dictation's own capture, used in place of the
@@ -2428,7 +2431,8 @@ final class LocalModelManager {
                 ),
                 decodedEarly: windowCount == 0 && (cache?.hits ?? 0) > hitsBefore,
                 trimmedMilliseconds: trimmedMilliseconds,
-                confidence: WhisperTranscription.confidence(results, tokenizer: whisperKit?.tokenizer)
+                confidence: WhisperTranscription.confidence(results, tokenizer: whisperKit?.tokenizer),
+                speech: streamed?.speech ?? .unchecked
             )
 
         case .sherpaOnnx:

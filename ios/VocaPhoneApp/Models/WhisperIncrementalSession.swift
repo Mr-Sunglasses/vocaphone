@@ -19,6 +19,9 @@ actor WhisperIncrementalSession {
         let samples: [Float]
         /// Samples of trailing non-speech left out.
         let trimmedSamples: Int
+        /// Whether the detector heard speech anywhere in the recording, for
+        /// `HallucinationGuard`.
+        var speech: HallucinationGuard.Speech = .unchecked
     }
 
     private var samples: [Float] = []
@@ -108,6 +111,7 @@ actor WhisperIncrementalSession {
         await consumer?.value
         finished = true
         pendingEnd = nil
+        let listened = detector != nil
         regions += detector?.finish() ?? []
         detector = nil
         let end = SpeechActivity.trimmedEnd(of: samples, regions: regions) ?? samples.count
@@ -115,7 +119,18 @@ actor WhisperIncrementalSession {
             if running.end != end { running.task.cancel() }
             await running.task.value
         }
-        return Audio(samples: Array(samples[..<end]), trimmedSamples: samples.count - end)
+        return Audio(
+            samples: Array(samples[..<end]),
+            trimmedSamples: samples.count - end,
+            // Unconfirmed only with positive evidence of silence: the detector
+            // closed no region of speech *and* the capture itself is near
+            // silence throughout. The detector needs 250 ms of speech, so its
+            // silence alone could be a short or quiet reply.
+            speech: HallucinationGuard.Speech(
+                detectorRan: listened,
+                heardSpeech: !regions.isEmpty || !SpeechActivity.isNearSilence(samples)
+            )
+        )
     }
 
     /// Stops listening and any early decode, for a dictation that will not be

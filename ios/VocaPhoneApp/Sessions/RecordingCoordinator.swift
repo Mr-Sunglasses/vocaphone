@@ -1963,6 +1963,7 @@ final class RecordingCoordinator {
                 reported: transcribed.language,
                 translateTo: KeyboardPreferences.translationTarget
             )
+            let speech = transcribed.speech
             let repairSpeech = KeyboardPreferences.repairSpeech
             let numbersAsDigits = KeyboardPreferences.numbersAsDigits
             let spokenEmoji = KeyboardPreferences.spokenEmoji
@@ -1981,6 +1982,7 @@ final class RecordingCoordinator {
                     text,
                     style: style,
                     language: language,
+                    speech: speech,
                     repairSpeech: repairSpeech,
                     numbersAsDigits: numbersAsDigits,
                     spokenEmoji: spokenEmoji,
@@ -2008,6 +2010,9 @@ final class RecordingCoordinator {
                 record.transcript = finish(nil)
                 record.transcriptWithoutGrammar = nil
             }
+            // Only the hallucination guard empties a transcript the engine
+            // returned: a stock phrase over a recording with no speech in it.
+            if record.transcript?.isEmpty ?? true { throw LocalModelManagerError.emptyTranscript }
             // What the finished text is written in, when that is not what was
             // asked for, for fitting it where it lands.
             record.transcriptLanguage = language == record.language ? nil : language

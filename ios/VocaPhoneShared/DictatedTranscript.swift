@@ -8,7 +8,12 @@ import Foundation
 ///
 /// 1. Sanitize. The later stages capitalize sentences and add terminators, and
 ///    doing that to `[BLANK_AUDIO]` only makes it look more like something the
-///    user meant to say.
+///    user meant to say. Then the hallucination guard: a transcript that is
+///    nothing but a stock phrase ("Thank you.") over a recording the voice
+///    activity detector heard no speech in is dropped (`HallucinationGuard`).
+///    `speech` is that detector's answer; `.unchecked`, the default, never
+///    drops anything. Every style, `raw` included: like a marker, it is not
+///    something the user said.
 /// 2. Chinese script, when the user picked Traditional. Before every stage
 ///    that reads words, so repair, custom vocabulary and snippets all see the
 ///    characters the user writes — a custom 軟體 is never compared with the
@@ -64,6 +69,7 @@ enum DictatedTranscript {
         style: WritingStyle,
         language: String = "auto",
         styledUpstream: Bool = false,
+        speech: HallucinationGuard.Speech = .unchecked,
         repairSpeech: Bool,
         numbersAsDigits: Bool,
         spokenEmoji: Bool,
@@ -79,7 +85,8 @@ enum DictatedTranscript {
         contextTerms: [String] = []
     ) -> String {
         let cleaned = TraditionalChinese.apply(
-            TranscriptSanitizer.clean(raw), script: chineseScript, language: language
+            HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
+            script: chineseScript, language: language
         )
         let repaired = repairSpeech && style != .raw
             ? TranscriptRepair.apply(cleaned, language: language)

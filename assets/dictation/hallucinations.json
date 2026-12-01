@@ -1,0 +1,55 @@
+{
+  "about": "HallucinationGuard on both ports: HallucinationGuardTests.swift and HallucinationGuardTest.kt read every case. speech is what the recording says about whether anyone spoke (confirmed, unconfirmed, unchecked); language defaults to auto. Cases from VocaMac's HallucinationGuardTests, plus the phone's own.",
+  "filter": [
+    {"text": "Thank you.", "speech": "unconfirmed", "expected": ""},
+    {"text": " thank you ", "speech": "unconfirmed", "expected": ""},
+    {"text": "Thanks for watching!", "speech": "unconfirmed", "expected": ""},
+    {"text": "You", "speech": "unconfirmed", "expected": ""},
+    {"text": "Bye-bye.", "speech": "unconfirmed", "expected": ""},
+    {"text": "[Music]", "speech": "unconfirmed", "expected": ""},
+    {"text": "Thank you so much.", "speech": "unconfirmed", "expected": ""},
+    {"text": "I’m sorry.", "speech": "unconfirmed", "expected": ""},
+    {"text": "Subtitles by the Amara.org community", "speech": "unconfirmed", "expected": ""},
+
+    {"text": "Thank you.", "speech": "confirmed", "expected": "Thank you."},
+    {"text": "Bye.", "speech": "confirmed", "expected": "Bye."},
+    {"text": "Yes.", "speech": "confirmed", "expected": "Yes."},
+    {"text": "Thanks!", "speech": "confirmed", "expected": "Thanks!"},
+    {"text": "Okay.", "speech": "confirmed", "expected": "Okay."},
+    {"text": "You", "speech": "confirmed", "expected": "You"},
+
+    {"text": "Thank you.", "speech": "unchecked", "expected": "Thank you."},
+    {"text": "Thanks for watching!", "speech": "unchecked", "expected": "Thanks for watching!"},
+
+    {"text": "Yes.", "speech": "unconfirmed", "expected": "Yes."},
+    {"text": "Okay.", "speech": "unconfirmed", "expected": "Okay."},
+    {"text": "Thanks!", "speech": "unconfirmed", "expected": "Thanks!"},
+    {"text": "Thank you, Priya.", "speech": "unconfirmed", "expected": "Thank you, Priya."},
+    {"text": "Thank you for the notes, see you Monday.", "speech": "unconfirmed", "expected": "Thank you for the notes, see you Monday."},
+    {"text": "", "speech": "unconfirmed", "expected": ""},
+    {"text": "...", "speech": "unconfirmed", "expected": "..."},
+
+    {"text": "Vielen Dank.", "speech": "unconfirmed", "language": "de", "expected": ""},
+    {"text": "Vielen Dank.", "speech": "unconfirmed", "language": "auto", "expected": ""},
+    {"text": "Vielen Dank.", "speech": "unconfirmed", "language": "en", "expected": "Vielen Dank."},
+    {"text": "Thank you.", "speech": "unconfirmed", "language": "de", "expected": ""},
+    {"text": "Gracias.", "speech": "unconfirmed", "language": "es-MX", "expected": ""},
+    {"text": "Merci d’avoir regardé !", "speech": "unconfirmed", "language": "fr", "expected": ""},
+    {"text": "Sous-titres réalisés par la communauté d'Amara.org", "speech": "unconfirmed", "language": "fr", "expected": ""},
+    {"text": "धन्यवाद।", "speech": "unconfirmed", "language": "hi", "expected": ""},
+    {"text": "धन्यवाद।", "speech": "confirmed", "language": "hi", "expected": "धन्यवाद।"},
+    {"text": "ご視聴ありがとうございました。", "speech": "unconfirmed", "language": "ja", "expected": ""},
+    {"text": "謝謝觀看", "speech": "unconfirmed", "language": "zh", "expected": ""},
+    {"text": "谢谢大家", "speech": "unconfirmed", "language": "zh", "expected": "谢谢大家"},
+    {"text": "시청해주셔서 감사합니다.", "speech": "unconfirmed", "language": "ko", "expected": ""},
+    {"text": "Спасибо за просмотр!", "speech": "unconfirmed", "language": "ru", "expected": ""}
+  ],
+  "keys": [
+    {"text": "Thank you.", "expected": "thank you"},
+    {"text": "  Bye-bye!! ", "expected": "bye-bye"},
+    {"text": "I’m sorry.", "expected": "i'm sorry"},
+    {"text": "'Thanks' -- for watching", "expected": "thanks for watching"},
+    {"text": "देखने के लिए धन्यवाद", "expected": "देखने के लिए धन्यवाद"},
+    {"text": "Subtitles by the Amara.org community", "expected": "subtitles by the amara org community"}
+  ]
+}

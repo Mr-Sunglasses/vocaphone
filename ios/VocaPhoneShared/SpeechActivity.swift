@@ -92,6 +92,29 @@ enum SpeechActivity {
         return end
     }
 
+    /// Whether `samples` is positive evidence that no one spoke: a recording
+    /// of at least a second, every 50 ms frame of it below
+    /// ``nearSilenceLevel`` (about −54 dBFS, under a whispered word at arm's
+    /// length), and nothing rising above the room's own floor for as long as
+    /// a word by the measure ``trimmedEnd(of:regions:)`` keeps a quiet last
+    /// word with. The detector needs 250 ms of speech and reads the capture
+    /// before quiet audio is lifted, so its silence alone proves nothing: a
+    /// short or soft "Bye" can fall under it. That reply still breaks one of
+    /// these three, and is kept.
+    static func isNearSilence(_ samples: [Float]) -> Bool {
+        guard samples.count >= sampleRate else { return false }
+        let levels = frameLevels(samples)
+        guard let loudest = levels.max(), loudest < nearSilenceLevel else { return false }
+        let floor = levels.sorted()[levels.count / 10]
+        let threshold = max(floor * standOut, minimumStandOutLevel)
+        var standing = 0
+        for level in levels where level >= threshold { standing += 1 }
+        return standing < speechFrames
+    }
+
+    /// RMS of a frame no speech reaches, however soft: about −54 dBFS.
+    static let nearSilenceLevel: Float = 0.002
+
     private static let frameSamples = sampleRate / 20
     /// How far above the room's floor a frame has to be to be heard as more
     /// than the room. `WhisperTranscription.soundsLikeSpeech` uses the same
