@@ -14,6 +14,10 @@ just android accuracy small-q8_0 crop-off "librispeech-clean librispeech-other" 
 just ios accuracy qwen3-asr-0.6b vocab "vocab-en"
 just android accuracy small-q8_0 vocab "vocab-en"
 
+# Full stops and capitals at thinking pauses, and on LibriSpeech-PC
+just ios accuracy parakeet-unified-0.6b-en punct "pauses-en librispeech-clean"
+just android accuracy small-q8_0 punct "pauses-en librispeech-clean"
+
 # Ordinary speech from a user with a long vocabulary: every LibriSpeech clip
 # decoded with all 56 vocab-en terms (the last argument; iOS only)
 just ios accuracy parakeet-unified-0.6b-en all56 "librispeech-clean librispeech-other" "file streamed" "" balanced vocab-en
@@ -48,6 +52,32 @@ AGENTS.md keeps recordings and transcripts out of the repository.
 | `librispeech-long` | 24, 45–90 s | Consecutive utterances of one chapter, half clean, half other | Windowing and chunk seams |
 | `fleurs-hi` | 200 | FLEURS Hindi test (CC BY 4.0) | Hindi in Devanagari |
 | `vocab-en` | 50, 3.5–6 s | [`vocab_en.json`](vocab_en.json), spoken by macOS `say` | Names, product names, code identifiers and jargon, with a custom vocabulary |
+| `pauses-en` | 40, 4–9 s | [`pauses_en.json`](pauses_en.json), spoken by macOS `say` with silences | Full stops and capitals written where a speaker paused to think |
+
+The three LibriSpeech sets also carry a punctuated reference, `punctuated`,
+from [LibriSpeech-PC](https://openslr.org/145) (OpenSLR 145, CC BY 4.0;
+manifests only, no audio), so punctuation can be scored on them. It covers
+185 of the 200 clean clips, 193 of the 200 other clips and 17 of the 24 long
+ones: LibriSpeech-PC dropped about one utterance in twelve, and a long clip
+needs all of its own. `text` is unchanged, so WER is too. Sets built before
+this existed get it without rebuilding any audio:
+
+```bash
+python3 tools/asr-bench/prepare.py --sets librispeech-pc
+```
+
+Read speech has few thinking pauses, so LibriSpeech-PC guards against a
+punctuation change making ordinary text worse more than it shows a gain.
+`pauses-en` is the set for that: 40 dictation-style passages ("Can you check
+the … logs from last night before the meeting?") with 60 silences of 0.8 to
+2.0 s, written into the speech with `say`'s `[[slnc]]` command so the voice
+keeps the sentence's own intonation across the gap. Thirty fall in the middle
+of a clause, sixteen after a comma and fourteen between sentences, and each
+clip lists them (`pauses`: the word each follows, its length and kind). The
+reference is the passage as the speaker meant it, so a full stop at a
+mid-clause pause is a false stop. It is pinned and rebuilt like `vocab-en`
+(below), with its own digest and `sets/pauses-en/source.json`. Synthetic speech
+pauses more cleanly than a person; read it for the difference a change makes.
 
 `vocab-en` is the one set that exercises custom vocabulary: LibriSpeech and
 FLEURS have almost no names or jargon, so they cannot show a vocabulary change
@@ -77,11 +107,10 @@ there at all); for every other set, one unrelated message full of names, which
 checks that a busy field costs nothing on speech that uses none of them. The
 file is read by the runners directly, so editing it needs no new audio.
 
-`prepare.py` checks `vocab_en.json` against a pinned SHA-256 and records the
+`prepare.py` checks `vocab_en.json` (and `pauses_en.json`) against a pinned SHA-256 and records the
 macOS version and each clip's audio digest in `sets/vocab-en/source.json`:
 `say` voices change between macOS releases, so compare two runs only on the
-same audio. After editing the script, update the digest and delete
-`sets/vocab-en`.
+same audio. After editing a script, update its digest and delete its set.
 
 LibriSpeech is read audiobook speech with no fillers or false starts. It
 penalises the speech-repair stage for every correct word it deletes and never
@@ -125,6 +154,35 @@ just android accuracy small-q8_0 control "librispeech-clean librispeech-other" m
     ~/.cache/vocaphone/asr-bench/vocab-en-terms.txt
 ```
 
+Clips with a punctuated reference (`pauses-en`, `vocab-en`, and the
+LibriSpeech clips LibriSpeech-PC covers) get a second table, **punctuation and
+capitals**, each cell raw / finished, from [`formatting.py`](formatting.py), a
+port of VocaMac's `TranscriptScoring.formatting`. Both texts are split into
+words with the mark after each, aligned by minimum edit distance, and only the
+words both share are scored, so a misheard word is not also a punctuation
+error:
+
+| Column | Counts |
+| --- | --- |
+| Words | Words the hypothesis shares with the reference: what every other column is out of |
+| Mark P / R / F1 | The mark after each word (`. , ? ! : ;`); a mark agrees only when it is the same mark |
+| Capital F1 | A capital first letter |
+| False stops | A `.` where the reference has no mark or a comma: a pause written as a sentence end ("call her. But") |
+| Missed stops | A `.` in the reference written as nothing or a comma: two sentences run together |
+| Wrong capitals | A capital on a word the reference writes in lowercase |
+| Missed capitals | A lowercase word the reference capitalizes: a sentence start, a name or "I" |
+
+`pauses-en` adds a third table, **sentence ends written at a pause**: of
+the mid-clause and the after-comma pauses whose word came through, how many
+the text ended with `.`, `?` or `!`. A pause between sentences already ends
+one, so it is not counted.
+
+The runners finish text in the Casual style, which leaves off a dictation's
+last full stop, so finished missed stops include one for nearly every clip
+that ends in a stop, by design. Compare finished with finished. `--compare`
+adds a finished-text punctuation table on the shared clips. WER is still
+scored against `text` with the normaliser, so these columns never move it.
+
 `vocab-en` adds **term accuracy**: of every use of a vocabulary term in the
 reference, the share the text spells exactly, case and all. "Postgres QL",
 "postgresql" and "Tail scale" are misses. WER barely moves when one word in
@@ -134,11 +192,14 @@ lists the terms each clip missed.
 
 | File | What it is |
 | --- | --- |
-| `prepare.py` | Downloads and builds the sets. Standard library and `ffmpeg`; `say` for `vocab-en` |
+| `prepare.py` | Downloads and builds the sets. Standard library and `ffmpeg`; `say` for `vocab-en` and `pauses-en` |
 | `vocab_en.json` | The `vocab-en` sentences and the 56-term vocabulary |
+| `pauses_en.json` | The `pauses-en` passages, `{seconds}` marking each silence |
 | `vocab_en_context.json` | The text around the cursor for `hints=context` |
 | `vocab.py` | Term matching shared by `prepare.py` and `score.py` |
-| `score.py` | WER / CER / term accuracy tables, run comparison, worst clips |
+| `score.py` | WER / CER / term accuracy tables, punctuation and capitals, run comparison, worst clips |
+| `formatting.py` | Punctuation and capital scores (standard library) |
+| `test_*.py` | Offline unit tests: `python3 -m unittest discover -s tools/asr-bench -p 'test_*.py'` |
 | `requirements.txt` | `jiwer` and `whisper-normalizer`, pinned |
 | `ios/VocaPhoneTests/AccuracyBenchmarkTests.swift` | Decodes on iOS; skipped unless `just ios accuracy` sets it up |
 | `android/.../local/WhisperAccuracyBenchmarkTest.kt` | Decodes on Android; skipped unless `just android accuracy` sets it up |

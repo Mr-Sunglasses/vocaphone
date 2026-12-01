@@ -12,19 +12,27 @@ float32 WAV the app captures:
 | `librispeech-long` | Consecutive test-clean and test-other utterances from one chapter, joined into 45-90 s clips | Windowing and chunk seams, where both September 2026 bugs were |
 | `fleurs-hi` | FLEURS Hindi test | Hindi in Devanagari |
 | `vocab-en` | `vocab_en.json`, spoken by macOS `say` in six English voices | Names, product names and jargon, with the Dictionary a user would have entered |
+| `pauses-en` | `pauses_en.json`, spoken by `say` with 0.8-2.0 s silences mid-clause, after commas and between sentences | Full stops and capitals written at a thinking pause |
+
+The LibriSpeech sets also carry LibriSpeech-PC's punctuated and cased text
+(OpenSLR 145, CC BY 4.0) as `punctuated`, for the clips it covers, so
+`score.py` can score punctuation on them. `--sets librispeech-pc` adds it to
+LibriSpeech sets built before it existed, without decoding any audio again.
 
     tools/asr-bench/prepare.py                       # every set, default sizes
     tools/asr-bench/prepare.py --sets librispeech-long --long-limit 40
-    tools/asr-bench/prepare.py --sets vocab-en       # macOS only
+    tools/asr-bench/prepare.py --sets vocab-en pauses-en   # macOS only
+    tools/asr-bench/prepare.py --sets librispeech-pc # punctuated references only
 
 Writes `<out>/sets/<set>/manifest.jsonl`, one line per clip with its file,
 length, language and reference text; `vocab-en` clips also carry the
 `vocabulary` the runners hand the app and the `terms` the score expects to see
-spelled. Nothing here is checked in: AGENTS.md keeps recordings and transcripts
+spelled; `pauses-en` clips carry the `pauses` they were spoken with. Nothing
+here is checked in: AGENTS.md keeps recordings and transcripts
 out of the repository.
 
-Needs `ffmpeg` (LibriSpeech is FLAC), and `say` and `afconvert` for `vocab-en`.
-Without those two (any host but a Mac), a bare run skips `vocab-en`.
+Needs `ffmpeg` (LibriSpeech is FLAC), and `say` and `afconvert` for `vocab-en`
+and `pauses-en`. Without those two (any host but a Mac), a bare run skips both.
 Standard library only otherwise.
 """
 
@@ -77,9 +85,22 @@ ARCHIVES = {
         473_366,
         "889e82e2875490f9533ff59ab67326fcfa01cf828fc4412758aaaa1f442a729f",
     ),
+    # LibriSpeech-PC: JSON manifests only, no audio. openslr publishes no
+    # checksum for it; this is the SHA-256 of the 2026-12-01 download (MD5
+    # 5abf7be035b9ed1d2f2d7e5137b3b5dd).
+    "librispeech-pc-manifests.tar.gz": (
+        "https://www.openslr.org/resources/145/manifests.tar.gz",
+        25_892_530,
+        "96d4eae2222b29b66437a21959252419bcd4762e5042e71e023790171054d1c0",
+    ),
 }
 
-SETS = ("librispeech-clean", "librispeech-other", "librispeech-long", "fleurs-hi", "vocab-en")
+SETS = ("librispeech-clean", "librispeech-other", "librispeech-long", "fleurs-hi", "vocab-en", "pauses-en")
+# Sets `say` speaks, so only a Mac builds them.
+SPOKEN_SETS = ("vocab-en", "pauses-en")
+# Not a set: LibriSpeech-PC references added to the LibriSpeech sets in place.
+PUNCTUATED = "librispeech-pc"
+LIBRISPEECH_SETS = ("librispeech-clean", "librispeech-other", "librispeech-long")
 
 # The vocab-en script is checked in, so it is pinned like a download: an edit
 # changes what every earlier vocab-en result measured, and has to be a
@@ -92,6 +113,12 @@ VOCAB_VOICES = ("Samantha", "Daniel", "Karen", "Moira", "Rishi", "Tessa")
 VOCAB_DISTRACTORS = 4
 # Room tone either side, as a dictation has between the tap and the first word.
 VOCAB_PADDING_SECONDS = 0.3
+
+# The pauses-en passages, pinned the same way. `{1.5}` in a passage is a
+# silence of that many seconds.
+PAUSES_SPEC = Path(__file__).resolve().with_name("pauses_en.json")
+PAUSES_SPEC_SHA256 = "d066c213667e7238779095777a0b01b08fb960b8b60e371d4754bc83f04acd12"
+PAUSE_MARKER = re.compile(r"\s*\{(\d+(?:\.\d+)?)\}\s*")
 
 # Long-form clips: consecutive utterances of one chapter, with a short breath
 # between them, until the clip is long enough to need several decode windows.
@@ -203,13 +230,18 @@ def write_set(out: Path, name: str, clips: list[dict]) -> None:
     print(f"{name}: {len(clips)} clips, {seconds / 60:.1f} min -> {folder}")
 
 
-def short_set(out: Path, name: str, audio: dict[str, bytes], text: dict[str, str], limit: int) -> None:
+def short_set(
+    out: Path, name: str, audio: dict[str, bytes], text: dict[str, str], limit: int, punctuated: dict[str, str]
+) -> None:
     clips = []
     for key in evenly(sorted(audio, key=utterance_order), limit):
         samples = decode_flac(audio[key])
         file = f"{key}.wav"
         write_wav(out / "sets" / name / file, samples)
-        clips.append({"id": key, "file": file, "seconds": round(len(samples) / RATE, 3), "language": "en", "text": text[key]})
+        clip = {"id": key, "file": file, "seconds": round(len(samples) / RATE, 3), "language": "en", "text": text[key]}
+        if key in punctuated:
+            clip["punctuated"] = punctuated[key]
+        clips.append(clip)
     write_set(out, name, clips)
 
 
@@ -249,13 +281,15 @@ def pick_long(sources: list[list[list[str]]], limit: int, make_clip) -> list[dic
     return clips
 
 
-def long_set(out: Path, sources: list[tuple[dict[str, bytes], dict[str, str]]], limit: int) -> None:
+def long_set(
+    out: Path, sources: list[tuple[dict[str, bytes], dict[str, str]]], limit: int, punctuated: dict[str, str]
+) -> None:
     gap = [0.0] * int(LONG_GAP_SECONDS * RATE)
 
     def make_clip(index: int, chapter: list[str]) -> dict | None:
         audio, text = sources[index]
         samples: list[float] = []
-        words: list[str] = []
+        keys: list[str] = []
         for key in chapter:
             utterance = decode_flac(audio[key])
             if (len(samples) + len(gap) + len(utterance)) / RATE > LONG_MAX_SECONDS:
@@ -263,14 +297,99 @@ def long_set(out: Path, sources: list[tuple[dict[str, bytes], dict[str, str]]], 
             if samples:
                 samples += gap
             samples += utterance
-            words.append(text[key])
+            keys.append(key)
         if len(samples) / RATE < LONG_MIN_SECONDS:
             return None
         file = f"{chapter[0]}-long.wav"
         write_wav(out / "sets" / "librispeech-long" / file, samples)
-        return {"id": f"{chapter[0]}-long", "file": file, "seconds": round(len(samples) / RATE, 3), "language": "en", "text": " ".join(words)}
+        clip = {
+            "id": f"{chapter[0]}-long", "file": file, "seconds": round(len(samples) / RATE, 3), "language": "en",
+            "text": " ".join(text[key] for key in keys),
+        }
+        joined = joined_punctuation(keys, punctuated)
+        if joined:
+            clip["punctuated"] = joined
+        return clip
 
     write_set(out, "librispeech-long", pick_long([chapters_of(audio) for audio, _ in sources], limit, make_clip))
+
+
+def librispeech_pc(downloads: Path) -> dict[str, str]:
+    """LibriSpeech-PC's punctuated, cased text for every test-clean and
+    test-other utterance it kept, keyed by utterance id. It dropped about one
+    in twelve whose punctuation it could not restore; those have none."""
+    texts: dict[str, str] = {}
+    with tarfile.open(download("librispeech-pc-manifests.tar.gz", downloads), "r:gz") as tar:
+        for name in ("test-clean.json", "test-other.json"):
+            handle = tar.extractfile(name)
+            if handle is None:
+                sys.exit(f"librispeech-pc: {name} missing from the archive")
+            for line in handle.read().decode().splitlines():
+                if line.strip():
+                    record = json.loads(line)
+                    texts[Path(record["audio_filepath"]).stem] = record["text"]
+    return texts
+
+
+def joined_punctuation(keys: list[str], punctuated: dict[str, str]) -> str | None:
+    """A long clip's punctuated text: its utterances' joined, or None when
+    LibriSpeech-PC lacks any of them (half a reference would score the rest as
+    missed marks)."""
+    if not keys or any(key not in punctuated for key in keys):
+        return None
+    return " ".join(punctuated[key] for key in keys)
+
+
+def librispeech_text(archive: Path) -> dict[str, str]:
+    """Every utterance's reference text, without reading its audio."""
+    text: dict[str, str] = {}
+    with tarfile.open(archive, "r:gz") as tar:
+        for member in tar:
+            if member.isfile() and member.name.endswith(".trans.txt"):
+                handle = tar.extractfile(member)
+                if handle is None:
+                    continue
+                for line in handle.read().decode().splitlines():
+                    key, _, words = line.partition(" ")
+                    text[key] = words
+    return text
+
+
+def long_clip_keys(clip: dict, text: dict[str, str]) -> list[str]:
+    """The utterances a `librispeech-long` clip joined: consecutive ones of
+    its chapter from the first, until their text is the clip's."""
+    first = clip["id"].removesuffix("-long")
+    speaker, chapter, _ = first.split("-")
+    chain = sorted((k for k in text if k.startswith(f"{speaker}-{chapter}-")), key=utterance_order)
+    chain = chain[chain.index(first):] if first in chain else []
+    keys: list[str] = []
+    for key in chain:
+        keys.append(key)
+        joined = " ".join(text[k] for k in keys)
+        if joined == clip["text"]:
+            return keys
+        if not clip["text"].startswith(joined):
+            break
+    return []
+
+
+def add_punctuation(out: Path, punctuated: dict[str, str], text: dict[str, str]) -> None:
+    """Add LibriSpeech-PC's text to the LibriSpeech sets already built, in
+    place: the audio and every other field stay as they are."""
+    for name in LIBRISPEECH_SETS:
+        manifest = out / "sets" / name / "manifest.jsonl"
+        if not manifest.exists():
+            continue
+        clips = [json.loads(line) for line in manifest.read_text().splitlines() if line.strip()]
+        for clip in clips:
+            keys = long_clip_keys(clip, text) if name == "librispeech-long" else [clip["id"]]
+            joined = joined_punctuation(keys, punctuated)
+            if joined:
+                clip["punctuated"] = joined
+            else:
+                clip.pop("punctuated", None)
+        write_set(out, name, clips)
+        print(f"{name}: {sum('punctuated' in clip for clip in clips)} of {len(clips)} clips punctuated")
 
 
 def fleurs_hindi(out: Path, downloads: Path, limit: int) -> None:
@@ -297,15 +416,61 @@ def fleurs_hindi(out: Path, downloads: Path, limit: int) -> None:
     write_set(out, "fleurs-hi", clips)
 
 
-def vocab_spec() -> dict:
-    data = VOCAB_SPEC.read_bytes()
+def pinned_spec(path: Path, expected: str, constant: str, set_name: str) -> dict:
+    data = path.read_bytes()
     actual = hashlib.sha256(data).hexdigest()
-    if actual != VOCAB_SPEC_SHA256:
+    if actual != expected:
         sys.exit(
-            f"{VOCAB_SPEC.name}: SHA-256 {actual}, expected {VOCAB_SPEC_SHA256}. "
-            "If the edit is deliberate, update VOCAB_SPEC_SHA256 and delete sets/vocab-en."
+            f"{path.name}: SHA-256 {actual}, expected {expected}. "
+            f"If the edit is deliberate, update {constant} and delete sets/{set_name}."
         )
     return json.loads(data)
+
+
+def vocab_spec() -> dict:
+    return pinned_spec(VOCAB_SPEC, VOCAB_SPEC_SHA256, "VOCAB_SPEC_SHA256", "vocab-en")
+
+
+def pauses_spec() -> dict:
+    return pinned_spec(PAUSES_SPEC, PAUSES_SPEC_SHA256, "PAUSES_SPEC_SHA256", "pauses-en")
+
+
+def pause_script(passage: str) -> tuple[str, str, list[dict]]:
+    """(reference, what `say` is given, the pauses) for one passage.
+
+    Each pause records the reference word it follows (0-based, words split at
+    spaces), its length, and its kind: `sentence` after `.`, `?` or `!`,
+    `comma` after a comma, `clause` (mid-clause) otherwise.
+    """
+    reference_parts: list[str] = []
+    spoken_parts: list[str] = []
+    pauses: list[dict] = []
+    position = 0
+    for match in PAUSE_MARKER.finditer(passage):
+        before = passage[position:match.start()]
+        reference_parts.append(before)
+        spoken_parts.append(before)
+        seconds = float(match.group(1))
+        words_so_far = " ".join(reference_parts).split()
+        if not words_so_far:
+            raise ValueError(f"pause before any word: {passage!r}")
+        last = words_so_far[-1][-1]
+        kind = "sentence" if last in ".?!" else "comma" if last == "," else "clause"
+        pauses.append({"after": len(words_so_far) - 1, "seconds": seconds, "kind": kind})
+        spoken_parts.append(f" [[slnc {round(seconds * 1000)}]] ")
+        position = match.end()
+    reference_parts.append(passage[position:])
+    spoken_parts.append(passage[position:])
+    reference = " ".join(part.strip() for part in reference_parts if part.strip())
+    return reference, "".join(spoken_parts).strip(), pauses
+
+
+def check_speaker() -> None:
+    if not shutil.which("say") or not shutil.which("afconvert"):
+        sys.exit("vocab-en and pauses-en are spoken by macOS `say`; build them on a Mac.")
+    missing = [voice for voice in VOCAB_VOICES if voice not in say_voices()]
+    if missing:
+        sys.exit(f"macOS has no {', '.join(missing)} voice; install it in System Settings > Accessibility > Spoken Content.")
 
 
 def say_voices() -> set[str]:
@@ -322,12 +487,8 @@ def synthesize(text: str, voice: str, workdir: Path) -> list[float]:
 
 
 def vocab_set(out: Path) -> None:
-    if not shutil.which("say") or not shutil.which("afconvert"):
-        sys.exit("vocab-en is spoken by macOS `say`; build it on a Mac.")
+    check_speaker()
     spec = vocab_spec()
-    missing = [voice for voice in VOCAB_VOICES if voice not in say_voices()]
-    if missing:
-        sys.exit(f"vocab-en: macOS has no {', '.join(missing)} voice; install it in System Settings > Accessibility > Spoken Content.")
     dictionary = [entry["term"] for entry in spec["terms"]]
     forms = {entry["term"]: entry["spoken"] for entry in spec["terms"] if "spoken" in entry}
     padding = [0.0] * int(VOCAB_PADDING_SECONDS * RATE)
@@ -361,39 +522,80 @@ def vocab_set(out: Path) -> None:
     write_set(out, "vocab-en", clips)
 
 
+def pauses_set(out: Path) -> None:
+    check_speaker()
+    spec = pauses_spec()
+    padding = [0.0] * int(VOCAB_PADDING_SECONDS * RATE)
+    clips, digests = [], {}
+    with tempfile.TemporaryDirectory() as directory:
+        for index, passage in enumerate(spec["passages"]):
+            clip_id = f"pauses-{index + 1:03d}"
+            voice = VOCAB_VOICES[index % len(VOCAB_VOICES)]
+            reference, spoken, pauses = pause_script(passage)
+            if not pauses:
+                sys.exit(f"pauses-en: {passage!r} has no pause")
+            samples = padding + synthesize(spoken, voice, Path(directory)) + padding
+            file = f"{clip_id}.wav"
+            path = out / "sets" / "pauses-en" / file
+            write_wav(path, samples)
+            digests[clip_id] = sha256(path)
+            clips.append({
+                "id": clip_id, "file": file, "seconds": round(len(samples) / RATE, 3), "language": "en",
+                "text": reference, "punctuated": reference, "voice": voice, "pauses": pauses,
+            })
+    source = {
+        "spec_sha256": PAUSES_SPEC_SHA256,
+        "macos": f"{platform.mac_ver()[0]}",
+        "voices": list(VOCAB_VOICES),
+        "audio_sha256": digests,
+    }
+    (out / "sets" / "pauses-en" / "source.json").write_text(json.dumps(source, indent=2) + "\n")
+    write_set(out, "pauses-en", clips)
+
+
 def default_sets(has_tool=shutil.which) -> list[str]:
-    """Every set this host can build: `vocab-en` needs macOS `say` and
-    `afconvert`, so a bare run elsewhere prepares the others instead of
-    failing after them. Asking for `--sets vocab-en` still names the tools."""
+    """Every set this host can build: `vocab-en` and `pauses-en` need macOS
+    `say` and `afconvert`, so a bare run elsewhere prepares the others instead
+    of failing after them. Asking for one by name still names the tools."""
     speaks = bool(has_tool("say")) and bool(has_tool("afconvert"))
-    return [name for name in SETS if name != "vocab-en" or speaks]
+    return [name for name in SETS if name not in SPOKEN_SETS or speaks]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    parser.add_argument("--sets", nargs="+", choices=SETS, default=default_sets())
+    parser.add_argument("--sets", nargs="+", choices=(*SETS, PUNCTUATED), default=default_sets())
     parser.add_argument("--limit", type=int, default=200, help="clips per short set (default 200)")
     parser.add_argument("--long-limit", type=int, default=24, help="clips in librispeech-long (default 24)")
     args = parser.parse_args()
 
     downloads = args.out / "downloads"
     clean = other = None
+    punctuated: dict[str, str] = {}
+    if set(LIBRISPEECH_SETS) & set(args.sets) or PUNCTUATED in args.sets:
+        punctuated = librispeech_pc(downloads)
     if {"librispeech-clean", "librispeech-long"} & set(args.sets):
         clean = librispeech(download("test-clean.tar.gz", downloads))
     if {"librispeech-other", "librispeech-long"} & set(args.sets):
         other = librispeech(download("test-other.tar.gz", downloads))
 
     if "librispeech-clean" in args.sets and clean:
-        short_set(args.out, "librispeech-clean", *clean, args.limit)
+        short_set(args.out, "librispeech-clean", *clean, args.limit, punctuated)
     if "librispeech-other" in args.sets and other:
-        short_set(args.out, "librispeech-other", *other, args.limit)
+        short_set(args.out, "librispeech-other", *other, args.limit, punctuated)
     if "librispeech-long" in args.sets and clean and other:
-        long_set(args.out, [clean, other], args.long_limit)
+        long_set(args.out, [clean, other], args.long_limit, punctuated)
+    if PUNCTUATED in args.sets:
+        text = {}
+        for archive in ("test-clean.tar.gz", "test-other.tar.gz"):
+            text.update(librispeech_text(download(archive, downloads)))
+        add_punctuation(args.out, punctuated, text)
     if "fleurs-hi" in args.sets:
         fleurs_hindi(args.out, downloads, args.limit)
     if "vocab-en" in args.sets:
         vocab_set(args.out)
+    if "pauses-en" in args.sets:
+        pauses_set(args.out)
 
 
 if __name__ == "__main__":

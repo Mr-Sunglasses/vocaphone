@@ -29,6 +29,15 @@ A set whose clips list `terms` (`vocab-en`) also reports term accuracy: the
 share of those terms' uses in the reference that the text spells exactly,
 case included ("PostgreSQL", not "Postgres QL" or "postgresql"). WER cannot
 show this. Its normaliser lowercases, and a name is one word among many.
+
+Clips with a punctuated reference (`pauses-en`, `vocab-en`, and the
+LibriSpeech clips LibriSpeech-PC covers) also get a punctuation table, raw
+and finished, from `formatting.py`: precision, recall and F1 of the mark
+after each shared word (`. , ? ! : ;`), capital F1, and four counts: false
+stops, missed stops, wrong capitals and missed capitals. Clips that list
+their `pauses` (`pauses-en`) add how many mid-clause and after-comma pauses
+were written as a sentence end. WER is unchanged by any of it; it is scored
+against `text` as before.
 """
 
 from __future__ import annotations
@@ -41,6 +50,7 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
+import formatting
 import jiwer
 import vocab
 from whisper_normalizer.english import EnglishTextNormalizer
@@ -98,6 +108,23 @@ def score(results: Path, manifest: Path, only: set[str] | None = None) -> dict |
                 hit, total = vocab.term_hits(clip["text"], h[field], clip.get("terms", []))
                 spelled, expected = spelled + hit, expected + total
             row[f"{field}_terms"] = spelled / expected * 100 if expected else 0.0
+    punctuated = [(formatting.punctuated_reference(references[h["id"]]), h) for h in hypotheses]
+    punctuated = [(reference, h) for reference, h in punctuated if reference]
+    if punctuated:
+        row["format_clips"] = len(punctuated)
+        for field in ("raw", "finished"):
+            total = formatting.Formatting()
+            for reference, h in punctuated:
+                total += formatting.formatting(reference, h[field])
+            row[f"{field}_format"] = total
+    paused = [(formatting.punctuated_reference(references[h["id"]]), h) for h in hypotheses]
+    paused = [(reference, h) for reference, h in paused if reference and references[h["id"]].get("pauses")]
+    if paused:
+        for field in ("raw", "finished"):
+            stops = formatting.PauseStops()
+            for reference, h in paused:
+                stops += formatting.pause_stops(reference, h[field], references[h["id"]]["pauses"])
+            row[f"{field}_pauses"] = stops
     controlled = [h for h in hypotheses if h.get("finishedVocabulary") is not None]
     if controlled:
         # Both columns from the same records: a run resumed with the control
@@ -147,6 +174,7 @@ def print_table(tag: str, table: dict) -> None:
             f"{row['finished_sub']} / {row['finished_del']} / {row['finished_ins']} | "
             f"{row['empty']} | {row['rtf']:.3f} |"
         )
+    print_formatting(tag, table)
     controlled = {key: row for key, row in table.items() if "control_wer" in row}
     if controlled:
         print(f"\n### {tag}: finished again with the control vocabulary\n")
@@ -157,6 +185,49 @@ def print_table(tag: str, table: dict) -> None:
                 f"| {model} | {set_name} | {path} | {row['control_clips']} | {row['control_baseline_wer']:.2f} | "
                 f"{row['control_wer']:.2f} | {row['control_changed']} |"
             )
+
+
+def percent(value: float | None) -> str:
+    return "" if value is None else f"{value * 100:.1f}"
+
+
+def print_formatting(tag: str, table: dict) -> None:
+    """Punctuation and capitals, for the results whose clips have a
+    punctuated reference. Each cell is raw / finished."""
+    scored = {key: row for key, row in table.items() if "format_clips" in row}
+    if not scored:
+        return
+    print(f"\n### {tag}: punctuation and capitals (raw / finished)\n")
+    print(
+        "| Model | Set | Path | Clips | Words | Mark P | Mark R | Mark F1 | Capital F1 "
+        "| False stops | Missed stops | Wrong capitals | Missed capitals |"
+    )
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for (model, set_name, path), row in sorted(scored.items()):
+        raw, finished = row["raw_format"], row["finished_format"]
+
+        def pair(read) -> str:
+            return f"{read(raw)} / {read(finished)}"
+
+        print(
+            f"| {model} | {set_name} | {path} | {row['format_clips']} | {pair(lambda f: f.aligned_words)} | "
+            f"{pair(lambda f: percent(f.punctuation.precision))} | {pair(lambda f: percent(f.punctuation.recall))} | "
+            f"{pair(lambda f: percent(f.punctuation.f1))} | {pair(lambda f: percent(f.capitalization.f1))} | "
+            f"{pair(lambda f: f.false_stops)} | {pair(lambda f: f.missed_stops)} | "
+            f"{pair(lambda f: f.wrong_capitals)} | {pair(lambda f: f.missed_capitals)} |"
+        )
+    paused = {key: row for key, row in table.items() if "raw_pauses" in row}
+    if paused:
+        print(f"\n### {tag}: sentence ends written at a pause (raw / finished)\n")
+        print("| Model | Set | Path | Mid-clause pauses | Stopped | After-comma pauses | Stopped |")
+        print("|---|---|---|---|---|---|---|")
+        for (model, set_name, path), row in sorted(paused.items()):
+            raw, finished = row["raw_pauses"], row["finished_pauses"]
+            cells = []
+            for kind in ("clause", "comma"):
+                cells.append(f"{raw.heard.get(kind, 0)} / {finished.heard.get(kind, 0)}")
+                cells.append(f"{raw.stopped.get(kind, 0)} / {finished.stopped.get(kind, 0)}")
+            print(f"| {model} | {set_name} | {path} | {' | '.join(cells)} |")
 
 
 def clip_ids(path: Path) -> set[str]:
@@ -171,6 +242,7 @@ def print_comparison(root: Path, base_tag: str, new_tag: str) -> None:
     print("|---|---|---|---|---|---|---|---|---|---|")
     base_files = {p.relative_to(root / "results" / base_tag) for p in (root / "results" / base_tag).glob("*/*.jsonl")}
     new_files = {p.relative_to(root / "results" / new_tag) for p in (root / "results" / new_tag).glob("*/*.jsonl")}
+    punctuation_rows = []
     for relative in sorted(base_files & new_files):
         model = relative.parent.name
         set_name, path = relative.name.removesuffix(".jsonl").rsplit(".", 1)
@@ -186,6 +258,24 @@ def print_comparison(root: Path, base_tag: str, new_tag: str) -> None:
             tb, ta = before["finished_terms"], after["finished_terms"]
             terms = f" {tb:.1f} | {ta:.1f} | {ta - tb:+.1f} |"
         print(f"| {model} | {set_name} | {path} | {len(shared)} | {b:.2f} | {a:.2f} | {a - b:+.2f} |{terms}")
+        if "finished_format" in before and "finished_format" in after:
+            fb, fa = before["finished_format"], after["finished_format"]
+            punctuation_rows.append(
+                f"| {model} | {set_name} | {path} | {before['format_clips']} | "
+                f"{percent(fb.punctuation.f1)} | {percent(fa.punctuation.f1)} | "
+                f"{percent(fb.capitalization.f1)} | {percent(fa.capitalization.f1)} | "
+                f"{fb.false_stops} | {fa.false_stops} | {fb.missed_stops} | {fa.missed_stops} | "
+                f"{fb.wrong_capitals} | {fa.wrong_capitals} |"
+            )
+    if punctuation_rows:
+        print(f"\n### {base_tag} vs {new_tag}: punctuation and capitals (finished text, shared clips only)\n")
+        print(
+            f"| Model | Set | Path | Clips | Mark F1 {base_tag} | Mark F1 {new_tag} | Capital F1 {base_tag} | "
+            f"Capital F1 {new_tag} | False stops {base_tag} | False stops {new_tag} | Missed stops {base_tag} | "
+            f"Missed stops {new_tag} | Wrong capitals {base_tag} | Wrong capitals {new_tag} |"
+        )
+        print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        print("\n".join(punctuation_rows))
 
 
 def worst(root: Path, tag: str, model: str, set_name: str, path: str, count: int) -> None:

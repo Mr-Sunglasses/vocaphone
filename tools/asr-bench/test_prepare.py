@@ -68,8 +68,9 @@ class PrepareTest(unittest.TestCase):
 
 
 class VocabTest(unittest.TestCase):
-    def test_default_sets_skip_vocab_without_say(self) -> None:
+    def test_default_sets_skip_spoken_sets_without_say(self) -> None:
         self.assertNotIn("vocab-en", prepare.default_sets(lambda tool: None))
+        self.assertNotIn("pauses-en", prepare.default_sets(lambda tool: None))
         self.assertIn("librispeech-clean", prepare.default_sets(lambda tool: None))
         self.assertEqual(prepare.default_sets(lambda tool: f"/usr/bin/{tool}"), list(prepare.SETS))
 
@@ -105,6 +106,55 @@ class VocabTest(unittest.TestCase):
         reference = "Ask Kanishk and Kanishk's team about PostgreSQL."
         self.assertEqual(vocab.term_hits(reference, "ask Kanishk about Postgres QL", ["Kanishk", "PostgreSQL"]), (1, 3))
         self.assertEqual(vocab.term_hits(reference, reference, ["Kanishk", "PostgreSQL"]), (3, 3))
+
+
+class PausesTest(unittest.TestCase):
+    def test_the_script_is_the_pinned_one(self) -> None:
+        passages = prepare.pauses_spec()["passages"]
+        self.assertGreaterEqual(len(passages), 40)
+        kinds = set()
+        for passage in passages:
+            reference, spoken, pauses = prepare.pause_script(passage)
+            self.assertTrue(pauses, passage)
+            self.assertNotIn("{", reference)
+            self.assertEqual(spoken.count("[[slnc"), len(pauses))
+            for pause in pauses:
+                self.assertTrue(0.8 <= pause["seconds"] <= 2.0, passage)
+                kinds.add(pause["kind"])
+        self.assertEqual(kinds, {"clause", "comma", "sentence"})
+
+    def test_a_pause_is_placed_and_classified(self) -> None:
+        reference, spoken, pauses = prepare.pause_script("Call her, {1.5} but check the {1.2} logs. {0.8} Thanks.")
+        self.assertEqual(reference, "Call her, but check the logs. Thanks.")
+        self.assertEqual(spoken, "Call her, [[slnc 1500]] but check the [[slnc 1200]] logs. [[slnc 800]] Thanks.")
+        self.assertEqual(
+            pauses,
+            [
+                {"after": 1, "seconds": 1.5, "kind": "comma"},
+                {"after": 4, "seconds": 1.2, "kind": "clause"},
+                {"after": 5, "seconds": 0.8, "kind": "sentence"},
+            ],
+        )
+
+
+class LibriSpeechPunctuationTest(unittest.TestCase):
+    TEXT = {
+        "1-2-0000": "HELLO THERE",
+        "1-2-0001": "HOW ARE YOU",
+        "1-2-0002": "FINE THANKS",
+        "1-3-0000": "ANOTHER CHAPTER",
+    }
+
+    def test_a_long_clip_finds_its_utterances(self) -> None:
+        clip = {"id": "1-2-0000-long", "text": "HELLO THERE HOW ARE YOU"}
+        self.assertEqual(prepare.long_clip_keys(clip, self.TEXT), ["1-2-0000", "1-2-0001"])
+        self.assertEqual(prepare.long_clip_keys({"id": "1-2-0001-long", "text": "NOT IT"}, self.TEXT), [])
+
+    def test_a_reference_needs_every_utterance(self) -> None:
+        punctuated = {"1-2-0000": "Hello there.", "1-2-0001": "How are you?"}
+        self.assertEqual(prepare.joined_punctuation(["1-2-0000", "1-2-0001"], punctuated), "Hello there. How are you?")
+        self.assertIsNone(prepare.joined_punctuation(["1-2-0001", "1-2-0002"], punctuated))
+        self.assertIsNone(prepare.joined_punctuation([], punctuated))
 
 
 if __name__ == "__main__":

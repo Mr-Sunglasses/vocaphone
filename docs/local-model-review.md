@@ -344,6 +344,75 @@ What it showed:
 - Synthetic voices and hand-written threads flatter every number; the
   differences are what carry over.
 
+## Punctuation and capitals baseline (2026-12-01)
+
+The first punctuation measurement, with the scorer from
+[`tools/asr-bench/formatting.py`](../tools/asr-bench/formatting.py) (a port
+of VocaMac's `TranscriptScoring.formatting`), on `main` at `f6f858a8`: iOS in
+the simulator, Android whisper.cpp on the Mac through the app's JNI glue,
+quality Balanced, no vocabulary. Two sets: `pauses-en`, 40
+synthetic passages with 60 silences of 0.8 to 2.0 s (30 mid-clause, 16 after
+a comma, 14 between sentences), and LibriSpeech clean scored against
+LibriSpeech-PC's punctuated text (185 of the 200 clips). Each cell is raw /
+finished. Finished text is the Casual style, which leaves off the last full
+stop, so finished missed stops include one per clip by design. Counts are
+over the words both texts share ("Words").
+
+`pauses-en`, `file` path (`streamed` is identical for Parakeet Unified and
+Whisper, within one or two counts for 110M):
+
+| Model | Words | Mark F1 | Capital F1 | False stops | Missed stops | Wrong capitals | Missed capitals |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Parakeet Unified 0.6B | 508 / 508 | 73.9 / 46.0 | 92.1 / 92.1 | 14 / 14 | 6 / 33 | 13 / 13 | 0 / 0 |
+| Parakeet 110M | 500 / 500 | 41.4 / 35.7 | 84.7 / 84.1 | 15 / 15 | 28 / 34 | 27 / 27 | 0 / 1 |
+| Whisper Small | 506 / 506 | 79.7 / 48.3 | 87.4 / 87.4 | 14 / 14 | 2 / 33 | 22 / 22 | 0 / 0 |
+| Whisper Small Q8 (Android) | 506 / 506 | 78.9 / 46.6 | 88.4 / 87.9 | 15 / 15 | 2 / 33 | 20 / 21 | 0 / 0 |
+
+Sentence ends (`.`, `?` or `!`) written at a pause, of the pauses whose word
+came through, `file` path (raw and finished agree):
+
+| Model | Mid-clause pauses stopped | After-comma pauses stopped |
+| --- | --- | --- |
+| Parakeet Unified 0.6B | 1 of 30 | 13 of 16 |
+| Parakeet 110M | 8 of 27 | 11 of 16 |
+| Whisper Small | 6 of 29 | 10 of 16 |
+| Whisper Small Q8 (Android) | 6 of 29 | 11 of 16 |
+
+LibriSpeech clean against LibriSpeech-PC, 185 clips (Android: 45 of a
+50-clip run):
+
+| Model | Path | Words | Mark F1 | Capital F1 | False stops | Missed stops | Wrong capitals | Missed capitals |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Parakeet Unified 0.6B | file | 3948 / 3928 | 74.0 / 61.4 | 89.4 / 92.3 | 10 / 9 | 79 / 164 | 34 / 26 | 48 / 34 |
+| Parakeet Unified 0.6B | streamed | 3947 / 3927 | 74.9 / 62.2 | 89.4 / 92.8 | 8 / 7 | 81 / 165 | 30 / 20 | 51 / 35 |
+| Parakeet 110M | file | 3891 / 3872 | 63.7 / 59.6 | 86.1 / 89.3 | 24 / 23 | 134 / 161 | 35 / 34 | 65 / 45 |
+| Parakeet 110M | streamed | 3889 / 3870 | 64.8 / 60.4 | 85.7 / 89.4 | 18 / 17 | 131 / 160 | 41 / 33 | 63 / 45 |
+| Whisper Small Q8 (Android) | file | 1014 / 1012 | 78.0 / 54.6 | 85.1 / 86.8 | 16 / 14 | 1 / 39 | 18 / 17 | 9 / 7 |
+
+WER in the same runs, unchanged by the scorer: LibriSpeech clean finished
+1.48 / 1.50 (Unified file / streamed), 3.13 / 3.20 (110M); `pauses-en`
+finished 0.19 (Unified), 1.75 (110M), 0.97 (Whisper Small); Android Whisper
+Small Q8 2.97 on 50 LibriSpeech clean clips and 0.58 on `pauses-en`.
+
+What it showed:
+
+- A pause after a comma is the main source of false stops: every model ends
+  the sentence there most of the time ("this week. But not before Friday").
+  A mid-clause pause is a stop for 110M and Whisper about one time in four
+  ("I just need to. Add the charts"), and almost never for Unified.
+- Android and iOS Whisper Small punctuate `pauses-en` almost identically, so
+  one set of rules should move both by the same amount.
+- On `pauses-en` the finishing funnel leaves stops and capitals as the model
+  wrote them, apart from the Casual style's dropped last stop: false stops
+  and wrong capitals are the same raw and finished, give or take one. Everything a false-stop repair removes will show in
+  the finished column.
+- On read speech the funnel's capitals help (Capital F1 up about three points
+  for both Parakeet models), and false stops are rare: LibriSpeech-PC is the
+  do-no-harm check, not where a gain will show.
+- `pauses-en` is synthetic: `say` pauses exactly where told, and one passage
+  ("almost done, I just need to") has a comma splice that a full stop arguably
+  fixes. Read it for the difference a change makes.
+
 ## Added: Omnilingual ASR 300M CTC INT8
 
 This adds a non-Whisper option for Arabic, Swahili, and the supported Indic/Asian
