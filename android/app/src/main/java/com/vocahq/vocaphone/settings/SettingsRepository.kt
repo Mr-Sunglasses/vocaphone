@@ -224,6 +224,13 @@ data class VocaPhoneSettings(
      */
     val repairSpeech: Boolean = true,
     /**
+     * Whether Clean up speech joins an English sentence the engine split at a
+     * thinking pause ([com.vocahq.vocaphone.core.FalseStopRepair]). Hidden: no
+     * row in Settings, on by default. A kill switch for the release that
+     * introduces it.
+     */
+    val pauseStopRepair: Boolean = true,
+    /**
      * Whether the on-device grammar model corrects common English grammar and
      * spelling slips after Clean up speech. Off by default: it is a 28 MB
      * download, it can change a sentence that was right, and it only applies
@@ -674,6 +681,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setUseNearbyText(enabled: Boolean) = put(Keys.USE_NEARBY_TEXT, enabled)
 
     suspend fun setRepairSpeech(enabled: Boolean) = put(Keys.REPAIR_SPEECH, enabled)
+
+    /** The hidden [VocaPhoneSettings.pauseStopRepair] switch; nothing in the UI calls it. */
+    suspend fun setPauseStopRepair(enabled: Boolean) = put(Keys.PAUSE_STOP_REPAIR, enabled)
 
     suspend fun setFixGrammar(enabled: Boolean) = put(Keys.FIX_GRAMMAR, enabled)
 
@@ -1129,6 +1139,7 @@ class SettingsRepository(private val context: Context) {
         syncWhisperDictionary = this[Keys.SYNC_WHISPER_DICTIONARY] ?: true,
         useNearbyText = this[Keys.USE_NEARBY_TEXT] ?: true,
         repairSpeech = this[Keys.REPAIR_SPEECH] ?: true,
+        pauseStopRepair = this[Keys.PAUSE_STOP_REPAIR] ?: true,
         fixGrammar = this[Keys.FIX_GRAMMAR] ?: false,
         grammarModelRequested = this[Keys.GRAMMAR_MODEL_REQUESTED] ?: false,
         grammarSureOnly = this[Keys.GRAMMAR_SURE_ONLY] ?: false,
@@ -1231,6 +1242,7 @@ class SettingsRepository(private val context: Context) {
         val SYNC_WHISPER_DICTIONARY = booleanPreferencesKey("sync_whisper_dictionary")
         val USE_NEARBY_TEXT = booleanPreferencesKey("use_nearby_text")
         val REPAIR_SPEECH = booleanPreferencesKey("repair_speech")
+        val PAUSE_STOP_REPAIR = booleanPreferencesKey("dictation_pause_stop_repair")
         val FIX_GRAMMAR = booleanPreferencesKey("fix_grammar")
         val GRAMMAR_MODEL_REQUESTED = booleanPreferencesKey("grammar_model_requested")
         val GRAMMAR_SURE_ONLY = booleanPreferencesKey("grammar_sure_only")

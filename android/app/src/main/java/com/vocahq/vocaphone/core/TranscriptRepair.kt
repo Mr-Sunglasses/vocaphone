@@ -24,8 +24,10 @@ object TranscriptRepair {
     /**
      * @param text a transcript that has already been through [TranscriptSanitizer].
      * @param language the language the finished text is written in, or `"auto"`.
+     * @param pauseStops what [FalseStopRepair] needs to join a sentence split at
+     *   a thinking pause (step 3b), or null to leave every full stop.
      */
-    fun apply(text: String?, language: String = "auto"): String {
+    fun apply(text: String?, language: String = "auto", pauseStops: FalseStopRepair.Lexicon? = null): String {
         val source = text.orEmpty().trim()
         if (source.isEmpty()) return ""
 
@@ -42,6 +44,14 @@ object TranscriptRepair {
         // 3. Normalize the marks that are there before inferring the ones that
         //    are not, so inference counts real sentence boundaries.
         working = repairMarks(working, punctuation)
+        // 3b. Take back a full stop the engine wrote at a thinking pause ("this
+        //     week. But not today."). After the marks are tidy, so it reads one
+        //     ". " per stop, and before inference, so the sentences inference
+        //     counts are real ones. English only: its word lists are English.
+        //     Inside the mask, so "5 p.m." or a URL is never read as a stop.
+        if (pauseStops != null && isEnglish(source, language, pauseStops.isKnownWord)) {
+            working = FalseStopRepair.repair(working, pauseStops).text
+        }
         // 4. Inference is written against how English builds a sentence. In a
         //    script that spaces or terminates differently it would do damage,
         //    and in another Latin language its trigger words never match.

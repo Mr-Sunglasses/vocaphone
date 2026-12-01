@@ -53,6 +53,7 @@ import com.vocahq.vocaphone.telemetry.TelemetryReason
 import com.vocahq.vocaphone.telemetry.TelemetryStage
 import com.vocahq.vocaphone.telemetry.telemetryModel
 import com.vocahq.vocaphone.telemetry.telemetrySource
+import com.vocahq.vocaphone.writing.PosTagger
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1415,6 +1416,8 @@ class DictationController(
                 language = configuration.effectiveLanguage.wireValue,
                 styledUpstream = true,
                 repairSpeech = configuration.repairSpeech,
+                pauseStopRepair = configuration.pauseStopRepair,
+                posTagger = ::dictationTagger,
                 numbersAsDigits = configuration.numbersAsDigits,
                 spokenEmoji = configuration.spokenEmoji,
                 chineseScript = configuration.chineseScript,
@@ -1533,6 +1536,8 @@ class DictationController(
                 language = configuration.effectiveLanguage.wireValue,
                 styledUpstream = true,
                 repairSpeech = configuration.repairSpeech,
+                pauseStopRepair = configuration.pauseStopRepair,
+                posTagger = ::dictationTagger,
                 numbersAsDigits = configuration.numbersAsDigits,
                 spokenEmoji = configuration.spokenEmoji,
                 chineseScript = configuration.chineseScript,
@@ -1697,6 +1702,8 @@ class DictationController(
             translateTo = configuration.translationTarget,
         ),
         repairSpeech = configuration.repairSpeech,
+        pauseStopRepair = configuration.pauseStopRepair,
+        posTagger = ::dictationTagger,
         numbersAsDigits = configuration.numbersAsDigits,
         spokenEmoji = configuration.spokenEmoji,
         chineseScript = configuration.chineseScript,
@@ -1723,6 +1730,15 @@ class DictationController(
     }
 
     private fun isEnglishWord(word: String): Boolean = word in englishWords
+
+    /**
+     * The keyboard's part-of-speech tagger, for Clean up speech's pause-stop
+     * repair. Read only when a rule needs it, once per transcript, and not
+     * kept: 0.7 MB is not worth holding between dictations. Null if the asset
+     * is missing or broken; the repair then skips the one rule that needs it.
+     */
+    private fun dictationTagger(): PosTagger? =
+        runCatching { PosTagger.parse(context.assets.open("en-pos.bin").use { it.readBytes() }) }.getOrNull()
 
     private suspend fun deliver(
         transcript: String,

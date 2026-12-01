@@ -1,5 +1,7 @@
 package com.vocahq.vocaphone.core
 
+import com.vocahq.vocaphone.writing.PosTagger
+
 /**
  * Everything that happens to a transcript between the model returning it and
  * the record the keyboard inserts from.
@@ -23,7 +25,10 @@ package com.vocahq.vocaphone.core
  *    has left Clean up speech on. It runs before styling because it is what
  *    puts the sentence boundaries *there*: styling capitalizes and terminates
  *    around boundaries, and cannot find one that is missing. Never for `RAW`,
- *    which promises the model's own output.
+ *    which promises the model's own output. In English it also joins a
+ *    sentence split at a thinking pause ([FalseStopRepair], step 3b), unless
+ *    `pauseStopRepair` is off; the user's own words keep their capital there.
+ *    `posTagger` is called at most once, and only if a rule needs the tagger.
  * 4. Grammar — the optional "Fix grammar (English)" model, after repair
  *    because it reads the sentences repair has finished and its model was
  *    trained on punctuated text, and before style so the styler capitalizes
@@ -37,6 +42,7 @@ package com.vocahq.vocaphone.core
  *    Gateway text gets one thing from this step: the English pronoun "I"
  *    ([PronounCasing]), which the gateway's styles do not write and the
  *    on-device styler does. Not for `RAW` or `VERY_CASUAL`, which keep "i".
+ *    On either route only in English: "i" is an article in Italian.
  * 6. Custom vocabulary — after styling, so the user's own capitalization of a
  *    name is the last word on it; before spoken emoji and digits. Every route,
  *    because only Whisper can be prompted with the list. Never for `RAW`. The
@@ -76,14 +82,25 @@ object DictatedTranscript {
         isDictionaryWord: (String) -> Boolean = { false },
         grammar: GrammarStage? = null,
         contextTerms: List<String> = emptyList(),
+        pauseStopRepair: Boolean = true,
+        posTagger: () -> PosTagger? = { null },
     ): String {
         val cleaned = TraditionalChinese.apply(
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech, language),
             chineseScript,
             language,
         )
+        val pauseStops = if (pauseStopRepair) {
+            FalseStopRepair.Lexicon(
+                isKnownWord = isDictionaryWord,
+                userWords = userWords(vocabulary + WordReplacements.hintTargets(replacements)),
+                tagger = posTagger,
+            )
+        } else {
+            null
+        }
         val repaired = if (repairSpeech && style != WritingStyle.RAW) {
-            TranscriptRepair.apply(cleaned, language)
+            TranscriptRepair.apply(cleaned, language, pauseStops)
         } else {
             cleaned
         }
@@ -96,7 +113,10 @@ object DictatedTranscript {
             repaired
         }
         val styled = when {
-            !styledUpstream -> TranscriptStyler.apply(corrected, style, language)
+            !styledUpstream -> TranscriptStyler.apply(
+                corrected, style, language,
+                capitalizesPronoun = TranscriptRepair.isEnglish(corrected, language, isDictionaryWord),
+            )
             style != WritingStyle.RAW && style != WritingStyle.VERY_CASUAL &&
                 TranscriptRepair.isEnglish(corrected, language, isDictionaryWord) ->
                 PronounCasing.capitalizingPronoun(corrected)
@@ -185,6 +205,12 @@ object DictatedTranscript {
         for (snippet in snippets) keeps += keepWords(snippet.trigger)
         return keeps
     }
+
+    /**
+     * Every word of the user's own lists, lowercased, for step 3b: a word the
+     * user wrote is never lowercased after a joined stop.
+     */
+    internal fun userWords(phrases: List<String>): Set<String> = phrases.flatMapTo(HashSet()) { keepWords(it) }
 
     private fun keepWords(phrase: String): List<String> =
         phrase.split(KEEP_SEPARATOR).filter { it.isNotEmpty() }.map { it.lowercase() }

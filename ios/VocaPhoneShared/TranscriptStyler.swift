@@ -8,10 +8,15 @@ import Foundation
 /// that contract, which is why they are ``TranscriptRepair``'s job and run
 /// before this stage under a switch of their own.
 enum TranscriptStyler {
+    /// - Parameter capitalizesPronoun: whether a lone "i" is the English
+    ///   pronoun. The caller decides (``DictatedTranscript`` asks
+    ///   ``TranscriptRepair/isEnglish(_:language:isDictionaryWord:)``): in
+    ///   Italian "i" is an article, in Danish a preposition.
     static func apply(
         _ text: String?,
         style: WritingStyle,
-        language: String = "auto"
+        language: String = "auto",
+        capitalizesPronoun: Bool = true
     ) -> String {
         let source = text ?? ""
         if style == .raw { return source.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -31,7 +36,9 @@ enum TranscriptStyler {
         case .raw, .veryCasual:
             flattened = normalized
         default:
-            flattened = flattenModelCaps(normalized, punctuation: punctuation, spans: spans)
+            flattened = flattenModelCaps(
+                normalized, punctuation: punctuation, spans: spans, capitalizesPronoun: capitalizesPronoun
+            )
         }
         let result: String
         switch style {
@@ -164,7 +171,8 @@ enum TranscriptStyler {
     private static func flattenModelCaps(
         _ text: String,
         punctuation: SentencePunctuation,
-        spans: ProtectedSpans
+        spans: ProtectedSpans,
+        capitalizesPronoun: Bool
     ) -> String {
         let tokens = tokenize(text, punctuation: punctuation, spans: spans)
         let sentenceCount = (tokens.last?.sentence ?? 0) + 1
@@ -211,6 +219,8 @@ enum TranscriptStyler {
             }
             wordPosition += 1
             switch token.shape {
+            case .pronounI where !capitalizesPronoun:
+                result += token.text
             case .pronounI:
                 let body = token.text.drop { !$0.isLetter }
                 result += String(token.text.dropLast(body.count)) + "I" + body.dropFirst()

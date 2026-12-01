@@ -429,7 +429,31 @@ where it does:
 2. **Chinese script**, when Traditional characters are chosen. Every route and
    style.
 3. **Repair** (Clean up speech): hesitation sounds, false starts, missing
-   sentence punctuation. Not for Raw.
+   sentence punctuation. Not for Raw. Every route, gateway text included.
+   - **3b. Pause stops** (English only, between tidying the marks and adding
+     missing ones; `FalseStopRepair`): a full stop the engine wrote at a
+     thinking pause is taken back when the words prove it wrong. After a word
+     no sentence ends on ("check the. Logs" → "check the logs"); before a lone
+     dependent clause ("I stayed home. Because the server was down." → "…home
+     because…", a comma before "although" and "whereas"), when the tagger
+     shows no main clause follows it ("Because of the rain we stayed inside."
+     stays); before a phrase with
+     no verb that opens with "and", "but", "or" or a preposition, after a
+     sentence of three words or more ("this week. But not today." → "this
+     week, but not today."). Never across "?" or "!", never after an
+     abbreviation or a title, never before "Which"; a full clause after "But"
+     or "And" stays as spoken. The joined word keeps its capital when it is a
+     name: not in the English word list, one of the user's words, a word such
+     as "May" or "Monday", or a proper noun to the tagger. The verb, clause and
+     name questions go to the bundled part-of-speech tagger
+     (`assets/keyboard/en-pos.bin`, the one Writing check uses), loaded only
+     when a rule needs it and released with the transcript; without it only
+     the first rule runs. No system language model, so it also
+     runs in the iOS keyboard for keyboard-recorded gateway dictations. A
+     hidden default turns it off (`dictationPauseStopRepair` in the App Group
+     defaults on iOS, `dictation_pause_stop_repair` in the settings store on
+     Android); there is no row in Settings. Shared cases:
+     `assets/dictation/false_stops.json`.
 4. **Grammar** (Fix grammar (English), off by default): the on-device
    MindType tagger. On-device transcripts in English only, not for Raw, and
    never a custom vocabulary word, a learned word (iOS: typed three times, or
@@ -440,8 +464,10 @@ where it does:
    own. A capital is never added after a full stop that belongs to its word:
    "etc.", "vs.", "approx.", titles such as "Dr.", initialisms such as "p.m."
    and "e.g.", and an ellipsis (`SentenceAbbreviations`); a capital the engine
-   wrote there stays. Gateway text in English gets one thing from this stage:
-   the pronoun "I" (`PronounCasing`), except in Raw and Very casual.
+   wrote there stays. The pronoun "I" only in English, on either route
+   ("i ragazzi" stays in Italian). Gateway text in English gets one thing from
+   this stage: the pronoun "I" (`PronounCasing`), except in Raw and Very
+   casual.
 6. **Replacements, then custom vocabulary, then the terms from around the
    cursor** (exact letter matches only). Not for Raw. See below.
 7. **Spoken emoji**, when on. Not for Raw.

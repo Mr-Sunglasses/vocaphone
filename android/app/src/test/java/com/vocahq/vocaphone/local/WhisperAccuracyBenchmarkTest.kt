@@ -6,6 +6,7 @@ import com.vocahq.vocaphone.core.CustomVocabulary
 import com.vocahq.vocaphone.core.DictatedTranscript
 import com.vocahq.vocaphone.core.TranscriptionQuality
 import com.vocahq.vocaphone.core.WritingStyle
+import com.vocahq.vocaphone.writing.PosTagger
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -121,6 +122,7 @@ class WhisperAccuracyBenchmarkTest {
             lowConfidenceWords = unsure,
             isDictionaryWord = { it in englishWords },
             contextTerms = contextTerms,
+            posTagger = { tagger },
         )
 
     /**
@@ -245,6 +247,14 @@ class WhisperAccuracyBenchmarkTest {
                 ?.filter { it.isNotEmpty() }
                 ?.toHashSet()
                 ?: emptySet()
+        }
+
+        /** `DictationController.dictationTagger`, from the repository's copy of the asset. */
+        private val tagger: PosTagger? by lazy {
+            generateSequence(File("").absoluteFile) { it.parentFile }
+                .map { File(it, "assets/keyboard/en-pos.bin") }
+                .firstOrNull(File::isFile)
+                ?.let { PosTagger.parse(it.readBytes()) }
         }
 
         @BeforeClass

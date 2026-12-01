@@ -82,6 +82,9 @@ enum KeyboardDefaults {
     static let numbersAsDigits = true
     static let spokenEmoji = true
     static let repairSpeech = true
+    /// On: Clean up speech joins a sentence split at a thinking pause. No
+    /// switch in Settings; the key is there to turn it off for a release.
+    static let pauseStopRepair = true
     /// Off: a 28 MB download that can change a sentence that was right.
     static let fixGrammar = false
     /// Off: it reads what is typed, and needs the same 28 MB model.
@@ -706,6 +709,7 @@ enum KeyboardPreferences {
     static let numbersAsDigitsKey = "numbersAsDigitsEnabled"
     static let spokenEmojiKey = "spokenEmojiEnabled"
     static let repairSpeechKey = "speechRepairEnabled"
+    static let pauseStopRepairKey = "dictationPauseStopRepair"
     static let fixGrammarKey = "fixGrammarEnabled"
     static let typingGrammarKey = "typingGrammarEnabled"
     static let grammarSureOnlyKey = "grammarSureOnly"
@@ -1136,6 +1140,15 @@ enum KeyboardPreferences {
     static var repairSpeech: Bool {
         get { boolean(repairSpeechKey, default: KeyboardDefaults.repairSpeech) }
         set { defaults?.set(newValue, forKey: repairSpeechKey) }
+    }
+
+    /// Whether Clean up speech joins an English sentence the engine split at
+    /// a thinking pause (``FalseStopRepair``). Hidden: no row in Settings, on
+    /// unless `dictationPauseStopRepair` is false in the App Group defaults.
+    /// A kill switch for the release that introduces it.
+    static var pauseStopRepair: Bool {
+        get { boolean(pauseStopRepairKey, default: KeyboardDefaults.pauseStopRepair) }
+        set { defaults?.set(newValue, forKey: pauseStopRepairKey) }
     }
 
     /// "Fix grammar (English)". Only the containing app reads it: the keyboard

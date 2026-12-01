@@ -37,6 +37,9 @@ env:
   HOMEBREW_NO_AUTO_UPDATE: '1'
   HOMEBREW_NO_INSTALL_CLEANUP: '1'
   HOMEBREW_NO_ENV_HINTS: '1'
+  # xcodebuild hands TEST_RUNNER_-prefixed variables to the tests, so timing
+  # tests (DictationFalseStopsFixtureTests) see CI and allow a slower runner.
+  TEST_RUNNER_CI: 'true'
 
 jobs:
   ios:
@@ -185,7 +188,7 @@ jobs:
           fi
           git fetch --no-tags --depth=1 origin "${BASE_SHA}"
           changed=$(git diff --name-only "${BASE_SHA}" HEAD)
-          pattern='^(ios/VocaPhone\.xcodeproj/project\.xcworkspace/xcshareddata/swiftpm/Package\.resolved|ios/project\.yml|ios/VocaPhoneApp/Models/|ios/VocaPhoneShared/(SpeechAudioConditioning|DictatedTranscript|Transcript[A-Za-z]*|CustomVocabulary|Spoken[A-Za-z]*|SentencePunctuation|ProtectedSpans|Snippet[A-Za-z]*|EmojiTable|LocalModelCatalog|ModelLanguageSupport|Sherpa[A-Za-z]*)\.swift|ios/VocaPhoneTests/(LocalModel|SherpaModel)EndToEndTests\.swift|tools/model-e2e/|\.github/workflows/quality-ios\.yml)'
+          pattern='^(ios/VocaPhone\.xcodeproj/project\.xcworkspace/xcshareddata/swiftpm/Package\.resolved|ios/project\.yml|ios/VocaPhoneApp/Models/|ios/VocaPhoneShared/(SpeechAudioConditioning|DictatedTranscript|Transcript[A-Za-z]*|FalseStopRepair|PronounCasing|SentenceAbbreviations|CustomVocabulary|Spoken[A-Za-z]*|SentencePunctuation|ProtectedSpans|Snippet[A-Za-z]*|EmojiTable|LocalModelCatalog|ModelLanguageSupport|Sherpa[A-Za-z]*)\.swift|ios/VocaPhoneTests/(LocalModel|SherpaModel)EndToEndTests\.swift|tools/model-e2e/|\.github/workflows/quality-ios\.yml)'
           if printf '%s\n' "${changed}" | grep -Eq "${pattern}"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else

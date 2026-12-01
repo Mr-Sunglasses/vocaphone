@@ -260,6 +260,17 @@
       }
     },
     {
+      "name": "on-device text in another language keeps its i",
+      "raw": "ho visto i ragazzi",
+      "language": "it",
+      "expected": {
+        "clean": "ho visto i ragazzi.",
+        "formal": "Ho visto i ragazzi.",
+        "casual": "Ho visto i ragazzi",
+        "excited": "Ho visto i ragazzi!"
+      }
+    },
+    {
       "name": "gateway text: an address keeps its i",
       "raw": "Write to i@example.com and i will answer.",
       "styledUpstream": true,

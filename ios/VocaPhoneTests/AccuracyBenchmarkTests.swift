@@ -293,6 +293,16 @@ enum AccuracyBenchmark {
         return Set(text.split(whereSeparator: \.isNewline).map { $0.lowercased() })
     }()
 
+    /// The part-of-speech tagger the app ships, read from the repository for
+    /// the same reason: `PosTagger.bundled()` finds none in the test bundle,
+    /// and pause-stop repair would skip the rules that need it.
+    static let tagger: PosTagger? = {
+        let file = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("assets/keyboard/en-pos.bin")
+        return (try? Data(contentsOf: file)).flatMap { try? PosTagger(data: $0) }
+    }()
+
     /// As the app finishes an on-device dictation, with no replacements.
     static func finish(
         _ raw: String, language: String, vocabulary: [String], unsure: Set<String>?, contextTerms: [String] = []
@@ -309,7 +319,8 @@ enum AccuracyBenchmark {
             replacements: [],
             lowConfidenceWords: unsure,
             isDictionaryWord: englishWords.contains,
-            contextTerms: contextTerms
+            contextTerms: contextTerms,
+            tagger: { tagger }
         )
     }
 

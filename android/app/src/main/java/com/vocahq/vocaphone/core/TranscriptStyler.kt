@@ -10,7 +10,17 @@ package com.vocahq.vocaphone.core
  */
 object TranscriptStyler {
 
-    fun apply(text: String?, style: WritingStyle, language: String = "auto"): String {
+    /**
+     * [capitalizesPronoun] says whether a lone "i" is the English pronoun. The
+     * caller decides ([DictatedTranscript] asks [TranscriptRepair.isEnglish]):
+     * in Italian "i" is an article, in Danish a preposition.
+     */
+    fun apply(
+        text: String?,
+        style: WritingStyle,
+        language: String = "auto",
+        capitalizesPronoun: Boolean = true,
+    ): String {
         val source = text.orEmpty()
         if (style == WritingStyle.RAW) return source.trim()
         if (source.isBlank()) return ""
@@ -24,7 +34,7 @@ object TranscriptStyler {
         // acronyms stay.
         val flattened = when (style) {
             WritingStyle.RAW, WritingStyle.VERY_CASUAL -> normalized
-            else -> flattenModelCaps(normalized, punctuation, spans)
+            else -> flattenModelCaps(normalized, punctuation, spans, capitalizesPronoun)
         }
         val result = when (style) {
             WritingStyle.CLEAN -> ensureTerminator(flattened, punctuation, spans)
@@ -160,6 +170,7 @@ object TranscriptStyler {
         text: String,
         punctuation: SentencePunctuation,
         spans: ProtectedSpans,
+        capitalizesPronoun: Boolean,
     ): String {
         val tokens = tokenize(text, punctuation, spans)
         val sentenceCount = (tokens.lastOrNull()?.sentence ?: 0) + 1
@@ -205,7 +216,9 @@ object TranscriptStyler {
             }
             wordPosition++
             when (token.shape) {
-                Shape.PRONOUN_I -> {
+                Shape.PRONOUN_I -> if (!capitalizesPronoun) {
+                    result.append(token.text)
+                } else {
                     val body = token.text.dropWhile { !it.isLetter() }
                     result.append(token.text.take(token.text.length - body.length))
                         .append('I')

@@ -67,7 +67,13 @@ enum TranscriptRepair {
     /// - Parameters:
     ///   - text: a transcript that has already been through ``TranscriptSanitizer``.
     ///   - language: the language the finished text is written in, or `"auto"`.
-    static func apply(_ text: String?, language: String = "auto") -> String {
+    ///   - pauseStops: what ``FalseStopRepair`` needs to join a sentence split
+    ///     at a thinking pause (step 3b), or nil to leave every full stop.
+    static func apply(
+        _ text: String?,
+        language: String = "auto",
+        pauseStops: FalseStopRepair.Lexicon? = nil
+    ) -> String {
         let source = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { return "" }
 
@@ -85,6 +91,15 @@ enum TranscriptRepair {
         // 3. Normalize the marks that are there before inferring the ones that
         //    are not, so inference counts real sentence boundaries.
         working = repairMarks(working, punctuation: punctuation)
+        // 3b. Take back a full stop the engine wrote at a thinking pause ("this
+        //     week. But not today."). After the marks are tidy, so it reads one
+        //     ". " per stop, and before inference, so the sentences inference
+        //     counts are real ones. English only: its word lists are English.
+        //     Inside the mask, so "5 p.m." or a URL is never read as a stop.
+        if let pauseStops,
+           isEnglish(source, language: language, isDictionaryWord: pauseStops.isKnownWord) {
+            working = FalseStopRepair.repair(working, lexicon: pauseStops).text
+        }
         // 4. Inference is written against how English builds a sentence. In a
         //    script that spaces or terminates differently it would do damage,
         //    and in another Latin language its trigger words simply never match.

@@ -1,0 +1,143 @@
+{
+  "about": [
+    "Full stops written at a thinking pause, and the ones that stay. Read by",
+    "DictationFalseStopsFixtureTests.swift (iOS) and DictationFalseStopsFixtureTest.kt",
+    "(Android), so both ports join the same sentences. Seeded from VocaMac's",
+    "FalseStopRepairTests and english-formatting.jsonl.",
+    "repair: FalseStopRepair.repair(text) with the keyboard's English word list",
+    "(assets/keyboard/en.txt) as known words, the bundled tagger",
+    "(assets/keyboard/en-pos.bin) unless tagger is false, and userWords as the",
+    "user's own words. joined, when given, is the count of stops taken back.",
+    "finished: DictatedTranscript.finished(raw, style, language, styledUpstream,",
+    "repairSpeech, pauseStopRepair) for each style in expected, with the same",
+    "word list and tagger; numbers, emoji, vocabulary and snippets off. language",
+    "defaults to en, repairSpeech and pauseStopRepair to true, styledUpstream to",
+    "false."
+  ],
+  "repair": [
+    {"note": "pause after an article", "text": "Check the. Logs before you push.", "expected": "Check the logs before you push."},
+    {"note": "pause after a possessive", "text": "I sent it to my. Meeting notes folder.", "expected": "I sent it to my meeting notes folder."},
+    {"note": "pause after than", "text": "It was bigger than. The old one.", "expected": "It was bigger than the old one."},
+    {"note": "VocaMac fixture", "text": "I was going to check the. Logs before lunch.", "expected": "I was going to check the logs before lunch."},
+    {"note": "before a question mark too: the article proves it", "text": "Can you check the. Logs?", "expected": "Can you check the logs?"},
+    {"note": "a word not in the word list keeps its capital", "text": "Send it to the. Priya team.", "expected": "Send it to the Priya team."},
+    {"note": "a word the tagger reads as a name keeps its capital", "text": "Book a table at the. Paris office.", "expected": "Book a table at the Paris office."},
+    {"note": "a word that is often a name keeps its capital", "text": "Set it for the. Monday meeting.", "expected": "Set it for the Monday meeting."},
+    {"note": "one of the user's words keeps its capital", "text": "Send it to the. Logs folder.", "userWords": ["logs"], "expected": "Send it to the Logs folder."},
+    {"note": "lone dependent clause", "text": "I stayed home. Because the server was down.", "expected": "I stayed home because the server was down."},
+    {"note": "comma before although", "text": "We shipped it. Although nobody tested it.", "expected": "We shipped it, although nobody tested it."},
+    {"note": "lone clause with a possessive subject", "text": "I stayed home. Because my phone died.", "expected": "I stayed home because my phone died."},
+    {"note": "a phrase with no verb after because of", "text": "She left early. Because of the rain.", "expected": "She left early because of the rain."},
+    {"note": "because of opens a phrase, then a main clause: a sentence", "text": "I called a taxi. Because of the rain we stayed inside.", "expected": "I called a taxi. Because of the rain we stayed inside."},
+    {"note": "a dependent clause and a main clause with no comma: a sentence", "text": "We went for a walk. Although it rained we went out.", "expected": "We went for a walk. Although it rained we went out."},
+    {"note": "no subject after the opener, then a main clause: a sentence", "text": "We made it. Although tired we went out.", "expected": "We made it. Although tired we went out."},
+    {"note": "without the tagger a lone clause is not joined", "text": "I stayed home. Because the server was down.", "tagger": false, "expected": "I stayed home. Because the server was down.", "joined": 0},
+    {"note": "lone clause after than", "text": "It is bigger. Than I thought.", "expected": "It is bigger than I thought."},
+    {"note": "lone clause after unless", "text": "The meeting is at noon. Unless it moves.", "expected": "The meeting is at noon unless it moves."},
+    {"note": "verbless phrase after and", "text": "We need milk and bread. And eggs.", "expected": "We need milk and bread and eggs."},
+    {"note": "verbless phrase after but takes a comma", "text": "We can meet this week. But not today.", "expected": "We can meet this week, but not today."},
+    {"note": "verbless phrase after yet takes a comma", "text": "We tried everything. Yet no luck.", "expected": "We tried everything, yet no luck."},
+    {"note": "verbless phrase after or", "text": "We could do it. Or not.", "expected": "We could do it or not."},
+    {"note": "verbless phrase after a preposition", "text": "I left the keys there. On the kitchen table.", "expected": "I left the keys there on the kitchen table."},
+    {"note": "verbless phrase after with", "text": "I will be there at six. With the kids.", "expected": "I will be there at six with the kids."},
+    {"note": "verbless phrase after about", "text": "I called the client. About the invoice.", "expected": "I called the client about the invoice."},
+    {"note": "two stops in one text", "text": "Open the. Logs and the. Build output.", "expected": "Open the logs and the build output.", "joined": 2},
+    {"note": "adjacent stops: the word after one stop is the word before the next", "text": "Check the. Very. Old logs.", "expected": "Check the very old logs.", "joined": 2},
+    {"note": "adjacent stops, the second one real", "text": "Send it to my. Team. Then call me.", "expected": "Send it to my team. Then call me.", "joined": 1},
+    {"note": "a phrase joins only a sentence of three words or more, read as spoken", "text": "We need milk. And eggs. And bread.", "expected": "We need milk and eggs. And bread.", "joined": 1},
+    {"note": "without the tagger the verbless-phrase rule is skipped", "text": "We can meet this week. But not today.", "tagger": false, "expected": "We can meet this week. But not today.", "joined": 0},
+    {"note": "without the tagger only the word-before rule runs", "text": "Check the. Logs before you push. Because it failed.", "tagger": false, "expected": "Check the logs before you push. Because it failed.", "joined": 1},
+    {"note": "full clause after but: left as spoken", "text": "I was going to call her. But the line was busy.", "expected": "I was going to call her. But the line was busy."},
+    {"note": "full clause after and: left as spoken", "text": "We fixed the bug. And then we shipped it.", "expected": "We fixed the bug. And then we shipped it."},
+    {"note": "a clause whose main clause follows the comma is a sentence", "text": "I stayed home. Because the server was down, we waited.", "expected": "I stayed home. Because the server was down, we waited."},
+    {"note": "Which may open a sentence", "text": "We have several options. Which is best depends on the task.", "expected": "We have several options. Which is best depends on the task."},
+    {"note": "Which is left alone", "text": "I was sick. Which is why I left.", "expected": "I was sick. Which is why I left."},
+    {"note": "a question stays", "text": "Okay. Which one do you want?", "expected": "Okay. Which one do you want?"},
+    {"note": "a question after the stop stays", "text": "I left it. In the car?", "expected": "I left it. In the car?"},
+    {"note": "an exclamation stays", "text": "Is it done. And tested!", "expected": "Is it done. And tested!"},
+    {"note": "a short remark stays", "text": "That's it. And thanks.", "expected": "That's it. And thanks."},
+    {"note": "too short to finish", "text": "It works. But not on Android.", "expected": "It works. But not on Android."},
+    {"note": "then opens a sentence", "text": "Call her. Then send the plan.", "expected": "Call her. Then send the plan."},
+    {"note": "in is a real ending", "text": "Log in. Then open settings.", "expected": "Log in. Then open settings."},
+    {"note": "is is a real ending", "text": "That's what it is. The rest can wait.", "expected": "That's what it is. The rest can wait."},
+    {"note": "though is a real ending", "text": "Thanks, though. See you.", "expected": "Thanks, though. See you."},
+    {"note": "a title is not a stop", "text": "Ask Dr. Patel first.", "expected": "Ask Dr. Patel first."},
+    {"note": "title and real sentence end kept (VocaMac fixture)", "text": "Ask Dr. Patel. Then ship it.", "expected": "Ask Dr. Patel. Then ship it."},
+    {"note": "an abbreviation is not a stop", "text": "Bring pens, paper, etc. And the plan.", "expected": "Bring pens, paper, etc. And the plan."},
+    {"note": "an initialism is not a stop", "text": "Meet at 5 p.m. And bring it.", "expected": "Meet at 5 p.m. And bring it."},
+    {"note": "a line break is kept", "text": "Check the.\nLogs", "expected": "Check the.\nLogs"}
+  ],
+  "finished": [
+    {
+      "name": "verbless phrase after but (VocaMac fixture)",
+      "raw": "We can meet this week. But not today.",
+      "expected": {
+        "clean": "We can meet this week, but not today.",
+        "formal": "We can meet this week, but not today.",
+        "casual": "We can meet this week, but not today",
+        "excited": "We can meet this week, but not today!"
+      }
+    },
+    {
+      "name": "lone dependent clause (VocaMac fixture)",
+      "raw": "I stayed home. Because the server was down.",
+      "expected": {
+        "formal": "I stayed home because the server was down."
+      }
+    },
+    {
+      "name": "pause after an article, English by its words on Automatic",
+      "raw": "I was going to check the. Logs before lunch.",
+      "language": "auto",
+      "expected": {
+        "formal": "I was going to check the logs before lunch."
+      }
+    },
+    {
+      "name": "full clause after but: left as spoken (VocaMac fixture)",
+      "raw": "I was going to call her. But the line was busy.",
+      "expected": {
+        "formal": "I was going to call her. But the line was busy."
+      }
+    },
+    {
+      "name": "gateway text is repaired too",
+      "raw": "Check the. Logs before you push.",
+      "styledUpstream": true,
+      "expected": {
+        "formal": "Check the logs before you push."
+      }
+    },
+    {
+      "name": "Raw keeps the engine's stop",
+      "raw": "We can meet this week. But not today.",
+      "expected": {
+        "raw": "We can meet this week. But not today."
+      }
+    },
+    {
+      "name": "Clean up speech off keeps the engine's stop",
+      "raw": "We can meet this week. But not today.",
+      "repairSpeech": false,
+      "expected": {
+        "formal": "We can meet this week. But not today."
+      }
+    },
+    {
+      "name": "the hidden switch off keeps the engine's stop",
+      "raw": "We can meet this week. But not today.",
+      "pauseStopRepair": false,
+      "expected": {
+        "formal": "We can meet this week. But not today."
+      }
+    },
+    {
+      "name": "another language is left alone",
+      "raw": "Sono andato al mare. In estate.",
+      "language": "it",
+      "expected": {
+        "formal": "Sono andato al mare. In estate."
+      }
+    }
+  ]
+}

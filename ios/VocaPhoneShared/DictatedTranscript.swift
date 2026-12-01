@@ -23,7 +23,10 @@ import Foundation
 ///    user has left Clean up speech on. It runs before styling because it is
 ///    what puts the sentence boundaries *there*: styling capitalizes and
 ///    terminates around boundaries, and cannot find one that is missing.
-///    Never for `raw`, which promises the model's own output.
+///    Never for `raw`, which promises the model's own output. In English it
+///    also joins a sentence split at a thinking pause (``FalseStopRepair``,
+///    step 3b), unless `pauseStopRepair` is off; the user's own words keep
+///    their capital there.
 /// 4. Grammar — the optional "Fix grammar (English)" model, after repair
 ///    because it reads the sentences repair has finished and was trained on
 ///    punctuated text, and before style so the styler capitalizes and
@@ -37,6 +40,7 @@ import Foundation
 ///    Gateway text gets one thing from this step: the English pronoun "I"
 ///    (``PronounCasing``), which the gateway's styles do not write and the
 ///    on-device styler does. Not for `raw` or `veryCasual`, which keep "i".
+///    On either route only in English: "i" is an article in Italian.
 /// 6. Custom vocabulary. After styling, so the user's own capitalization of
 ///    a name is the last word on it rather than something sentence case
 ///    overrides; before spoken emoji and digits, which could otherwise turn
@@ -79,17 +83,26 @@ enum DictatedTranscript {
         vocabulary: [String] = CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary),
         replacements: [WordReplacement] = LocalTranscriptionPreferences.replacements,
         lowConfidenceWords: Set<String>? = nil,
-        isDictionaryWord: (String) -> Bool = EnglishWords.contains,
+        isDictionaryWord: @escaping (String) -> Bool = EnglishWords.contains,
         grammar: (any GrammarStage)? = nil,
         learnedWords: [String] = [],
-        contextTerms: [String] = []
+        contextTerms: [String] = [],
+        pauseStopRepair: Bool = KeyboardPreferences.pauseStopRepair,
+        tagger: @escaping () -> PosTagger? = { PosTagger.bundled() }
     ) -> String {
         let cleaned = TraditionalChinese.apply(
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
             script: chineseScript, language: language
         )
+        let pauseStops = pauseStopRepair
+            ? FalseStopRepair.Lexicon(
+                isKnownWord: isDictionaryWord,
+                userWords: userWords(vocabulary + WordReplacements.hintTargets(replacements) + learnedWords),
+                tagger: tagger
+            )
+            : nil
         let repaired = repairSpeech && style != .raw
-            ? TranscriptRepair.apply(cleaned, language: language)
+            ? TranscriptRepair.apply(cleaned, language: language, pauseStops: pauseStops)
             : cleaned
         let corrected = if let grammar, !styledUpstream, style != .raw,
             TranscriptRepair.isEnglish(repaired, language: language, isDictionaryWord: isDictionaryWord)
@@ -102,7 +115,12 @@ enum DictatedTranscript {
         }
         let styled: String
         if !styledUpstream {
-            styled = TranscriptStyler.apply(corrected, style: style, language: language)
+            styled = TranscriptStyler.apply(
+                corrected, style: style, language: language,
+                capitalizesPronoun: TranscriptRepair.isEnglish(
+                    corrected, language: language, isDictionaryWord: isDictionaryWord
+                )
+            )
         } else if style != .raw, style != .veryCasual,
                   TranscriptRepair.isEnglish(corrected, language: language, isDictionaryWord: isDictionaryWord) {
             styled = PronounCasing.capitalizingPronoun(corrected)
@@ -195,6 +213,14 @@ enum DictatedTranscript {
         }
         for snippet in snippets { keeps.formUnion(keepWords(snippet.trigger)) }
         return keeps
+    }
+
+    /// Every word of the user's own lists, lowercased, for step 3b: a word
+    /// the user wrote is never lowercased after a joined stop.
+    static func userWords(_ phrases: [String]) -> Set<String> {
+        var words = Set<String>()
+        for phrase in phrases { words.formUnion(keepWords(phrase)) }
+        return words
     }
 
     private static func keepWords(_ phrase: String) -> [String] {
