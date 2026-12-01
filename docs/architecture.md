@@ -152,6 +152,37 @@ transcript; the existing failure state retains the recording for retry. See
 [the model review](local-model-review.md) for the pinned-runtime behavior and
 verification limits.
 
+**Window seams.** The sherpa families decode a recording longer than twelve
+seconds in windows of ten to fourteen seconds (`SherpaLongAudio`, both
+platforms), cut where a 300 ms quiet run is found or, failing that, at ten
+seconds. Both sides of a cut are decoded as if they were the whole recording,
+so a cut made inside running speech used to come back as "…move the meeting.
+To Friday." The chunker now reports, for every cut, whether it was made in
+speech: no quiet run was found and the audio at the cut is not at least 10 dB
+quieter than the second around it (`SeamRepair.isPause`). A pause the speech
+detector heard, and a found quiet run, are never cuts in speech, and neither
+is the end of the recording. The transcript merger mends a cut in speech
+after it removes the repeated overlap words (`SeamRepair.mend`): when the
+right side opens with a capitalized continuation word ("and", "the", "to",
+"was" and so on, VocaMac's list) and the left ends in a plain full stop, a
+letter, a digit or a comma, the stop goes and the word is lowercased. Never a
+"?" or "!", an ellipsis, the dot of an abbreviation or initialism ("etc.",
+"U.S."), "I", a name, or a fully capitalized word, and only for text
+`TranscriptRepair.isEnglish` accepts as English with the language the engine
+reported (SenseVoice) or Automatic, so short or non-English text is joined as
+it decoded. The midpoint of the empty-window recovery split is treated as a
+cut too. Shared fixtures: `assets/dictation/seams.json`.
+
+On iOS the same mend applies between WhisperKit's thirty-second windows
+(`WhisperTranscription.mendSeam`), whose `VADAudioChunker` cuts in the middle
+of the longest quiet run in each window's second half and only with no quiet
+frame there at all cuts blind at thirty seconds. Only a cut the 10 dB probe
+does not call a pause is mended, and the results are replaced rather than
+changed, because the same objects sit in the window cache. Android passes the
+whole recording to whisper.cpp in one call: its own seek loop starts each
+thirty-second window at the last timestamp Whisper decoded, so there is no cut
+the app makes or knows about, and nothing to mend.
+
 ### On-device work during the recording (iOS)
 
 An on-device dictation does most of its decoding before Finish. While the

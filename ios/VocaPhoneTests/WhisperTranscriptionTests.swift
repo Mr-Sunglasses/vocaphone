@@ -95,6 +95,43 @@ struct WhisperTranscriptionTests {
         [TranscriptionResult(text: text, segments: [], language: "en", timings: TranscriptionTimings())]
     }
 
+    /// Forty-five seconds with no quiet frame: WhisperKit's chunker cuts blind
+    /// at thirty, and each window is decoded as if it were complete.
+    @Test func aBlindWindowCutIsMendedWithoutTouchingTheDecodedResults() async throws {
+        var returned: [TranscriptionResult] = []
+        let results = try await WhisperTranscription.transcribe(
+            samples: [Float](repeating: 0.2, count: 45 * 16_000),
+            options: WhisperTranscription.decodingOptions(
+                language: "en", translate: false, quality: .balanced, promptTokens: nil
+            )
+        ) { _, _ in
+            let result = Self.said(returned.isEmpty ? " We should move the meeting." : " To Friday afternoon.")
+            returned += result
+            return result
+        }
+        #expect(returned.count == 2)
+        let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        #expect(text == "We should move the meeting to Friday afternoon.")
+        // The decoded objects are what the window cache holds; they stay as decoded.
+        #expect(returned.map(\.text) == [" We should move the meeting.", " To Friday afternoon."])
+    }
+
+    /// A cut in the middle of a quiet run is a pause, and its stop is the speaker's.
+    @Test func aWindowCutInAPauseJoinsAsDecoded() async throws {
+        var windows = 0
+        let results = try await WhisperTranscription.transcribe(
+            samples: Self.speechLike(seconds: 45),
+            options: WhisperTranscription.decodingOptions(
+                language: "en", translate: false, quality: .balanced, promptTokens: nil
+            )
+        ) { _, _ in
+            windows += 1
+            return Self.said(windows == 1 ? " We should move the meeting." : " To Friday afternoon.")
+        }
+        #expect(windows == 2)
+        #expect(results.map(\.text) == [" We should move the meeting.", " To Friday afternoon."])
+    }
+
     /// Automatic detects once, like whisper.cpp: a mixed-language dictation
     /// must not switch script from one window to the next.
     @Test func automaticLanguageIsDecidedOncePerRecording() async throws {

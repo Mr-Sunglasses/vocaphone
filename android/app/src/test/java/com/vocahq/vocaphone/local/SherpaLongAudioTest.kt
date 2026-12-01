@@ -527,4 +527,68 @@ class SherpaLongAudioTest {
         assertEquals(null, SherpaLongAudio.nextPauseSplit(buffer))
         assertTrue(SherpaLongAudio.nextPauseSplit(buffer, size) != null)
     }
+
+    @Test
+    fun `a cut made in continuous speech is reported as one`() {
+        val chunks = SherpaLongAudio.chunks(FloatArray(52 * SherpaLongAudio.SAMPLE_RATE) { 0.2f })
+
+        assertTrue(chunks.dropLast(1).all { it.cutInSpeech })
+        // The last chunk ends where the recording does: no seam after it.
+        assertFalse(chunks.last().cutInSpeech)
+    }
+
+    @Test
+    fun `a cut in a found quiet run is not in speech`() {
+        val samples = FloatArray(52 * SherpaLongAudio.SAMPLE_RATE) { 0.2f }
+        java.util.Arrays.fill(samples, 9 * SherpaLongAudio.SAMPLE_RATE, 10 * SherpaLongAudio.SAMPLE_RATE, 0f)
+
+        assertFalse(SherpaLongAudio.chunks(samples).first().cutInSpeech)
+    }
+
+    @Test
+    fun `a guessed cut that lands in a short gap is not in speech`() {
+        // Two quiet frames: too short for the boundary search, which cuts at
+        // ten seconds -- in the middle of the gap, which is still a pause.
+        val samples = FloatArray(30 * SherpaLongAudio.SAMPLE_RATE) { 0.2f }
+        java.util.Arrays.fill(
+            samples,
+            10 * SherpaLongAudio.SAMPLE_RATE - SherpaLongAudio.SAMPLE_RATE / 10,
+            10 * SherpaLongAudio.SAMPLE_RATE + SherpaLongAudio.SAMPLE_RATE / 10,
+            0f,
+        )
+
+        val first = SherpaLongAudio.chunks(samples).first()
+
+        assertEquals(10 * SherpaLongAudio.SAMPLE_RATE, first.endExclusive)
+        assertFalse(first.cutInSpeech)
+    }
+
+    @Test
+    fun `streaming splits report whether they cut in speech`() {
+        val window = SherpaLongAudio.STREAMING_WINDOW_SECONDS * SherpaLongAudio.SAMPLE_RATE
+        assertEquals(true, SherpaLongAudio.nextStreamingSplit(FloatArray(window) { 0.2f })?.cutInSpeech)
+
+        val quiet = FloatArray(window) { 0.2f }
+        java.util.Arrays.fill(quiet, 9 * SherpaLongAudio.SAMPLE_RATE, 10 * SherpaLongAudio.SAMPLE_RATE, 0f)
+        assertEquals(false, SherpaLongAudio.nextStreamingSplit(quiet)?.cutInSpeech)
+
+        assertEquals(false, SherpaLongAudio.nextPauseSplit(audio(tone(2.5, 0.2f), tone(0.7, 0.001f)))?.cutInSpeech)
+    }
+
+    @Test
+    fun `the recovery split mends the seam its midpoint made`() {
+        val halves = ArrayDeque(listOf("We should move the meeting.", "To Friday afternoon."))
+        val transcript = SherpaEmptyChunkRecovery.decode(
+            samples = FloatArray(10 * SherpaLongAudio.SAMPLE_RATE) { 0.2f },
+            decodeOnce = { samples ->
+                if (samples.size > 6 * SherpaLongAudio.SAMPLE_RATE) {
+                    SherpaTranscript.EMPTY
+                } else {
+                    SherpaTranscript(halves.removeFirst())
+                }
+            },
+        )
+
+        assertEquals("We should move the meeting to Friday afternoon.", transcript.text)
+    }
 }

@@ -62,6 +62,8 @@ internal class SherpaRecognizer private constructor(
         var transcript = SherpaTranscript.EMPTY
         var previousEnd = 0
         var loudestSoFar = 0.0
+        // Whether the cut that ended the previous window was made in speech.
+        var previousCutInSpeech = false
         SherpaLongAudio.chunks(samples).forEach { chunk ->
             // Whether a short empty answer is ordinary is a question about the
             // audio this window did not inherit from the one before it. A final
@@ -90,7 +92,9 @@ internal class SherpaRecognizer private constructor(
             transcript = transcript.append(
                 chunkResult,
                 deduplicateOverlap = chunk.overlapsPrevious && !translating,
+                cutInSpeech = previousCutInSpeech,
             )
+            previousCutInSpeech = chunk.cutInSpeech
         }
         return transcript.copy(text = transcript.text.trim())
     }
@@ -348,12 +352,22 @@ internal class SherpaRecognizer private constructor(
  */
 internal data class SherpaTranscript(val text: String, val language: String = "") {
 
-    /** The first language anything reported wins; later chunks rarely disagree. */
-    fun append(next: SherpaTranscript, deduplicateOverlap: Boolean): SherpaTranscript =
-        SherpaTranscript(
-            text = SherpaTranscriptMerger.append(text, next.text, deduplicateOverlap),
-            language = language.ifEmpty { next.language },
+    /**
+     * The first language anything reported wins; later chunks rarely disagree.
+     * [cutInSpeech] says the two were cut apart inside running speech, and the
+     * seam is mended ([SeamRepair]).
+     */
+    fun append(
+        next: SherpaTranscript,
+        deduplicateOverlap: Boolean,
+        cutInSpeech: Boolean = false,
+    ): SherpaTranscript {
+        val reported = language.ifEmpty { next.language }
+        return SherpaTranscript(
+            text = SherpaTranscriptMerger.append(text, next.text, deduplicateOverlap, cutInSpeech, reported),
+            language = reported,
         )
+    }
 
     companion object {
         val EMPTY = SherpaTranscript("")
@@ -447,10 +461,13 @@ internal object SherpaEmptyChunkRecovery {
             .coerceAtMost(midpoint / 2)
         val leftEnd = (midpoint + halfOverlap).coerceAtMost(samples.size)
         val rightStart = (midpoint - halfOverlap).coerceAtLeast(0)
+        // The midpoint is a cut nobody chose for its quiet, so its seam is
+        // mended like any other cut made in speech.
         return decodeOnce(samples.copyOfRange(0, leftEnd))
             .append(
                 decodeOnce(samples.copyOfRange(rightStart, samples.size)),
                 deduplicateOverlap = deduplicateOverlap,
+                cutInSpeech = !SeamRepair.isPause(samples, midpoint),
             )
     }
 }

@@ -205,7 +205,7 @@ enum WhisperTranscription {
                 language: windowOptions.language,
                 levelling: levelling
             )
-            let decoded: [TranscriptionResult]
+            var decoded: [TranscriptionResult]
             if let cached = cache?.results(for: key) {
                 decoded = cached
             } else {
@@ -230,6 +230,9 @@ enum WhisperTranscription {
                     milliseconds: chunk.audioSamples.count * 1_000 / WhisperKit.sampleRate
                 ))
             }
+            if index > 0, !SeamRepair.isPause(at: chunk.seekOffsetIndex, in: recording) {
+                mendSeam(&results, &decoded, language: windowOptions.language ?? "")
+            }
             results.append(contentsOf: decoded)
         }
         // The language every window after the lock was decoded in is the
@@ -240,6 +243,42 @@ enum WhisperTranscription {
             for result in results { result.language = locked }
         }
         return results
+    }
+
+    /// Takes the stop and capital back out where the window before `next`
+    /// ended and `next` began, when the cut between them was not in a pause.
+    ///
+    /// WhisperKit's `VADAudioChunker` cuts each thirty-second window in the
+    /// middle of the longest quiet run its energy detector finds in the
+    /// window's second half, which is almost always a real pause and is left
+    /// alone. With no quiet frame in fifteen seconds it cuts at thirty seconds
+    /// wherever that falls, and both windows are then decoded as complete:
+    /// the same seam the sherpa windows make (``SeamRepair``).
+    ///
+    /// The results are replaced, never changed in place: the same objects sit
+    /// in the window cache, and a later pass over the recording may put a
+    /// different window beside them.
+    static func mendSeam(
+        _ earlier: inout [TranscriptionResult], _ next: inout [TranscriptionResult], language: String
+    ) {
+        func hasText(_ result: TranscriptionResult) -> Bool {
+            !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard let leftIndex = earlier.lastIndex(where: hasText),
+              let rightIndex = next.firstIndex(where: hasText)
+        else { return }
+        let left = earlier[leftIndex]
+        let right = next[rightIndex]
+        let mended = SeamRepair.mend(left: left.text, right: right.text, language: language)
+        guard mended.left != left.text || mended.right != right.text else { return }
+        earlier[leftIndex] = TranscriptionResult(
+            text: mended.left, segments: left.segments, language: left.language,
+            timings: left.timings, seekTime: left.seekTime
+        )
+        next[rightIndex] = TranscriptionResult(
+            text: mended.right, segments: right.segments, language: right.language,
+            timings: right.timings, seekTime: right.seekTime
+        )
     }
 
     /// Decodes one window, and carries on from where the decode stopped when it

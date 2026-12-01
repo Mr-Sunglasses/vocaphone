@@ -426,4 +426,65 @@ struct SherpaLongAudioTests {
             existing: left, next: right, deduplicateOverlap: false
         ) == "I went to the shop to the shop and then home")
     }
+
+    // MARK: - Cuts made in speech
+
+    @Test func aCutMadeInContinuousSpeechIsReportedAsOne() {
+        let chunks = SherpaLongAudio.chunks(Self.tone(seconds: 52))
+
+        let everyCutInSpeech = chunks.dropLast().allSatisfy(\.cutInSpeech)
+        #expect(everyCutInSpeech)
+        // The last chunk ends where the recording does: no seam after it.
+        #expect(chunks.last?.cutInSpeech == false)
+    }
+
+    @Test func aCutInAFoundQuietRunIsNotInSpeech() {
+        var samples = Self.tone(seconds: 52)
+        for index in (9 * Self.rate)..<(10 * Self.rate) { samples[index] = 0 }
+
+        #expect(SherpaLongAudio.chunks(samples)[0].cutInSpeech == false)
+    }
+
+    /// Two quiet frames: too short for the boundary search, which cuts at ten
+    /// seconds -- in the middle of the gap, which is still a pause.
+    @Test func aGuessedCutThatLandsInAShortGapIsNotInSpeech() {
+        var samples = Self.tone(seconds: 30)
+        for index in (10 * Self.rate - Self.rate / 10)..<(10 * Self.rate + Self.rate / 10) { samples[index] = 0 }
+
+        let first = SherpaLongAudio.chunks(samples)[0]
+
+        #expect(first.endExclusive == 10 * Self.rate)
+        #expect(first.cutInSpeech == false)
+    }
+
+    @Test func streamingSplitsReportWhetherTheyCutInSpeech() {
+        let samples = Self.tone(seconds: SherpaLongAudio.streamingWindowSeconds)
+        #expect(SherpaLongAudio.nextStreamingSplit(samples)?.cutInSpeech == true)
+
+        var quiet = samples
+        for index in (9 * Self.rate)..<(10 * Self.rate) { quiet[index] = 0 }
+        #expect(SherpaLongAudio.nextStreamingSplit(quiet)?.cutInSpeech == false)
+
+        // A pause the detector heard is never a cut in speech.
+        let speech = [SpeechRegion(start: 0, end: 7 * Self.rate)]
+        #expect(SherpaLongAudio.nextStreamingSplit(samples, speech: speech)?.cutInSpeech == false)
+    }
+
+    @Test func theRecoverySplitMendsTheSeamItsMidpointMade() {
+        var halves = ["We should move the meeting.", "To Friday afternoon."]
+        let outcome = SherpaEmptyChunkRecovery.decode(
+            samples: Self.tone(seconds: 10),
+            decodeOnce: { samples in
+                if samples.count > SherpaLongAudio.minimumSuspectChunkSamples { return .empty }
+                return .decoded(SherpaTranscript(text: halves.removeFirst()))
+            },
+            deduplicateOverlap: true
+        )
+
+        guard case let .decoded(transcript) = outcome else {
+            Issue.record("expected a transcript")
+            return
+        }
+        #expect(transcript.text == "We should move the meeting to Friday afternoon.")
+    }
 }

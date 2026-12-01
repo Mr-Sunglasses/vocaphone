@@ -4,17 +4,31 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** A half-open range of 16 kHz samples sent to one offline decode call. */
+/**
+ * A half-open range of 16 kHz samples sent to one offline decode call.
+ *
+ * [cutInSpeech] is whether the cut that ends this chunk was made inside
+ * running speech: the boundary search found no quiet run, and the audio at
+ * the cut is no quieter than the speech around it ([SeamRepair.isPause]). The
+ * transcript merger mends the seam after such a cut. False for the last
+ * chunk, which ends where the recording does.
+ */
 internal data class SherpaAudioChunk(
     val start: Int,
     val endExclusive: Int,
     val overlapsPrevious: Boolean,
+    val cutInSpeech: Boolean = false,
 )
 
-/** A stable prefix that can be decoded while the microphone keeps recording. */
+/**
+ * A stable prefix that can be decoded while the microphone keeps recording.
+ * [cutInSpeech] means what it does on [SherpaAudioChunk], for the cut at
+ * [endExclusive].
+ */
 internal data class SherpaStreamingSplit(
     val endExclusive: Int,
     val nextStart: Int,
+    val cutInSpeech: Boolean = false,
 )
 
 /**
@@ -120,7 +134,12 @@ internal object SherpaLongAudio {
                 maxEnd = (start + maxSamples).coerceAtMost(samples.size - minChunkSamples),
             )
             val end = silence ?: idealEnd
-            chunks += SherpaAudioChunk(start, end, overlapsPrevious)
+            chunks += SherpaAudioChunk(
+                start,
+                end,
+                overlapsPrevious,
+                cutInSpeech = silence == null && !SeamRepair.isPause(samples, end),
+            )
             // Boundary classification is deliberately not trusted with audio
             // ownership: a quiet consonant can satisfy an RMS threshold, and
             // dropping the overlap on that guess loses the word. It is trusted
@@ -164,6 +183,7 @@ internal object SherpaLongAudio {
         return SherpaStreamingSplit(
             endExclusive = end,
             nextStart = (end - retainedSamples).coerceAtLeast(1),
+            cutInSpeech = silence == null && !SeamRepair.isPause(samples, end),
         )
     }
 
@@ -370,14 +390,28 @@ internal object SherpaTranscriptMerger {
      */
     private const val MAX_OVERLAP_CHARACTERS = 6
 
-    fun append(existing: String, next: String, deduplicateOverlap: Boolean = true): String {
+    /**
+     * [cutInSpeech] is true when the cut between the two pieces was made in
+     * running speech ([SherpaAudioChunk.cutInSpeech]); the stop and capital it
+     * made are then mended ([SeamRepair]) once the repeated words are gone.
+     * [language] is the code the engine reported, or empty.
+     */
+    fun append(
+        existing: String,
+        next: String,
+        deduplicateOverlap: Boolean = true,
+        cutInSpeech: Boolean = false,
+        language: String = "",
+    ): String {
         val left = existing.trim()
         val right = next.trim()
         if (left.isEmpty()) return right
         if (right.isEmpty()) return left
         // Keeping a seam verbatim means not deleting anything at it, not adding
         // a space the script does not use.
-        if (!deduplicateOverlap) return if (meetsUnspaced(left, right)) left + right else join(left, right)
+        if (!deduplicateOverlap) {
+            return if (meetsUnspaced(left, right)) left + right else seam(left, right, cutInSpeech, language)
+        }
 
         if (!left.any(Char::isWhitespace) && !right.any(Char::isWhitespace)) {
             return appendUnspaced(left, right)
@@ -396,7 +430,14 @@ internal object SherpaTranscriptMerger {
         val prefix = leftWords.dropLast(overlap).joinToString(" ")
         val suffix = rightWords.joinToString(" ")
         if (prefix.isEmpty()) return suffix
-        return join(prefix, suffix)
+        return seam(prefix, suffix, cutInSpeech, language)
+    }
+
+    /** [left] and [right] joined, mended first when the cut was in speech. */
+    private fun seam(left: String, right: String, cutInSpeech: Boolean, language: String): String {
+        if (!cutInSpeech) return join(left, right)
+        val (mendedLeft, mendedRight) = SeamRepair.mend(left, right, language)
+        return join(mendedLeft, mendedRight)
     }
 
     /**

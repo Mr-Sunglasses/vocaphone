@@ -85,7 +85,13 @@ enum SherpaEmptyChunkRecovery {
         guard case let .decoded(left) = leftOutcome else { return leftOutcome }
         let rightOutcome = decodeOnce(Array(samples[max(0, midpoint - overlap)...]))
         guard case let .decoded(right) = rightOutcome else { return rightOutcome }
-        return .decoded(left.appending(right, deduplicateOverlap: deduplicateOverlap))
+        // The midpoint is a cut nobody chose for its quiet, so its seam is
+        // mended like any other cut made in speech.
+        return .decoded(left.appending(
+            right,
+            deduplicateOverlap: deduplicateOverlap,
+            cutInSpeech: !SeamRepair.isPause(at: midpoint, in: samples)
+        ))
     }
 
     private static func trimmed(_ transcript: SherpaTranscript) -> SherpaTranscript {

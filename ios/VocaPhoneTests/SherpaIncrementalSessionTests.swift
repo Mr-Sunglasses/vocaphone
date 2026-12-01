@@ -73,6 +73,21 @@ struct SherpaIncrementalSessionTests {
         }
     }
 
+    /// The split at ten seconds of unbroken speech is made inside it, and the
+    /// stop and capital each side decoded there are taken back out.
+    @Test func aSplitMadeInRunningSpeechIsJoinedWithoutItsStopAndCapital() async {
+        let session = SherpaIncrementalSession(
+            chunks: Self.stream(Self.tone(seconds: 14, amplitude: 0.4))
+        ) { chunk in
+            .decoded(SherpaTranscript(
+                text: chunk.count == 10 * Self.sampleRate ? "We should move the meeting." : "To Friday afternoon."
+            ))
+        }
+        let result = await session.finish()
+
+        #expect(result.transcript.text == "We should move the meeting to Friday afternoon.")
+    }
+
     @Test func aChunkThatDecodesToNothingIsReported() async {
         let decoded = OSAllocatedCounter()
         let session = SherpaIncrementalSession(

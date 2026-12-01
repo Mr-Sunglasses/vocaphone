@@ -211,6 +211,8 @@ final class SherpaRecognizer: @unchecked Sendable {
         var transcript = SherpaTranscript.empty
         var previousEnd = 0
         var loudestSoFar = 0.0
+        // Whether the cut that ended the previous window was made in speech.
+        var previousCutInSpeech = false
         for chunk in SherpaLongAudio.chunks(samples) {
             let bounded = Array(samples[chunk.start..<chunk.endExclusive])
             // Whether a short empty answer is ordinary is a question about the
@@ -241,8 +243,11 @@ final class SherpaRecognizer: @unchecked Sendable {
             loudestSoFar = max(loudestSoFar, newRegionLevel)
             previousEnd = chunk.endExclusive
             transcript = transcript.appending(
-                decoded, deduplicateOverlap: chunk.overlapsPrevious && !translating
+                decoded,
+                deduplicateOverlap: chunk.overlapsPrevious && !translating,
+                cutInSpeech: previousCutInSpeech
             )
+            previousCutInSpeech = chunk.cutInSpeech
         }
         return .decoded(transcript.trimmed)
     }

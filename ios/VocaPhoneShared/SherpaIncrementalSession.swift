@@ -106,6 +106,9 @@ final class SherpaIncrementalSession: @unchecked Sendable {
         var offset = 0
         var transcript = SherpaTranscript.empty
         var overlapsPrevious = false
+        // Whether the last split was cut inside running speech, so the next
+        // window's text is joined to the transcript with its seam mended.
+        var cutInSpeech = false
         var droppedAudibleChunk = false
         // The gain a chunk is levelled with has to come from more than the chunk
         // itself: one gain per chunk moves the level at every boundary, and a
@@ -180,7 +183,9 @@ final class SherpaIncrementalSession: @unchecked Sendable {
                 droppedAudibleChunk = true
             }
             loudestFrame = max(loudestFrame, chunkLevel)
-            transcript = transcript.appending(decoded, deduplicateOverlap: overlapsPrevious)
+            transcript = transcript.appending(
+                decoded, deduplicateOverlap: overlapsPrevious, cutInSpeech: cutInSpeech
+            )
         }
 
         /// The gain the level of everything captured so far calls for.
@@ -199,7 +204,9 @@ final class SherpaIncrementalSession: @unchecked Sendable {
             guard let outcome = decodeLevelled(chunk, gain: gain) else { return }
             earlyDecode = EarlyDecode(start: offset, end: end, gain: gain, outcome: outcome)
             if case let .decoded(decoded) = outcome {
-                report(transcript.appending(decoded, deduplicateOverlap: overlapsPrevious))
+                report(transcript.appending(
+                    decoded, deduplicateOverlap: overlapsPrevious, cutInSpeech: cutInSpeech
+                ))
             }
         }
 
@@ -230,6 +237,7 @@ final class SherpaIncrementalSession: @unchecked Sendable {
                 samples.removeFirst(split.nextStart)
                 offset += split.nextStart
                 overlapsPrevious = split.nextStart < split.endExclusive
+                cutInSpeech = split.cutInSpeech
                 retainedHead = split.endExclusive - split.nextStart
                 earlyDecode = nil
                 report(transcript)

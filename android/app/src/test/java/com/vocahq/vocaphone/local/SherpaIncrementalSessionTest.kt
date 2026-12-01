@@ -55,6 +55,14 @@ class SherpaIncrementalSessionTest {
     }
 
     @Test
+    fun `a split made in running speech is joined without its stop and capital`() {
+        val answers = ArrayDeque(listOf("We should move the meeting.", "To Friday afternoon."))
+        val outcome = outcomeOf(frames(140) { 8_000 }) { SherpaTranscript(answers.removeFirst()) }
+
+        assertEquals("We should move the meeting to Friday afternoon.", outcome.transcript.text)
+    }
+
+    @Test
     fun `a speaker getting gradually louder still avoids the whole-file decode`() {
         // The running peak rises across every window of a real recording. Only
         // the gain it derives decides whether the latency result is usable, and

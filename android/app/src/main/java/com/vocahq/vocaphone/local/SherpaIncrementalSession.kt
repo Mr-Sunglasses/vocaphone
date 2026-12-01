@@ -89,6 +89,9 @@ internal class SherpaIncrementalSession(
         )
         var transcript = SherpaTranscript.EMPTY
         var overlapsPrevious = false
+        // Whether the last split was cut inside running speech, so the next
+        // window's text is joined to the transcript with its seam mended.
+        var cutInSpeech = false
         // How much of the front of the next chunk the previous split already
         // decoded. Everything a window can lose sits after it, so it is what
         // the emptiness of its answer is judged on.
@@ -153,7 +156,11 @@ internal class SherpaIncrementalSession(
                 droppedAudibleChunk = true
             }
             loudestFrame = maxOf(loudestFrame, level)
-            transcript = transcript.append(decoded, deduplicateOverlap = overlapsPrevious)
+            transcript = transcript.append(
+                decoded,
+                deduplicateOverlap = overlapsPrevious,
+                cutInSpeech = cutInSpeech,
+            )
         }
 
         fun commit(split: SherpaStreamingSplit, retainsOnlyQuiet: Boolean = false) {
@@ -163,6 +170,7 @@ internal class SherpaIncrementalSession(
             // repeated words back out there could only delete a word the
             // speaker really said twice -- "bravo. Bravo".
             overlapsPrevious = !retainsOnlyQuiet && split.nextStart < split.endExclusive
+            cutInSpeech = split.cutInSpeech
             retainedHead = split.endExclusive - split.nextStart
         }
 
