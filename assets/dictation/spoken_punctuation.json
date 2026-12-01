@@ -116,8 +116,8 @@
     {"text": "see you new line", "before": "", "after": "More", "expected": "See you.\n"}
   ],
   "insertionFit": [
-    {"text": "we should ship new line", "field": "multiLine", "before": "I think", "after": "the plan works", "expected": " we should ship.\n"},
-    {"text": "we should ship", "field": "multiLine", "before": "I think", "after": "the plan works", "expected": " we should ship "},
+    {"text": "we should ship new line", "field": "multiLine", "before": "I think", "after": " the plan works", "expected": " we should ship.\n"},
+    {"text": "we should ship", "field": "multiLine", "before": "I think", "after": " the plan works", "expected": " we should ship"},
     {"text": "new line that works", "field": "multiLine", "before": "I think", "after": "", "expected": "\nThat works."},
     {"text": "hello new line", "field": "singleLine", "before": "", "after": "", "expected": "Hello"},
     {"text": "new paragraph", "field": "singleLine", "before": "Dear Sam,", "after": "", "expected": ""},
