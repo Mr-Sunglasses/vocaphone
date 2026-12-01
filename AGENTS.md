@@ -215,7 +215,8 @@ keylogging. Do not add telemetry to the keyboard target.
 `web/` is a dependency-free static site. `npm run check` is the gate
 (`.github/workflows/quality-web.yml`). Pages deploy from `main` when `web/`
 changes. Public Android install CTAs go to Google Play
-(`https://play.google.com/store/apps/details?id=com.vocahq.vocaphone`).
+(`https://play.google.com/store/apps/details?id=com.vocahq.vocaphone`), with
+F-Droid (`https://f-droid.org/packages/com.vocahq.vocaphone/`) offered beside it.
 Sideload APK links pin a concrete `android/v*` tag — never
 `/releases/latest`.
 

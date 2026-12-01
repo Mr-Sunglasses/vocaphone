@@ -57,6 +57,7 @@ function mainWordCount(source, { demo = true } = {}) {
 
 const PLAY_LISTING =
   "https://play.google.com/store/apps/details?id=com.vocahq.vocaphone";
+const FDROID_LISTING = "https://f-droid.org/packages/com.vocahq.vocaphone/";
 const ANDROID_TAG =
   "https://github.com/VocaHQ/vocaphone/releases/tag/android/v0.2.9";
 
@@ -320,9 +321,19 @@ test("availability and install paths are honest", () => {
   assert.match(hero, /<use href="#mark-apple"/);
   assert.ok(hero.includes(PLAY_LISTING), "hero is missing the Google Play link");
   assert.ok(!hero.includes(ANDROID_TAG), "hero should send Android visitors to Play, not the GitHub APK");
+  // F-Droid and sideloading sit one line under the store buttons.
+  const heroAlt = htmlBlock(html, /<p class="hero-alt">[\s\S]*?<\/p>/, "hero alternatives");
+  assert.ok(heroAlt.includes(FDROID_LISTING), "hero is missing the F-Droid link");
+  assert.match(heroAlt, /href="\/android\/"/, "hero is missing the sideload link");
+  const heroSection = htmlBlock(html, /<section class="hero[\s\S]*?<\/section>/, "hero");
+  assert.ok(
+    heroSection.indexOf(PLAY_LISTING) !== -1 && heroSection.indexOf(PLAY_LISTING) < heroSection.indexOf(FDROID_LISTING),
+    "Play leads F-Droid in the hero",
+  );
 
   const faq = htmlBlock(html, /<section class="faq-section[\s\S]*?<\/section>/, "FAQ");
   assert.ok(faq.includes(PLAY_LISTING), "FAQ is missing the Google Play link");
+  assert.ok(faq.includes(FDROID_LISTING), "FAQ is missing the F-Droid link");
 
   // The home install block leads with Play and hands sideloading to /android/.
   const androidCard = androidInstallBlock(html);
@@ -334,6 +345,15 @@ test("availability and install paths are honest", () => {
     androidCard.indexOf(PLAY_LISTING) < androidCard.indexOf('href="/android/"'),
     "Play Store must lead the Android install block",
   );
+  assert.ok(
+    androidCard.indexOf(PLAY_LISTING) < androidCard.indexOf(FDROID_LISTING),
+    "F-Droid follows Play in the Android install block",
+  );
+  for (const source of [html, androidHtml]) {
+    for (const href of hrefsContaining(source, "f-droid.org")) {
+      assert.equal(href, FDROID_LISTING);
+    }
+  }
 
   // The sideload page keeps the order the install card used to enforce.
   assert.match(androidHtml, /sideload v0\.2\.9/);
@@ -354,12 +374,15 @@ test("availability and install paths are honest", () => {
   assert.ok(checksumAt !== -1, "checksum note missing from the Android page");
   assert.ok(uninstallAt !== -1, "uninstall note missing from the Android page");
   assert.ok(playHrefAt < tagHrefAt, "Play Store must lead the Android page");
+  const fdroidHrefAt = androidHtml.indexOf(FDROID_LISTING);
+  assert.ok(playHrefAt < fdroidHrefAt && fdroidHrefAt < tagHrefAt, "the Android page offers Play, then F-Droid, then the APK");
   assert.ok(tagHrefAt < checksumAt, "pinned release URL must precede the checksum note");
   assert.ok(checksumAt < uninstallAt, "sideload checksum note must precede the Local Flow uninstall line");
 
   const footer = htmlBlock(html, /<footer class="site-footer">[\s\S]*?<\/footer>/, "footer");
   assert.ok(footer.includes(PLAY_LISTING), "footer is missing the Google Play link");
   assert.ok(footer.includes(ANDROID_TAG), "footer is missing the pinned release link");
+  assert.ok(footer.includes(FDROID_LISTING), "footer is missing the F-Droid link");
 
   assert.match(iphoneHtml, /The gateway is optional/);
   assert.match(iphoneHtml, /No gateway address or token\s+is needed for this mode/);
@@ -583,7 +606,8 @@ test("home page says less: short prose, demo-led", () => {
   const prose = mainWordCount(html, { demo: false });
   const words = mainWordCount(html);
   assert.ok(prose < 600, `main prose has ${prose} words`);
-  assert.ok(words < 720, `main content has ${words} words, demo text included`);
+  // 760 leaves room for the third Android path (F-Droid) beside Play and the APK.
+  assert.ok(words < 760, `main content has ${words} words, demo text included`);
   // Four questions, not seven; the rest lives on the guides.
   const faq = htmlBlock(html, /<section class="faq-section[\s\S]*?<\/section>/, "FAQ");
   assert.equal((faq.match(/<details\b/g) || []).length, 4, "expected four FAQs");

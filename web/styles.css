@@ -484,6 +484,29 @@ mark {
   box-shadow: 0 8px 20px rgb(20 35 28 / 16%);
 }
 
+.hero-alt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  justify-content: center;
+  align-items: baseline;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.hero-alt a {
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 4px;
+}
+
+.hero-alt a:hover {
+  text-decoration-color: currentColor;
+}
+
 .hero-meta {
   margin-top: 16px;
   text-wrap: balance;
