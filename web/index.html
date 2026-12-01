@@ -7,7 +7,9 @@
       name="description"
       content="VocaPhone is a private voice keyboard for iPhone and Android. Run speech-to-text directly on your phone, or connect to VocaGateway on hardware you control for more models and shared compute."
     />
-    <meta name="theme-color" content="#f4f1e8" />
+    <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1713" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://vocaphone.vocahq.com/" />
     <meta property="og:title" content="VocaPhone: voice typing that stays yours" />
@@ -95,516 +97,544 @@
     </script>
   </head>
   <body>
-  <!-- Platform marks, defined once and referenced by <use> wherever a button
-       or a card heading names a platform. Inline rather than a file so the
-       page stays a single request and the marks take currentColor. -->
-  <svg class="mark-sprite" aria-hidden="true" focusable="false">
-    <symbol id="mark-android" viewBox="0 0 24 24">
-      <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4483.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396" />
-    </symbol>
-    <symbol id="mark-apple" viewBox="0 0 24 24">
-      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
-    </symbol>
-    <symbol id="icon-mic" viewBox="0 0 24 24">
-      <rect x="8" y="3" width="8" height="12" rx="4" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
-    </symbol>
-    <symbol id="icon-chip" viewBox="0 0 24 24">
-      <rect x="6" y="6" width="12" height="12" rx="2" />
-      <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
-    </symbol>
-    <symbol id="icon-cursor" viewBox="0 0 24 24">
-      <path d="M12 4v16M8 4h8M8 20h8" />
-    </symbol>
-    <symbol id="icon-server" viewBox="0 0 24 24">
-      <rect x="3" y="4" width="18" height="7" rx="2" />
-      <rect x="3" y="13" width="18" height="7" rx="2" />
-      <path d="M7 7.5h.01M7 16.5h.01" />
-    </symbol>
-  </svg>
+    <!-- Marks and icons, defined once and referenced by <use>. Inline rather
+         than files so they take currentColor in light and dark. -->
+    <svg class="mark-sprite" aria-hidden="true" focusable="false">
+      <symbol id="mark-android" viewBox="0 0 24 24">
+        <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4482.9993.9993 0 .5511-.4483.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396" />
+      </symbol>
+      <symbol id="mark-apple" viewBox="0 0 24 24">
+        <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+      </symbol>
+      <symbol id="mark-voca" viewBox="90.5 62 276 329">
+        <path d="M 164 127 A 65 65 0 0 1 294 127 L 294 224 A 65 65 0 0 1 164 224 Z" fill="currentColor" />
+        <g fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round">
+          <path d="M 144.87 202.02 A 87 87 0 1 0 312.13 202.02" />
+          <path d="M 228.5 313 L 228.5 382" />
+          <path d="M 170 382 L 287 382" />
+          <path d="M 123.12 168.78 A 129.0 99.2 0 0 0 123.12 283.22" />
+          <path d="M 333.88 168.78 A 129.0 99.2 0 0 1 333.88 283.22" />
+        </g>
+      </symbol>
+      <symbol id="icon-mic" viewBox="0 0 24 24">
+        <rect x="8" y="3" width="8" height="12" rx="4" />
+        <path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6" />
+      </symbol>
+      <symbol id="icon-chip" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" />
+        <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+      </symbol>
+      <symbol id="icon-cursor" viewBox="0 0 24 24">
+        <path d="M12 4v16M8 4h8M8 20h8" />
+      </symbol>
+      <symbol id="icon-server" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="7" rx="2" />
+        <rect x="3" y="13" width="18" height="7" rx="2" />
+        <path d="M7 7.5h.01M7 16.5h.01" />
+      </symbol>
+      <symbol id="icon-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </symbol>
+    </svg>
 
     <a class="skip-link" href="#main-content">Skip to content</a>
 
     <header class="menu-bar" data-menu-bar>
-      <span class="scroll-progress" aria-hidden="true"><i data-scroll-progress></i></span>
       <a class="brand-link" href="#top" aria-label="VocaPhone home">
-        <img src="assets/vocaphone-logo.svg" alt="" width="32" height="32" />
+        <img src="assets/vocaphone-logo.svg" alt="" width="30" height="30" />
         <span>vocaphone</span>
       </a>
 
-      <button
-        class="menu-toggle"
-        type="button"
-        aria-expanded="false"
-        aria-controls="site-navigation"
-        data-menu-toggle
-      >
-        <span class="sr-only">Open navigation</span>
-        <span></span>
-        <span></span>
-      </button>
-
       <nav id="site-navigation" class="site-nav" aria-label="Main navigation" data-navigation>
-        <a href="#demo">see the app</a>
-        <a href="#how">how it works</a>
+        <a href="#see-it">see it</a>
         <a href="#privacy">privacy</a>
+        <a href="#models">models</a>
         <a href="#install">install</a>
-        <a href="#questions">questions</a>
+        <a href="#questions">faq</a>
       </nav>
 
-      <div class="system-strip" aria-hidden="true">
-        <span class="signal">⌁</span>
-        <span>gateway optional</span>
-        <span data-local-time>10:09</span>
+      <div class="menu-tools">
+        <button class="motion-toggle" type="button" aria-pressed="false" data-motion-toggle hidden>
+          <span class="motion-icon" aria-hidden="true"></span><span class="motion-label" data-motion-label>Pause motion</span>
+        </button>
+        <a class="header-cta" href="#install">get vocaphone</a>
+        <button
+          class="menu-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="site-navigation"
+          data-menu-toggle
+        >
+          <span class="sr-only">Open navigation</span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+        </button>
       </div>
-
-      <a
-        class="header-cta"
-        href="#install"
-      >
-        get vocaphone
-        <span aria-hidden="true">↗</span>
-      </a>
     </header>
 
     <main id="main-content">
-      <section class="hero product-hero dot-field" id="top" aria-labelledby="hero-title">
-        <div class="hero-copy reveal">
-          <img class="hero-mark" src="assets/vocaphone-mark.svg" alt="" />
-          <p class="eyebrow">private speech-to-text, running on your phone</p>
-          <h1 id="hero-title">vocaphone</h1>
-          <p class="hero-lede">voice typing that never has to leave your phone.</p>
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="pill">private speech-to-text, running on your phone</p>
+          <h1 id="hero-title" class="wordmark">
+            <svg class="wordmark-mark" aria-hidden="true"><use href="#mark-voca" /></svg>vocaphone
+          </h1>
+          <p class="hero-line">talk. <em>it types.</em></p>
+          <p class="hero-sub">
+            A voice keyboard for iPhone and Android. Your speech becomes text
+            on the phone itself.
+          </p>
           <div class="hero-actions">
-            <a
-              class="button button-primary"
-              href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone"
-            >
+            <a class="button button-primary" href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone">
               <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
               get it on Google Play
-              <span aria-hidden="true">↗</span>
             </a>
             <a class="button button-primary" href="https://testflight.apple.com/join/wd85wQ3W">
               <svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>
-              get the iphone beta
-              <span aria-hidden="true">↗</span>
+              join the iPhone beta
             </a>
           </div>
-          <ul class="hero-chips" aria-label="VocaPhone at a glance">
-            <li><b>54</b> language choices · support depends on model</li>
-            <li><b>0</b> accounts, subscriptions, or third-party trackers</li>
-            <li><b>100%</b> open source, AGPL-3.0</li>
-          </ul>
+          <p class="hero-meta">free · open source · no account · gateway optional</p>
         </div>
 
-        <div class="hero-stage">
-          <div class="hero-product-pair" data-tilt data-animate>
-            <p class="hero-live" aria-hidden="true">
-              <i class="hero-live-dot"></i>
-              <span>on-device · gateway optional</span>
-              <span class="live-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <div class="stage" data-stage>
+          <div class="stage-say">
+            <p class="bubble bubble-say">
+              <span class="bubble-who">you say</span>
+              <span class="say-words" data-words>hey sam running ten minutes late can we push the call to three thirty thanks exclamation mark</span>
             </p>
-            <figure class="hero-product hero-walkthrough reveal" id="walkthrough">
-              <div class="product-screen device-ios">
-                <img src="assets/screenshots/iphone-inserted.png" width="1179" height="2556" fetchpriority="high" alt="VocaPhone on iPhone: the finished transcript inserted at the cursor in Notes" />
-                <div class="walkthrough-window">
-                  <video class="walkthrough-loop" muted loop playsinline preload="none" width="1280" height="720"
-                    poster="assets/demo/iphone-walkthrough-poster.png" aria-label="iPhone screenshot walkthrough, silent loop" aria-describedby="walkthrough-description" data-walkthrough>
-                    <source src="assets/demo/iphone-walkthrough.mp4" type="video/mp4" />
-                    <track kind="captions" src="assets/demo/iphone-walkthrough.vtt" srclang="en" label="English" />
-                  </video>
-                </div>
-              </div>
-              <figcaption>iPhone · real beta screenshots</figcaption>
-            </figure>
-            <figure class="hero-product reveal">
-              <a class="product-screen device-android" href="assets/screenshots/android-keyboard.jpg" data-enlarge>
-                <img src="assets/screenshots/android-keyboard.jpg" width="576" height="1280" fetchpriority="high" alt="VocaPhone Android keyboard screenshot during dictation" />
-                <i class="device-hole" aria-hidden="true"></i>
-                <span class="screen-zoom" aria-hidden="true"></span>
-              </a>
-              <figcaption>Android · real app screenshot</figcaption>
-            </figure>
+            <span class="wave" data-animate aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
           </div>
-          <div class="motion-foot">
-            <details class="walkthrough-description" id="walkthrough-description">
-              <summary>Screenshot loop, not live transcription speed</summary>
-              <ol>
-                <li>Start dictation.</li>
-                <li>Tap Finish in your text.</li>
-                <li>Text lands at your cursor.</li>
-              </ol>
-            </details>
-            <button class="motion-toggle" type="button" aria-pressed="false" data-motion-toggle hidden>
-              <span class="motion-icon" aria-hidden="true"></span><span data-motion-label>Pause motion</span>
-            </button>
+
+          <figure class="screen-card screen-hero">
+            <figcaption class="screen-bar">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
+              <span>Android · Messages</span><b>real capture</b><span class="sr-only">: VocaPhone keyboard dictating a reply in Messages. Silent loop.</span>
+            </figcaption>
+            <div class="screen-body">
+              <video
+                class="screen-media"
+                muted loop playsinline preload="none"
+                width="720" height="1080"
+                poster="assets/media/hero-android-dictation-poster.webp"
+                aria-describedby="hero-demo-text"
+                data-loop data-hero-video data-cues="1,9,11"
+              >
+                <source src="assets/media/hero-android-dictation.mp4" type="video/mp4" />
+                <track kind="captions" src="assets/media/hero-android-dictation.vtt" srclang="en" label="English" />
+              </video>
+            </div>
+          </figure>
+
+          <div class="stage-out">
+            <p class="stage-status" aria-hidden="true">
+              <span data-for="idle">tap the mic</span>
+              <span data-for="listen"><i></i>listening</span>
+              <span data-for="think"><i></i>transcribing on this phone</span>
+            </p>
+            <p class="sr-only">What VocaPhone wrote differently:</p>
+            <ul class="stage-typed">
+              <li><s>ten</s><span aria-hidden="true">→</span><b>10</b></li>
+              <li><s>three thirty</s><span aria-hidden="true">→</span><b>3:30</b></li>
+              <li><s>exclamation mark</s><span aria-hidden="true">→</span><b>!</b></li>
+              <li class="typed-where"><svg aria-hidden="true"><use href="#icon-chip" /></svg>typed on this phone</li>
+            </ul>
           </div>
         </div>
+
+        <details class="media-text" id="hero-demo-text">
+          <summary>Real Android capture · wait shortened</summary>
+          <p>
+            The keyboard listens in Messages, transcribes on the phone, and types
+            “Hey Sam, running 10 minutes late. Can we push the call to 3:30? Thanks!”
+          </p>
+        </details>
       </section>
 
-      <div class="word-ribbon" data-animate>
-        <div>
-          <span>speak</span><b>✦</b><span>transcribe</span><b>✦</b><span>insert</span><b>✦</b><span>anywhere</span><b>✦</b>
-          <span aria-hidden="true">speak</span><b aria-hidden="true">✦</b><span aria-hidden="true">transcribe</span><b aria-hidden="true">✦</b><span aria-hidden="true">insert</span><b aria-hidden="true">✦</b><span aria-hidden="true">anywhere</span><b aria-hidden="true">✦</b>
+      <section class="say-section" id="see-it" aria-labelledby="see-title">
+        <div class="section-head">
+          <p class="pill">say it, see it</p>
+          <h2 id="see-title">You talk like a person.<br />It writes like one.</h2>
         </div>
-      </div>
 
-      <section class="app-demo" id="demo" aria-labelledby="demo-title">
-        <div class="demo-intro">
-          <span class="section-tag">real app, real phone</span>
-          <h2 id="demo-title">A closer look<br />at VocaPhone.</h2>
-          <p>Explore real iPhone and Android screenshots.</p>
-          <p class="demo-platform-note">iPhone beta captures · August 2026. Screens may vary by version.</p>
-        </div>
-        <div class="demo-explorer">
-          <div class="demo-platforms" role="group" aria-label="Choose a phone platform" hidden>
-            <button type="button" data-demo-platform="iphone" aria-pressed="true">iPhone</button>
-            <button type="button" data-demo-platform="android" aria-pressed="false">Android</button>
+        <article class="feature reveal">
+          <div class="feature-copy">
+            <p class="pill pill-soft">spoken punctuation · optional</p>
+            <h3>Say the commas.</h3>
+            <div class="chat">
+              <p class="bubble bubble-say"><span class="bubble-who">you say</span>hi sam comma are you free question mark</p>
+              <p class="bubble bubble-type"><span class="bubble-who">it types</span>Hi Sam<mark>,</mark> are you free<mark>?</mark></p>
+            </div>
+            <p class="feature-note">“Comma”, “period”, “new line”. Off by default; switch it on in Settings.</p>
           </div>
-          <div class="demo-controls" role="group" aria-label="Choose an app screen" hidden>
-            <button type="button" data-demo-select="keyboard" aria-pressed="true" aria-controls="demo-iphone-keyboard demo-keyboard">Keyboard</button>
-            <button type="button" data-demo-select="dictate" aria-pressed="false" aria-controls="demo-iphone-dictate demo-dictate">Dictate</button>
-            <button type="button" data-demo-select="models" aria-pressed="false" aria-controls="demo-iphone-models demo-models">Models</button>
+          <figure class="screen-card">
+            <figcaption class="screen-bar">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>
+              <span>iPhone · Messages</span><b>real capture</b><span class="sr-only">: iPhone keyboard turning spoken punctuation into “Hi Sam, are you free?” Silent loop.</span>
+            </figcaption>
+            <div class="screen-body">
+              <video class="screen-media" muted loop playsinline preload="none" width="640" height="722"
+                poster="assets/media/say-punctuation-iphone-poster.webp"
+                data-loop>
+                <source src="assets/media/say-punctuation-iphone.mp4" type="video/mp4" />
+                <track kind="captions" src="assets/media/say-punctuation-iphone.vtt" srclang="en" label="English" />
+              </video>
+            </div>
+          </figure>
+        </article>
+
+        <article class="feature feature-flip reveal">
+          <div class="feature-copy">
+            <p class="pill pill-soft">spoken corrections</p>
+            <h3>Change your mind mid-sentence.</h3>
+            <div class="chat">
+              <p class="bubble bubble-say"><span class="bubble-who">you say</span>let’s meet tuesday, no, wednesday</p>
+              <p class="bubble bubble-type"><span class="bubble-who">it types</span>Let’s meet <mark>Wednesday</mark>.</p>
+            </div>
+            <p class="feature-note">Only the answer you landed on is typed.</p>
           </div>
-          <figure class="demo-panel" id="demo-iphone-keyboard" data-demo-panel="keyboard" data-platform="iphone">
-            <a class="product-screen device-ios" href="assets/screenshots/iphone-keyboard.png" data-enlarge>
-              <img src="assets/screenshots/iphone-keyboard.png" width="1179" height="2556" loading="lazy" decoding="async" alt="VocaPhone iPhone keyboard in Notes with its Listening state and Finish button" />
-              <span class="screen-zoom" aria-hidden="true"></span>
-            </a>
-            <figcaption><h3>Speak. Finish. Keep typing.</h3></figcaption>
-          </figure>
-          <figure class="demo-panel" id="demo-iphone-dictate" data-demo-panel="dictate" data-platform="iphone">
-            <a class="product-screen device-ios" href="assets/screenshots/iphone-dictate.png" data-enlarge>
-              <img src="assets/screenshots/iphone-dictate.png" width="1179" height="2556" loading="lazy" decoding="async" alt="VocaPhone iPhone app showing a ready transcript and On this iPhone selected" />
-              <span class="screen-zoom" aria-hidden="true"></span>
-            </a>
-            <figcaption><h3>Your transcript, ready.</h3></figcaption>
-          </figure>
-          <figure class="demo-panel" id="demo-iphone-models" data-demo-panel="models" data-platform="iphone">
-            <a class="product-screen device-ios" href="assets/screenshots/iphone-models.png" data-enlarge>
-              <img src="assets/screenshots/iphone-models.png" width="1179" height="2556" loading="lazy" decoding="async" alt="VocaPhone iPhone transcription settings with On this iPhone selected and a downloaded model" />
-              <span class="screen-zoom" aria-hidden="true"></span>
-            </a>
-            <figcaption><h3>On-device models.</h3></figcaption>
-          </figure>
-          <figure class="demo-panel" id="demo-keyboard" data-demo-panel="keyboard" data-platform="android">
-            <a class="product-screen device-android" href="assets/screenshots/android-keyboard.jpg" data-enlarge>
-              <img src="assets/screenshots/android-keyboard.jpg" width="576" height="1280" loading="lazy" decoding="async" alt="VocaPhone Android keyboard listening in a browser notepad" />
-              <i class="device-hole" aria-hidden="true"></i>
-              <span class="screen-zoom" aria-hidden="true"></span>
-            </a>
-            <figcaption><h3>Type where you are.</h3></figcaption>
-          </figure>
-          <figure class="demo-panel" id="demo-dictate" data-demo-panel="dictate" data-platform="android">
-            <a class="product-screen device-android" href="assets/screenshots/android-dictate.jpg" data-enlarge>
-              <img src="assets/screenshots/android-dictate.jpg" width="576" height="1280" loading="lazy" decoding="async" alt="VocaPhone Android Dictate screen with its scratchpad and model controls" />
-              <i class="device-hole" aria-hidden="true"></i>
-              <span class="screen-zoom" aria-hidden="true"></span>
-            </a>
-            <figcaption><h3>A scratchpad for notes.</h3></figcaption>
-          </figure>
-          <figure class="demo-panel" id="demo-models" data-demo-panel="models" data-platform="android">
-            <a class="product-screen device-android" href="assets/screenshots/android-models.jpg" data-enlarge>
-              <img src="assets/screenshots/android-models.jpg" width="576" height="1280" loading="lazy" decoding="async" alt="VocaPhone Android model picker with installed on-device models" />
-              <i class="device-hole" aria-hidden="true"></i>
-              <span class="screen-zoom" aria-hidden="true"></span>
-            </a>
-            <figcaption><h3>Pick your model.</h3></figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section class="how-section dot-field" id="how" aria-labelledby="how-title">
-        <div class="section-heading section-heading-centered reveal">
-          <span class="section-tag">how it works</span>
-          <h2 id="how-title">Tap. Speak. <em>Done.</em></h2>
-        </div>
-
-        <div class="steps-grid">
-          <article class="step-card reveal">
-            <div class="step-topline"><span>1</span><b>tap</b></div>
-            <div class="step-art tap-art" data-animate aria-hidden="true">
-              <span class="tap-ring"></span>
-              <span class="tap-ring"></span>
-              <div class="mic-circle"><svg><use href="#icon-mic" /></svg></div>
-              <span class="tap-finger"></span>
+          <figure class="screen-card">
+            <figcaption class="screen-bar">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
+              <span>Android · Messages</span><b>real capture</b><span class="sr-only">: Android keyboard typing Let’s meet Wednesday after hearing tuesday, no, wednesday. Silent loop.</span>
+            </figcaption>
+            <div class="screen-body">
+              <video class="screen-media" muted loop playsinline preload="none" width="640" height="960"
+                poster="assets/media/say-correction-android-poster.webp"
+                data-loop>
+                <source src="assets/media/say-correction-android.mp4" type="video/mp4" />
+                <track kind="captions" src="assets/media/say-correction-android.vtt" srclang="en" label="English" />
+              </video>
             </div>
-            <h3>Tap the mic.</h3>
-            <p>On the VocaPhone keyboard.</p>
-          </article>
+          </figure>
+        </article>
 
-          <article class="step-card featured-step reveal">
-            <div class="step-topline"><span>2</span><b>speak</b></div>
-            <div class="step-art speak-art" data-animate aria-hidden="true">
-              <span class="speak-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              <div class="language-cloud">
-                <span>English</span><span>हिन्दी</span><span>தமிழ்</span><span>Português</span><span>Русский</span><span>ไทย</span><span>+48</span>
+        <article class="feature reveal">
+          <div class="feature-copy">
+            <p class="pill pill-soft">punctuation that reads right</p>
+            <h3>Pauses aren’t full stops.</h3>
+            <p class="feature-note">Nor is the dot in “5 p.m.”</p>
+          </div>
+          <figure class="fix-card">
+            <figcaption class="screen-bar"><span>from VocaPhone’s test cases</span><b>both phones</b></figcaption>
+            <dl class="fix-list">
+              <div>
+                <dt>a pause mid-thought</dt>
+                <dd class="fix-before">I was going to check the. Logs before lunch.</dd>
+                <dd class="fix-after">I was going to check <mark>the logs</mark> before lunch.</dd>
               </div>
-            </div>
-            <h3>Talk normally.</h3>
-            <p>54 language choices, filtered to what your selected model can actually transcribe.</p>
-          </article>
-
-          <article class="step-card reveal">
-            <div class="step-topline"><span>3</span><b>done</b></div>
-            <div class="step-art done-art" data-animate aria-hidden="true">
-              <div class="window insert-window">
-                <div class="window-bar compact">
-                  <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
-                  <span>Notes</span>
-                </div>
-                <div class="note-page">
-                  <p class="note-title">Tomorrow</p>
-                  <p>
-                    Call the electrician and move dinner to
-                    <mark>seven thirty.</mark><span class="text-caret"></span>
-                  </p>
-                </div>
+              <div>
+                <dt>no stray capital after p.m.</dt>
+                <dd class="fix-before">meet at 5 p.m. and then we leave</dd>
+                <dd class="fix-after">Meet at 5 p.m. <mark>and</mark> then we leave.</dd>
               </div>
-              <div class="speech-chip">“move dinner to seven thirty”</div>
-            </div>
-            <h3>Text lands at your cursor.</h3>
-            <p>Messages, Notes, email, any text field.</p>
-          </article>
-        </div>
+              <div>
+                <dt>fits the sentence at your cursor</dt>
+                <dd class="fix-context">I think ▏ <span>← you say “we should ship”</span></dd>
+                <dd class="fix-after">I think <mark>we</mark> should ship.</dd>
+              </div>
+            </dl>
+          </figure>
+        </article>
 
-        <p class="platform-honesty reveal">
-          <span>tiny honest detail:</span> iOS keyboards cannot use the microphone,
-          so on iPhone the companion app records. The model still runs on the iPhone.
-        </p>
+        <article class="feature feature-flip reveal">
+          <div class="feature-copy">
+            <p class="pill pill-soft">Writing check</p>
+            <h3>A second look, on the phone.</h3>
+            <div class="chat">
+              <p class="bubble bubble-say bubble-typed"><span class="bubble-who">you type</span>their going to the meeting tomorow</p>
+              <p class="bubble bubble-type"><span class="bubble-who">one tap each</span><mark>they’re</mark> going to the meeting <mark>tomorrow</mark></p>
+            </div>
+            <p class="feature-note">English grammar and spelling, checked on your phone.</p>
+          </div>
+          <figure class="screen-card">
+            <figcaption class="screen-bar">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
+              <span>Android · keyboard</span><b>real capture</b><span class="sr-only">: Android keyboard Writing check accepting they’re and tomorrow, then Looking good. Silent loop.</span>
+            </figcaption>
+            <div class="screen-body">
+              <video class="screen-media" muted loop playsinline preload="none" width="640" height="960"
+                poster="assets/media/writing-check-android-poster.webp"
+                data-loop>
+                <source src="assets/media/writing-check-android.mp4" type="video/mp4" />
+                <track kind="captions" src="assets/media/writing-check-android.vtt" srclang="en" label="English" />
+              </video>
+            </div>
+          </figure>
+        </article>
+
+        <article class="feature reveal">
+          <div class="feature-copy">
+            <p class="pill pill-soft">make it yours</p>
+            <h3>Your names. Your style.</h3>
+            <ul class="chip-row">
+              <li>custom words</li>
+              <li>six writing styles</li>
+              <li>spell out one to nine</li>
+              <li>spoken emoji</li>
+            </ul>
+            <p class="feature-note">Add a name once; dictation spells it your way.</p>
+          </div>
+          <div class="still-stack">
+            <figure class="screen-card still-back">
+              <figcaption class="screen-bar">
+                <svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>
+                <span>iPhone · Settings</span><b>real capture</b>
+              </figcaption>
+              <div class="screen-body">
+                <img src="assets/media/dictation-settings-iphone.webp" width="600" height="1005" loading="lazy" decoding="async"
+                  alt="iPhone dictation settings: writing style, clean up speech, spoken punctuation, numbers as digits, spell out one to nine" />
+              </div>
+            </figure>
+            <figure class="screen-card still-front">
+              <figcaption class="screen-bar">
+                <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
+                <span>Android · Personal dictionary</span>
+              </figcaption>
+              <div class="screen-body">
+                <img src="assets/media/custom-words-android.webp" width="560" height="612" loading="lazy" decoding="async"
+                  alt="Android personal dictionary with the words Ines, Parakeet and VocaPhone" />
+              </div>
+            </figure>
+          </div>
+        </article>
       </section>
 
       <section class="privacy-section" id="privacy" aria-labelledby="privacy-title">
-        <div class="privacy-window window reveal">
-          <div class="window-bar">
-            <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
-            <span>where speech-to-text runs</span>
-          </div>
-          <div class="privacy-body">
-            <div class="privacy-copy">
-              <span class="section-tag">privacy</span>
-              <h2 id="privacy-title">two paths.<br />you choose the hardware.</h2>
-              <div class="route-switch" role="group" aria-label="Where speech-to-text runs" hidden>
-                <button type="button" data-route="phone" aria-pressed="true" aria-controls="route-phone">on this phone</button>
-                <button type="button" data-route="gateway" aria-pressed="false" aria-controls="route-gateway">VocaGateway</button>
-              </div>
-            </div>
-
-            <div class="route-panels">
-              <div class="route-panel" id="route-phone" data-route-panel="phone">
-                <div class="route-diagram" data-animate role="img" aria-label="On this phone: the microphone feeds an on-device model, which puts the text at your cursor. Audio stays on this phone.">
-                  <div class="route-box">
-                    <span class="route-box-label">this phone</span>
-                    <div class="route-node"><svg><use href="#icon-mic" /></svg><b>mic</b></div>
-                    <div class="route-wire"><i></i></div>
-                    <div class="route-node"><svg><use href="#icon-chip" /></svg><b>on-device model</b></div>
-                    <div class="route-wire"><i></i></div>
-                    <div class="route-node"><svg><use href="#icon-cursor" /></svg><b>your cursor</b></div>
-                  </div>
-                </div>
-                <ul class="route-chips">
-                  <li>audio stays on this phone</li>
-                  <li>offline after model download</li>
-                  <li>successful recordings are deleted</li>
-                </ul>
-              </div>
-
-              <div class="route-panel" id="route-gateway" data-route-panel="gateway">
-                <div class="route-diagram route-diagram-gateway" data-animate role="img" aria-label="VocaGateway: your phone sends the recording over a trusted LAN or Tailscale to the gateway you run, and the transcript comes back to your cursor.">
-                  <div class="route-box">
-                    <span class="route-box-label">this phone</span>
-                    <div class="route-node"><svg><use href="#icon-mic" /></svg><b>mic</b></div>
-                    <div class="route-node"><svg><use href="#icon-cursor" /></svg><b>your cursor</b></div>
-                  </div>
-                  <div class="route-link">
-                    <div class="route-wire route-wire-out"><i></i></div>
-                    <small>trusted LAN or Tailscale</small>
-                    <div class="route-wire route-wire-back"><i></i></div>
-                  </div>
-                  <div class="route-box route-box-server">
-                    <span class="route-box-label">your hardware</span>
-                    <div class="route-node"><svg><use href="#icon-server" /></svg><b>VocaGateway</b></div>
-                    <small>Mac · Linux · Docker</small>
-                  </div>
-                </div>
-                <p class="route-note">
-                  Run VocaGateway on your Mac, Linux machine, or home server for more
-                  models and shared compute. It is self-hosted, but not on-device: audio
-                  travels to the gateway you chose. Use a trusted LAN, an encrypted private
-                  network, or HTTPS.
-                </p>
-                <div class="gateway-actions">
-                  <a class="button gateway-button" href="https://vocagateway.vocahq.com">
-                    explore VocaGateway <span aria-hidden="true">↗</span>
-                  </a>
-                  <a class="button button-secondary" href="https://github.com/VocaHQ/vocagateway">
-                    view on GitHub <span aria-hidden="true">↗</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="install-section dot-field" id="install" aria-labelledby="install-title">
-        <div class="section-heading section-heading-centered reveal">
-          <span class="section-tag">install</span>
-          <h2 id="install-title">pick your phone.</h2>
-          <div class="install-switch" role="group" aria-label="Choose your phone" hidden>
-            <button type="button" data-install="iphone" aria-pressed="true" aria-controls="install-iphone">
-              <svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>iPhone
-            </button>
-            <button type="button" data-install="android" aria-pressed="false" aria-controls="install-android">
-              <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>Android
-            </button>
-          </div>
+        <div class="section-head">
+          <p class="pill">privacy</p>
+          <h2 id="privacy-title">Your words stay<br />on your phone.</h2>
+          <p class="section-sub">Two paths. You choose the hardware.</p>
         </div>
 
-        <div class="install-panes">
-          <article class="install-card install-pane reveal" id="install-iphone" data-install-pane="iphone">
-            <div class="phone-frame iphone-frame real-iphone-frame" aria-hidden="true">
-              <img src="assets/screenshots/iphone-keyboard.png" width="1179" height="2556" loading="lazy" decoding="async" alt="" />
-            </div>
-            <p class="install-flow">The app records, the keyboard inserts.</p>
-            <div class="install-body">
-              <div class="install-card-heading">
-                <span class="platform-symbol"><svg aria-hidden="true"><use href="#mark-apple" /></svg></span>
-                <div><h3>iPhone</h3><p>public TestFlight beta</p></div>
+        <div class="routes">
+          <article class="route reveal" id="route-phone">
+            <p class="route-tag">default</p>
+            <h3>On this phone</h3>
+            <div class="route-diagram" role="img" aria-label="On this phone: the microphone feeds an on-device model, which puts the text at your cursor. Audio stays on this phone.">
+              <div class="route-box">
+                <span class="route-box-label">your phone</span>
+                <span class="route-node"><svg><use href="#icon-mic" /></svg>mic</span>
+                <i class="route-wire"></i>
+                <span class="route-node"><svg><use href="#icon-chip" /></svg>model</span>
+                <i class="route-wire"></i>
+                <span class="route-node"><svg><use href="#icon-cursor" /></svg>cursor</span>
               </div>
-              <ul class="install-facts">
-                <li><b>Requires</b><span>iOS 17 or newer</span></li>
-                <li><b>Install</b><span>Join the TestFlight beta, or build from source</span></li>
-              </ul>
-              <a class="button button-primary" href="https://testflight.apple.com/join/wd85wQ3W">
-                <svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>
-                join the TestFlight beta <span aria-hidden="true">↗</span>
-              </a>
-              <a class="button button-secondary" href="/iphone/">
-                follow the iPhone guide <span aria-hidden="true">→</span>
-              </a>
-              <p class="install-note">There is no App Store release yet.</p>
             </div>
-          </article>
-
-          <article class="install-card install-pane reveal" id="install-android" data-install-pane="android">
-            <div class="phone-frame android-frame real-android-frame" aria-hidden="true">
-              <div class="phone-camera"></div>
-              <img src="assets/screenshots/android-keyboard.jpg" width="576" height="1280" loading="lazy" decoding="async" alt="" />
-            </div>
-            <p class="install-flow">The keyboard records and inserts.</p>
-            <div class="install-body">
-              <div class="install-card-heading">
-                <span class="platform-symbol"><svg aria-hidden="true"><use href="#mark-android" /></svg></span>
-                <div><h3>Android</h3><p>on Google Play</p></div>
-              </div>
-              <ul class="install-facts">
-                <li><b>Requires</b><span>Android 13 or newer</span></li>
-                <li><b>Install</b><span>Google Play, or sideload the signed APK</span></li>
-                <li><b>Latest</b><span>v0.2.9</span></li>
-              </ul>
-              <a class="button button-primary" href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone">
-                <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
-                get it on Google Play <span aria-hidden="true">↗</span>
-              </a>
-              <a class="button button-secondary" href="/android/">
-                sideload the APK <span aria-hidden="true">→</span>
-              </a>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section class="open-source-section" aria-labelledby="open-title">
-        <div class="manifesto-window window reveal">
-          <div class="window-bar">
-            <div class="traffic-lights" aria-hidden="true"><i></i><i></i><i></i></div>
-            <span>the whole point.txt</span>
-          </div>
-          <div class="manifesto-copy">
-            <h2 id="open-title">your everyday words shouldn’t need a business model.</h2>
-            <p>Free. No account. No gateway is required.</p>
-            <a class="text-link" href="https://github.com/VocaHQ/vocaphone">
-              read the code on GitHub <span>↗</span>
-            </a>
-          </div>
-          <div class="manifesto-aside">
-            <div class="license-stamp" aria-hidden="true">AGPL<br /><small>licensed</small></div>
-            <ul class="manifesto-files repo-tree" data-animate aria-label="What is in the repository">
-              <li class="repo-root"><span>vocaphone/</span></li>
-              <li><span>android/</span><b>Kotlin keyboard and app</b></li>
-              <li><span>ios/</span><b>Swift app and keyboard</b></li>
-              <li><span>gateway/</span><b>optional self-hosted server</b></li>
-              <li><span>docs/</span><b>privacy, releases, troubleshooting</b></li>
+            <ul class="route-chips">
+              <li>audio stays on this phone</li>
+              <li>offline after model download</li>
+              <li>no gateway is required</li>
             </ul>
-          </div>
+          </article>
+
+          <article class="route route-gateway reveal" id="route-gateway">
+            <p class="route-tag">optional</p>
+            <h3>Your own gateway</h3>
+            <div class="route-diagram" role="img" aria-label="VocaGateway: your phone sends the recording over a network you trust to the gateway you run, and the transcript comes back to your cursor.">
+              <div class="route-box">
+                <span class="route-box-label">your phone</span>
+                <span class="route-node"><svg><use href="#icon-mic" /></svg>mic</span>
+              </div>
+              <i class="route-wire route-wire-long"></i>
+              <div class="route-box route-box-server">
+                <span class="route-box-label">your server</span>
+                <span class="route-node"><svg><use href="#icon-server" /></svg>VocaGateway</span>
+              </div>
+            </div>
+            <p class="route-note">
+              For bigger models, run it on your Mac, Linux machine, or home server.
+              Audio goes only there, over a trusted LAN, an encrypted private
+              network, or HTTPS.
+            </p>
+            <p class="route-links">
+              <a href="https://vocagateway.vocahq.com">explore VocaGateway ↗</a>
+              <a href="https://github.com/VocaHQ/vocagateway">view on GitHub ↗</a>
+            </p>
+          </article>
+
+          <figure class="screen-card route-proof">
+            <figcaption class="screen-bar">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
+              <span>the switch, in Settings</span>
+            </figcaption>
+            <div class="screen-body">
+              <img src="assets/media/source-switch-android.webp" width="560" height="321" loading="lazy" decoding="async"
+                alt="Android settings: speech set to This phone, with Gateway as the other choice, and the Parakeet model in use" />
+            </div>
+          </figure>
+        </div>
+
+        <ul class="fact-row">
+          <li><svg aria-hidden="true"><use href="#icon-lock" /></svg>no account</li>
+          <li>no analytics SDK</li>
+          <li>recordings deleted after success</li>
+          <li>open source, AGPL-3.0</li>
+        </ul>
+      </section>
+
+      <section class="models-section" id="models" aria-labelledby="models-title">
+        <div class="models-copy">
+          <p class="pill">models</p>
+          <h2 id="models-title">Pick a model.<br />It lives on your phone.</h2>
+          <p>
+            Whisper, Parakeet, Qwen3-ASR, SenseVoice and more: 16 on iPhone, 13 on
+            Android. Download once, dictate offline.
+          </p>
+          <p class="models-languages">
+            <b>54 language choices</b> · support depends on model, filtered to what your selected model can
+            actually transcribe.
+          </p>
+        </div>
+        <div class="phone-pair reveal">
+          <figure class="phone device-ios">
+              <div class="phone-screen">
+                <img src="assets/media/models-iphone.webp" width="600" height="1304" loading="lazy" decoding="async"
+              alt="iPhone All models screen: Parakeet in use, Whisper Basic and Good ready to download, with accuracy and speed ratings" />
+                <i class="device-island" aria-hidden="true"></i>
+              </div>
+            <figcaption>iPhone</figcaption>
+          </figure>
+          <figure class="phone device-android">
+              <div class="phone-screen">
+                <img src="assets/media/models-android.webp" width="560" height="1244" loading="lazy" decoding="async"
+              alt="Android Voice model screen: Parakeet Unified in use, Parakeet TDT and Whisper Tiny suggested, See all 13 models" />
+                <i class="device-hole" aria-hidden="true"></i>
+              </div>
+            <figcaption>Android</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="platforms-section" id="phones" aria-labelledby="phones-title">
+        <div class="section-head">
+          <p class="pill">both phones</p>
+          <h2 id="phones-title">One keyboard. Two phones.</h2>
+        </div>
+        <div class="platform-grid">
+          <article class="platform reveal">
+            <figure class="phone device-ios">
+              <div class="phone-screen">
+                <img src="assets/media/intro-iphone.webp" width="600" height="1304" loading="lazy" decoding="async"
+                alt="VocaPhone on iPhone: Dictate into any app. Your voice stays on this iPhone, no subscriptions or limits, works anywhere you can type" />
+                <i class="device-island" aria-hidden="true"></i>
+              </div>
+            </figure>
+            <h3><svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>iPhone</h3>
+            <p>The app records, the keyboard inserts: iOS keyboards cannot use the microphone. The model still runs on the iPhone.</p>
+          </article>
+          <article class="platform reveal">
+            <figure class="phone device-android">
+              <div class="phone-screen">
+                <img src="assets/media/intro-android.webp" width="560" height="1244" loading="lazy" decoding="async"
+                alt="VocaPhone on Android: Dictate into any app. Your voice stays on this phone, no subscriptions or limits, works anywhere you can type" />
+                <i class="device-hole" aria-hidden="true"></i>
+              </div>
+            </figure>
+            <h3><svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>Android</h3>
+            <p>The keyboard records and inserts, right where you type.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="install-section" id="install" aria-labelledby="install-title">
+        <div class="section-head">
+          <p class="pill">install</p>
+          <h2 id="install-title">Get VocaPhone.</h2>
+        </div>
+        <div class="install-grid">
+          <article class="install-card reveal" id="install-iphone">
+            <div class="install-heading">
+              <span class="platform-symbol"><svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg></span>
+              <div><h3>iPhone</h3><p>public TestFlight beta</p></div>
+            </div>
+            <ul class="install-facts">
+              <li><b>Requires</b><span>iOS 17 or newer</span></li>
+              <li><b>Install</b><span>TestFlight beta, or build from source</span></li>
+            </ul>
+            <a class="button button-primary" href="https://testflight.apple.com/join/wd85wQ3W">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-apple" /></svg>
+              join the TestFlight beta
+            </a>
+            <a class="button button-secondary" href="/iphone/">iPhone setup guide →</a>
+            <p class="install-note">There is no App Store release yet.</p>
+          </article>
+
+          <article class="install-card reveal" id="install-android">
+            <div class="install-heading">
+              <span class="platform-symbol"><svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg></span>
+              <div><h3>Android</h3><p>on Google Play</p></div>
+            </div>
+            <ul class="install-facts">
+              <li><b>Requires</b><span>Android 13 or newer</span></li>
+              <li><b>Install</b><span>Google Play, or sideload the signed APK</span></li>
+              <li><b>Latest</b><span>v0.2.9</span></li>
+            </ul>
+            <a class="button button-primary" href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone">
+              <svg class="mark-solid" aria-hidden="true"><use href="#mark-android" /></svg>
+              get it on Google Play
+            </a>
+            <a class="button button-secondary" href="/android/">sideload the APK →</a>
+          </article>
         </div>
       </section>
 
       <section class="faq-section" id="questions" aria-labelledby="questions-title">
-        <div class="faq-heading reveal">
-          <span class="section-tag">questions</span>
-          <h2 id="questions-title">the useful bits.</h2>
+        <div class="section-head">
+          <p class="pill">questions</p>
+          <h2 id="questions-title">The useful bits.</h2>
         </div>
-        <div class="faq-list reveal">
+        <div class="faq-list">
           <details open>
-            <summary>Does my voice ever have to leave my phone?<span aria-hidden="true"></span></summary>
+            <summary>Does my voice ever have to leave my phone?</summary>
             <p>
-              No. In on-device mode, recording and speech-to-text both happen on
-              the phone. If you deliberately choose gateway mode, audio goes to the
-              gateway you configured.
+              No. On-device, recording and speech-to-text both stay on the phone.
+              Gateway mode sends audio only to the gateway you set up.
             </p>
           </details>
           <details>
-            <summary>Do I need to set up a gateway?<span aria-hidden="true"></span></summary>
+            <summary>Do I need to set up a gateway?</summary>
             <p>
               No. For larger models or shared hardware, self-host
               <a href="https://vocagateway.vocahq.com">VocaGateway</a> and pair by QR.
             </p>
           </details>
           <details>
-            <summary>Does it work inside every app?<span aria-hidden="true"></span></summary>
+            <summary>Does it work in every app?</summary>
             <p>
-              Wherever a custom keyboard is allowed. Password fields and some
-              security screens may force the system keyboard.
+              Wherever a custom keyboard is allowed; password fields use the
+              system keyboard.
             </p>
           </details>
           <details>
-            <summary>What do I need to run it?<span aria-hidden="true"></span></summary>
+            <summary>What does it cost?</summary>
             <p>
-              Your phone and a downloaded model it supports. Android:
+              Nothing, and there is no account. Android:
               <a href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone">Google Play</a>.
-              iPhone: public
-              <a href="https://testflight.apple.com/join/wd85wQ3W">TestFlight beta</a>.
+              iPhone: the public <a href="https://testflight.apple.com/join/wd85wQ3W">TestFlight beta</a>.
             </p>
           </details>
         </div>
       </section>
 
       <section class="family-section" id="family" aria-labelledby="family-title">
-        <h2 id="family-title" class="tiny-label">part of the Voca family</h2>
+        <h2 id="family-title" class="pill">part of the Voca family</h2>
         <ul class="family-strip">
-          <li><a href="https://vocalinux.com/"><strong>VocaLinux</strong></a></li>
-          <li><a href="https://vocamac.com/"><strong>VocaMac</strong></a></li>
-          <li><a href="https://vocawin.com/"><strong>VocaWin</strong><small>beta</small></a></li>
-          <li class="is-current"><span aria-current="page"><strong>VocaPhone</strong><small>this site</small></span></li>
-          <li><a href="https://vocagateway.vocahq.com/"><strong>VocaGateway</strong><small>beta</small></a></li>
+          <li><a href="https://vocalinux.com/">VocaLinux</a></li>
+          <li><a href="https://vocamac.com/">VocaMac</a></li>
+          <li><a href="https://vocawin.com/">VocaWin <small>beta</small></a></li>
+          <li class="is-current"><span aria-current="page">VocaPhone <small>you are here</small></span></li>
+          <li><a href="https://vocagateway.vocahq.com/">VocaGateway <small>beta</small></a></li>
         </ul>
       </section>
     </main>
-    <dialog class="screenshot-dialog" aria-label="App screenshot">
-      <form method="dialog"><button type="submit" autofocus>Close <span aria-hidden="true">×</span></button></form>
-      <img src="assets/screenshots/android-keyboard.jpg" width="576" height="1280" alt="" loading="lazy" />
-    </dialog>
 
     <footer class="site-footer">
-      <div class="footer-brand">
-        <img src="assets/vocaphone-logo.svg" alt="" width="52" height="52" />
-        <div><strong>vocaphone</strong><span>voice typing that stays on your phone.</span></div>
-      </div>
-      <nav aria-label="Footer navigation">
+      <nav class="footer-nav" aria-label="Footer navigation">
         <div>
           <p>product</p>
-          <a href="#how">how it works</a>
+          <a href="#see-it">see it</a>
           <a href="#privacy">privacy paths</a>
           <a href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone">Google Play</a>
           <a href="https://github.com/VocaHQ/vocaphone/releases/tag/android/v0.2.9">releases</a>
@@ -625,7 +655,12 @@
           <a href="https://x.com/vocahq">X @vocahq</a>
           <a href="mailto:hello@vocahq.com">hello@vocahq.com</a>
         </div>
+        <div class="footer-note">
+          <p>the short version</p>
+          <span>Speech-to-text on your phone, or on a gateway you run. Never on ours.</span>
+        </div>
       </nav>
+      <p class="footer-wordmark" aria-hidden="true">vocaphone<i class="caret" data-animate aria-hidden="true"></i></p>
       <div class="footer-bottom">
         <span>© <span data-current-year>2026</span> VocaHQ</span>
         <span>built in the open, for the words you say in private.</span>

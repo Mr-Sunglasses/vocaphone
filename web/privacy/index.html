@@ -113,11 +113,16 @@
               <h3>What the keyboard can see</h3>
               <p>
                 The keyboard writes through InputConnection. To space a finished
-                dictation, it reads at most one adjacent character on each side
-                of the cursor or selected text. That context stays on the phone
-                and is never logged or sent to the gateway. Camera is requested
-                only for Scan QR pairing. The microphone is used only while a dictation is
-                running.
+                dictation and fit it to the sentence it lands in, it reads up to
+                200 characters before the cursor and 8 after, never in password,
+                PIN or private fields. With Use nearby text for spelling on (the
+                default), a dictation started from the keyboard also reads up to
+                1,000 characters either side once and keeps only names and code
+                words from it, so they are spelled the way the field spells them.
+                Turn it off and the keyboard reads one character either side.
+                That context stays on the phone and is never logged or sent to
+                the gateway. Camera is requested only for Scan QR pairing. The
+                microphone is used only while a dictation is running.
               </p>
             </div>
           </li>

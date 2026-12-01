@@ -30,7 +30,7 @@ function pngDimensions(buffer) {
 
 function androidInstallBlock(source) {
   const match = source.match(
-    /<article class="install-card install-pane reveal" id="install-android"[\s\S]*?<h3>Android<\/h3>[\s\S]*?<\/article>/,
+    /<article class="install-card reveal" id="install-android"[\s\S]*?<h3>Android<\/h3>[\s\S]*?<\/article>/,
   );
   assert.ok(match, "Android install card missing");
   return match[0];
@@ -38,12 +38,21 @@ function androidInstallBlock(source) {
 
 // Visible words in <main>, counted the way the other Voca sites count them:
 // every text node, decorative or not, with inline SVG markup dropped.
-function mainWordCount(source) {
-  const body = source
+// `demo: false` also drops the demo text (chat bubbles, the punctuation test
+// cases, the hero's list of fixes), leaving the prose.
+function mainWordCount(source, { demo = true } = {}) {
+  let body = source
     .slice(source.indexOf("<main"), source.indexOf("</main>"))
     .replace(/<svg[\s\S]*?<\/svg>/g, " ")
-    .replace(/<[^>]+>/g, " ");
-  return body.split(/\s+/).filter(Boolean).length;
+    // Screen-reader descriptions are not visible copy.
+    .replace(/<(span|p) class="sr-only">[\s\S]*?<\/\1>/g, " ");
+  if (!demo) {
+    body = body
+      .replace(/<p class="bubble[\s\S]*?<\/p>/g, " ")
+      .replace(/<dl class="fix-list">[\s\S]*?<\/dl>/g, " ")
+      .replace(/<ul class="stage-typed"[\s\S]*?<\/ul>/g, " ");
+  }
+  return body.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
 }
 
 const PLAY_LISTING =
@@ -231,17 +240,33 @@ test("Open Graph card follows the Voca paper language", () => {
   }
 });
 
-test("real Android product screenshots are present", () => {
-  for (const screenshot of [
-    "assets/screenshots/android-dictate.jpg",
-    "assets/screenshots/android-keyboard.jpg",
-    "assets/screenshots/android-models.jpg",
-  ]) {
-    assert.match(html, new RegExp(screenshot.replaceAll("/", "\\/")));
-    assert.ok(existsSync(join(siteRoot, screenshot)), `Missing ${screenshot}`);
+test("product media is real, local, and sized for the page", () => {
+  const media = [...html.matchAll(/(?:src|poster)="(assets\/media\/[^"]+)"/g)].map((match) => match[1]);
+  assert.ok(media.length >= 14, `expected the new captures, saw ${media.length}`);
+  for (const asset of media) {
+    assert.ok(existsSync(join(siteRoot, asset)), `Missing ${asset}`);
   }
-  assert.match(html, /real app, real phone/i);
-  assert.match(html, /real iPhone and Android screenshots/i);
+  // Old screenshot and walkthrough assets are gone, not just unlinked.
+  assert.ok(!existsSync(join(siteRoot, "assets/screenshots")), "old screenshots directory still present");
+  assert.ok(!existsSync(join(siteRoot, "assets/demo")), "old walkthrough directory still present");
+  for (const page of [html, iphoneHtml, androidHtml]) {
+    assert.doesNotMatch(page, /assets\/screenshots\//);
+  }
+  // Every image declares its size, and below-the-fold images load lazily.
+  for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) {
+    assert.match(tag, /\swidth="\d+"/, `img without width: ${tag}`);
+    assert.match(tag, /\sheight="\d+"/, `img without height: ${tag}`);
+    if (tag.includes("assets/media/")) assert.match(tag, /loading="lazy"/, `media img not lazy: ${tag}`);
+  }
+  // Each capture says it is one, and names its platform.
+  assert.ok((html.match(/<b>real capture<\/b>/g) || []).length >= 4);
+  // Page weight: everything under assets/media, videos included, stays small.
+  let bytes = 0;
+  for (const asset of new Set(media)) bytes += readFileSync(join(siteRoot, asset)).length;
+  for (const [, src] of html.matchAll(/<source src="(assets\/media\/[^"]+)"/g)) {
+    bytes += readFileSync(join(siteRoot, src)).length;
+  }
+  assert.ok(bytes < 3 * 1024 * 1024, `home page media is ${bytes} bytes`);
 });
 
 test("availability and install paths are honest", () => {
@@ -381,20 +406,16 @@ test("every platform mark points at a symbol that exists", () => {
   assert.doesNotMatch(css, /\.mark-sprite\s*\{[^}]*display:\s*none/);
 });
 
-test("decorative Notes mockup stays out of the heading outline", () => {
-  const notesMock = html.match(
-    /<div class="note-page">[\s\S]*?<\/div>\s*<\/div>\s*<div class="speech-chip">/,
-  );
-  assert.ok(notesMock, "Notes mockup missing");
-  assert.match(notesMock[0], /<p class="note-title">Tomorrow<\/p>/);
-  assert.doesNotMatch(notesMock[0], /<h[1-6]\b/);
+test("turning reduced motion off brings motion and its Pause button back", () => {
+  const handler = script.match(/reduceMotion\.addEventListener\?\.\("change",[\s\S]*?\n  \}\);/);
+  assert.ok(handler, "reduced-motion change handler");
+  assert.match(handler[0], /else\s*\{\s*allowMotion\(\);/);
+  assert.match(script, /function allowMotion\(\)[\s\S]*?toggle\.hidden = false/);
 });
 
-test("decorative product frames do not expose focusable controls", () => {
-  const hiddenFrames = [...html.matchAll(/<div class="phone-frame[^>]*aria-hidden="true">([\s\S]*?)<\/div>\s*<p\b/g)];
-  assert.ok(hiddenFrames.length >= 2);
-  for (const frame of hiddenFrames) {
-    assert.doesNotMatch(frame[1], /<(?:button|a|input|select|textarea)\b/);
+test("decorative elements expose no focusable controls", () => {
+  for (const [, , inner] of html.matchAll(/<(\w+)[^>]*aria-hidden="true"[^>]*>([\s\S]*?)<\/\1>/g)) {
+    assert.doesNotMatch(inner, /<(?:button|a|input|select|textarea)\b/);
   }
 });
 
@@ -404,10 +425,17 @@ test("display headings clear the fixed menu bar", () => {
     css,
     /html\s*\{[\s\S]*?scroll-padding-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);/,
   );
-  assert.match(
-    css,
-    /\.section-heading h2,[\s\S]*?\.privacy-copy h2,[\s\S]*?\.guide-hero h1,[\s\S]*?\{[\s\S]*?padding-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);[\s\S]*?scroll-margin-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);/,
-  );
+  assert.match(css, /\.guide-hero\s*\{[\s\S]*?padding:\s*calc\(var\(--menu-bar-height\)/);
+});
+
+test("light and dark themes are both defined", () => {
+  assert.match(css, /color-scheme:\s*light dark/);
+  assert.match(css, /@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{/);
+  for (const token of ["--paper", "--ink", "--muted", "--brand", "--line"]) {
+    const dark = css.slice(css.indexOf("@media (prefers-color-scheme: dark)"));
+    assert.match(dark, new RegExp(`${token}:`), `${token} has no dark value`);
+  }
+  assert.ok(existsSync(join(siteRoot, "assets/paper-dots-dark.svg")));
 });
 
 test("website source remains hosting-provider agnostic", () => {
@@ -483,44 +511,50 @@ test("hosted privacy page covers the Play listing facts", () => {
   assert.match(privacyHtml, /hello@vocahq\.com/);
 });
 
-test("iPhone screenshot assets preserve full capture dimensions", () => {
-  for (const name of ["keyboard", "dictate", "models", "handoff", "inserted"]) {
-    const bytes = readFileSync(join(siteRoot, `assets/screenshots/iphone-${name}.png`));
-    assert.deepEqual(pngDimensions(bytes), { width: 1179, height: 2556 });
+test("demo videos loop only when motion is allowed", () => {
+  // Each clip sits in a captioned figure whose caption describes it for
+  // screen readers (aria-label is not allowed on <video>).
+  const figures = [...html.matchAll(/<figure class="screen-card[^"]*">(?:(?!<\/figure>)[\s\S])*?<video[\s\S]*?<\/figure>/g)];
+  for (const [figure] of figures) {
+    assert.match(figure, /<figcaption[\s\S]*?<span class="sr-only">[^<]{20,}<\/span>[\s\S]*?<\/figcaption>/);
   }
-  assert.match(html, /real iPhone and Android screenshots/i);
-  assert.match(html, /iPhone beta captures · August 2026/);
-});
-
-test("walkthrough loops in the hero frame only when motion is allowed", () => {
-  const video = html.match(/<video\b[\s\S]*?<\/video>/)?.[0];
-  assert.ok(video);
-  // Silent, inline, and nothing fetched until script decides to play it. No
-  // autoplay attribute: script.js starts it on screen, never under reduced
-  // motion, and pauses it off screen, in a hidden tab, or on Pause motion.
-  assert.match(video, /muted loop playsinline preload="none"/);
-  assert.match(video, /poster="assets\/demo\/iphone-walkthrough-poster\.png"/);
-  assert.match(video, /aria-label="[^"]+"/);
-  assert.match(video, /aria-describedby="walkthrough-description"/);
-  assert.doesNotMatch(video, /autoplay/);
-  assert.match(video, /kind="captions"/);
-  assert.match(html, /not live transcription speed/);
-  assert.match(html, /<details class="walkthrough-description" id="walkthrough-description">/);
+  const videos = [...html.matchAll(/<video\b[\s\S]*?<\/video>/g)].map((match) => match[0]);
+  assert.equal(figures.length, videos.length);
+  assert.ok(videos.length >= 4, `expected the demo clips, saw ${videos.length}`);
+  for (const video of videos) {
+    // Silent, inline, and nothing fetched until script decides to play it. No
+    // autoplay attribute: script.js starts it on screen, never under reduced
+    // motion, and pauses it off screen, in a hidden tab, or on Pause motion.
+    assert.match(video, /muted loop playsinline preload="none"/);
+    assert.doesNotMatch(video, /autoplay/);
+    assert.match(video, /\sdata-loop\b/);
+    assert.doesNotMatch(video, /aria-label=/);
+    assert.match(video, /width="\d+" height="\d+"/);
+    const poster = video.match(/poster="([^"]+)"/)?.[1];
+    assert.ok(poster && existsSync(join(siteRoot, poster)), "every clip needs a local poster");
+    const track = video.match(/<track kind="captions" src="([^"]+)"/)?.[1];
+    assert.ok(track, "every clip needs a captions track");
+    assert.match(readFileSync(join(siteRoot, track), "utf8"), /^WEBVTT/);
+    const source = video.match(/<source src="([^"]+)" type="video\/mp4"/)?.[1];
+    assert.ok(source, "every clip is an MP4");
+    const movie = readFileSync(join(siteRoot, source));
+    assert.equal(movie.toString("ascii", 4, 8), "ftyp");
+    // +faststart puts the moov atom before the media data.
+    assert.ok(movie.indexOf("moov") < movie.indexOf("mdat"), `${source} is not fast-start`);
+    assert.ok(movie.length < 1024 * 1024, `${source} should stay below 1 MiB`);
+  }
+  // The hero clip plays in the hero, with a text alternative a visitor can open.
   const hero = htmlBlock(html, /<section class="hero[\s\S]*?<\/section>/, "hero");
-  assert.ok(hero.includes(video), "the walkthrough should play inside the hero iPhone frame");
-  // The still under the video is the walkthrough's last step, so a visitor
-  // who never sees it play still sees where it ends.
-  assert.match(hero, /src="assets\/screenshots\/iphone-inserted\.png"/);
-  assert.match(script, /walkthrough\.play\(\)/);
-  assert.match(script, /walkthrough\.pause\(\)/);
-  assert.match(script, /if \(!motionAllowed\(\) \|\| !walkthroughInView\)/);
-  for (const asset of ["iphone-walkthrough.mp4", "iphone-walkthrough-poster.png", "iphone-walkthrough.vtt"]) {
-    assert.ok(existsSync(join(siteRoot, "assets/demo", asset)));
-  }
-  const movie = readFileSync(join(siteRoot, "assets/demo/iphone-walkthrough.mp4"));
-  assert.equal(movie.toString("ascii", 4, 8), "ftyp");
-  assert.ok(movie.length < 1024 * 1024, "15-second walkthrough should stay below 1 MiB");
-  assert.match(readFileSync(join(siteRoot, "assets/demo/iphone-walkthrough.vtt"), "utf8"), /^WEBVTT/);
+  assert.match(hero, /<video\b[^>]*data-hero-video/);
+  assert.match(hero, /aria-describedby="hero-demo-text"/);
+  assert.match(hero, /<details class="media-text" id="hero-demo-text">/);
+  assert.match(hero, /wait shortened/);
+  assert.match(script, /video\.play\(\)/);
+  assert.match(script, /video\.pause\(\)/);
+  assert.match(script, /if \(!motionAllowed\(\) \|\| !inView\.get\(video\)\)/);
+  // The hero bubble follows the clip only while it plays; paused, it shows
+  // the final state.
+  assert.match(script, /delete stage\.dataset\.phase/);
 });
 
 test("iPhone guide leads with TestFlight and keeps source builds secondary", () => {
@@ -545,11 +579,14 @@ test("public pages resolve local links and media", () => {
   }
 });
 
-test("home page says less: under 600 words of main content", () => {
+test("home page says less: short prose, demo-led", () => {
+  const prose = mainWordCount(html, { demo: false });
   const words = mainWordCount(html);
-  assert.ok(words < 600, `main content has ${words} words`);
+  assert.ok(prose < 600, `main prose has ${prose} words`);
+  assert.ok(words < 720, `main content has ${words} words, demo text included`);
   // Four questions, not seven; the rest lives on the guides.
-  assert.equal((html.match(/<details\b/g) || []).length - 1, 4, "expected four FAQs plus the walkthrough text");
+  const faq = htmlBlock(html, /<section class="faq-section[\s\S]*?<\/section>/, "FAQ");
+  assert.equal((faq.match(/<details\b/g) || []).length, 4, "expected four FAQs");
 });
 
 test("motion is labelled, pausable, and runs only on screen", () => {
@@ -576,28 +613,34 @@ test("motion is labelled, pausable, and runs only on screen", () => {
 
   // Each animated illustration is either hidden from assistive tech or
   // described as one image.
-  for (const [tag] of html.matchAll(/<div class="(?:step-art|route-diagram)[^"]*"[^>]*>/g)) {
+  const animatedTags = [...html.matchAll(/<[^>]+\sdata-animate\b[^>]*>/g)].map((match) => match[0]);
+  assert.ok(animatedTags.length >= 2);
+  for (const tag of animatedTags) {
     assert.ok(
       /aria-hidden="true"/.test(tag) || (/role="img"/.test(tag) && /aria-label="[^"]+"/.test(tag)),
       `animated visual needs aria-hidden or role="img" with a label: ${tag}`,
     );
-    assert.match(tag, /data-animate/);
+  }
+  for (const [tag] of html.matchAll(/<div class="route-diagram"[^>]*>/g)) {
+    assert.match(tag, /role="img" aria-label="[^"]+"/);
   }
 });
 
-test("privacy switch and install toggle work without JavaScript", () => {
-  // Both switches start hidden and every panel starts visible, so a visitor
-  // without JavaScript reads both routes and both phones.
-  assert.match(html, /<div class="route-switch" role="group" aria-label="[^"]+" hidden>/);
-  assert.match(html, /<div class="install-switch" role="group" aria-label="[^"]+" hidden>/);
+test("every panel shows without JavaScript", () => {
+  // No content is hidden in the markup; script only adds motion. The one
+  // hidden control is the Pause motion button, which does nothing without it.
+  const hiddenTags = [...html.matchAll(/<[^>]+\shidden\b[^>]*>/g)].map((match) => match[0]);
+  assert.equal(hiddenTags.length, 1, hiddenTags.join("\n"));
+  assert.match(hiddenTags[0], /class="motion-toggle"/);
   for (const panel of ["route-phone", "route-gateway", "install-iphone", "install-android"]) {
-    const tag = html.match(new RegExp(`<[^>]+id="${panel}"[^>]*>`))?.[0];
-    assert.ok(tag, `${panel} missing`);
-    assert.doesNotMatch(tag, /\shidden\b/);
+    assert.match(html, new RegExp(`id="${panel}"`), `${panel} missing`);
   }
-  assert.match(html, /data-route="phone" aria-pressed="true"/);
-  assert.match(html, /data-route="gateway" aria-pressed="false"/);
   assert.match(html, /On this phone:[^"]*Audio stays on this phone/);
+  // Scroll reveals only hide content once script has marked the page.
+  assert.match(css, /\.js \.reveal\s*\{[^}]*opacity:\s*0/);
+  assert.doesNotMatch(css, /(?:^|\n)\.reveal\s*\{[^}]*opacity:\s*0/);
+  // The hero stage's phases exist only while the clip plays.
+  assert.doesNotMatch(html, /data-phase=/);
 });
 
 test("the Android sideload page is a real, listed route", () => {
