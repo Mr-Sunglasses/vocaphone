@@ -9,6 +9,7 @@ const html = readFileSync(join(siteRoot, "index.html"), "utf8");
 const iphoneHtml = readFileSync(join(siteRoot, "iphone/index.html"), "utf8");
 const deviceSetupHtml = readFileSync(join(siteRoot, "iphone/device-setup/index.html"), "utf8");
 const privacyHtml = readFileSync(join(siteRoot, "privacy/index.html"), "utf8");
+const androidHtml = readFileSync(join(siteRoot, "android/index.html"), "utf8");
 const sitemap = readFileSync(join(siteRoot, "sitemap.xml"), "utf8");
 const css = readFileSync(join(siteRoot, "styles.css"), "utf8");
 const script = readFileSync(join(siteRoot, "script.js"), "utf8");
@@ -29,10 +30,20 @@ function pngDimensions(buffer) {
 
 function androidInstallBlock(source) {
   const match = source.match(
-    /<article class="install-card reveal">[\s\S]*?<h3>Android<\/h3>[\s\S]*?<\/article>/,
+    /<article class="install-card install-pane reveal" id="install-android"[\s\S]*?<h3>Android<\/h3>[\s\S]*?<\/article>/,
   );
   assert.ok(match, "Android install card missing");
   return match[0];
+}
+
+// Visible words in <main>, counted the way the other Voca sites count them:
+// every text node, decorative or not, with inline SVG markup dropped.
+function mainWordCount(source) {
+  const body = source
+    .slice(source.indexOf("<main"), source.indexOf("</main>"))
+    .replace(/<svg[\s\S]*?<\/svg>/g, " ")
+    .replace(/<[^>]+>/g, " ");
+  return body.split(/\s+/).filter(Boolean).length;
 }
 
 const PLAY_LISTING =
@@ -241,9 +252,12 @@ test("availability and install paths are honest", () => {
   // that the App Store, which VocaPhone is not on, is not implied.
   assert.match(html, /href="https:\/\/testflight\.apple\.com\/join\/wd85wQ3W"/);
   assert.match(html, /There is\s+no App Store release yet/);
-  assert.match(html, /io\.github\.mrsunglasses\.localflow/);
   assert.match(html, /href="\/iphone\/"/);
-  assert.match(html, /SHA256SUMS\.txt/);
+  // The APK, its checksum and the Local Flow note moved to the Android page;
+  // the home page links there instead of repeating them.
+  assert.match(html, /href="\/android\/"/);
+  assert.match(androidHtml, /io\.github\.mrsunglasses\.localflow/);
+  assert.match(androidHtml, /SHA256SUMS\.txt/);
   assert.doesNotMatch(html, /href="\/download\/android"/);
   assert.doesNotMatch(html, /releases\/latest/);
   assert.doesNotMatch(html, /href="https:\/\/github\.com\/VocaHQ\/vocaphone\/releases"/);
@@ -252,15 +266,15 @@ test("availability and install paths are honest", () => {
   assert.doesNotMatch(html, /available on F-Droid/i);
 
   // Every public Play href has to be the listing, not merely "a Play URL
-  // exists somewhere." A typo in the platform card, FAQ, download strip, or
-  // footer used to be invisible.
+  // exists somewhere." A typo in the hero, install block, FAQ, or footer used
+  // to be invisible.
   const playHrefs = hrefsContaining(html, "play.google.com");
-  assert.equal(playHrefs.length, 6, `expected 6 Play links, saw ${playHrefs.join(", ")}`);
+  assert.equal(playHrefs.length, 4, `expected 4 Play links, saw ${playHrefs.join(", ")}`);
   for (const href of playHrefs) {
     assert.equal(href, PLAY_LISTING);
   }
   const tagHrefs = hrefsContaining(html, "/releases/tag/android/");
-  assert.equal(tagHrefs.length, 2, `expected 2 pinned APK links, saw ${tagHrefs.join(", ")}`);
+  assert.equal(tagHrefs.length, 1, `expected 1 pinned APK link, saw ${tagHrefs.join(", ")}`);
   for (const href of tagHrefs) {
     assert.equal(href, ANDROID_TAG);
   }
@@ -282,39 +296,41 @@ test("availability and install paths are honest", () => {
   assert.ok(hero.includes(PLAY_LISTING), "hero is missing the Google Play link");
   assert.ok(!hero.includes(ANDROID_TAG), "hero should send Android visitors to Play, not the GitHub APK");
 
-  const platformAndroid = htmlBlock(
-    html,
-    /<article class="platform-card android-card reveal">[\s\S]*?<\/article>/,
-    "Android platform card",
-  );
-  assert.ok(platformAndroid.includes(PLAY_LISTING), "platform card is missing the Google Play link");
-  assert.ok(!platformAndroid.includes(ANDROID_TAG), "platform card should not sideload");
-
   const faq = htmlBlock(html, /<section class="faq-section[\s\S]*?<\/section>/, "FAQ");
   assert.ok(faq.includes(PLAY_LISTING), "FAQ is missing the Google Play link");
 
+  // The home install block leads with Play and hands sideloading to /android/.
   const androidCard = androidInstallBlock(html);
+  assert.match(androidCard, /<b>Requires<\/b><span>Android 13 or newer<\/span>/);
   assert.match(androidCard, /<b>Latest<\/b><span>v0\.2\.9<\/span>/);
-  assert.match(androidCard, /sideload v0\.2\.9/);
-  const playHrefAt = androidCard.indexOf(PLAY_LISTING);
-  const tagHrefAt = androidCard.indexOf(ANDROID_TAG);
-  const checksumAt = androidCard.indexOf("SHA256SUMS.txt");
-  const uninstallAt = androidCard.indexOf("io.github.mrsunglasses.localflow");
-  assert.ok(playHrefAt !== -1, "Play Store URL missing from Android install block");
-  assert.ok(tagHrefAt !== -1, "pinned release URL missing from Android install block");
-  assert.ok(checksumAt !== -1, "checksum note missing from Android install block");
-  assert.ok(uninstallAt !== -1, "uninstall note missing from Android install block");
-  assert.ok(playHrefAt < tagHrefAt, "Play Store must lead the Android install block");
+  assert.ok(androidCard.includes(PLAY_LISTING), "install block is missing the Google Play link");
+  assert.ok(!androidCard.includes(ANDROID_TAG), "install block should send Android visitors to Play, not the GitHub APK");
+  assert.ok(
+    androidCard.indexOf(PLAY_LISTING) < androidCard.indexOf('href="/android/"'),
+    "Play Store must lead the Android install block",
+  );
+
+  // The sideload page keeps the order the install card used to enforce.
+  assert.match(androidHtml, /sideload v0\.2\.9/);
+  assert.match(androidHtml, /Android 13 or newer/);
+  assert.doesNotMatch(androidHtml, /releases\/latest/);
+  for (const href of hrefsContaining(androidHtml, "play.google.com")) {
+    assert.equal(href, PLAY_LISTING);
+  }
+  for (const href of hrefsContaining(androidHtml, "/releases/tag/android/")) {
+    assert.equal(href, ANDROID_TAG);
+  }
+  const playHrefAt = androidHtml.indexOf(PLAY_LISTING);
+  const tagHrefAt = androidHtml.indexOf(ANDROID_TAG);
+  const checksumAt = androidHtml.indexOf("SHA256SUMS.txt</code>");
+  const uninstallAt = androidHtml.indexOf("io.github.mrsunglasses.localflow</code>");
+  assert.ok(playHrefAt !== -1, "Play Store URL missing from the Android page");
+  assert.ok(tagHrefAt !== -1, "pinned release URL missing from the Android page");
+  assert.ok(checksumAt !== -1, "checksum note missing from the Android page");
+  assert.ok(uninstallAt !== -1, "uninstall note missing from the Android page");
+  assert.ok(playHrefAt < tagHrefAt, "Play Store must lead the Android page");
   assert.ok(tagHrefAt < checksumAt, "pinned release URL must precede the checksum note");
   assert.ok(checksumAt < uninstallAt, "sideload checksum note must precede the Local Flow uninstall line");
-
-  const download = htmlBlock(
-    html,
-    /<section class="download-section[\s\S]*?<\/section>/,
-    "download section",
-  );
-  assert.ok(download.includes(PLAY_LISTING), "download section is missing the Google Play link");
-  assert.ok(!download.includes(ANDROID_TAG), "download section should send Android visitors to Play");
 
   const footer = htmlBlock(html, /<footer class="site-footer">[\s\S]*?<\/footer>/, "footer");
   assert.ok(footer.includes(PLAY_LISTING), "footer is missing the Google Play link");
@@ -375,18 +391,11 @@ test("decorative Notes mockup stays out of the heading outline", () => {
 });
 
 test("decorative product frames do not expose focusable controls", () => {
-  const hiddenFrames = [...html.matchAll(/<div class="phone-frame[^>]*aria-hidden="true">([\s\S]*?)<\/div>\s*<p>/g)];
+  const hiddenFrames = [...html.matchAll(/<div class="phone-frame[^>]*aria-hidden="true">([\s\S]*?)<\/div>\s*<p\b/g)];
   assert.ok(hiddenFrames.length >= 2);
   for (const frame of hiddenFrames) {
     assert.doesNotMatch(frame[1], /<(?:button|a|input|select|textarea)\b/);
   }
-});
-
-test("numbered story headings remain in normal flow", () => {
-  assert.match(
-    css,
-    /\.story-number\s*\{[\s\S]*?position:\s*static;[\s\S]*?margin-bottom:\s*24px;/,
-  );
 });
 
 test("display headings clear the fixed menu bar", () => {
@@ -397,7 +406,7 @@ test("display headings clear the fixed menu bar", () => {
   );
   assert.match(
     css,
-    /\.download-copy h2,[\s\S]*?\.guide-hero h1,[\s\S]*?\{[\s\S]*?padding-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);[\s\S]*?scroll-margin-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);/,
+    /\.section-heading h2,[\s\S]*?\.privacy-copy h2,[\s\S]*?\.guide-hero h1,[\s\S]*?\{[\s\S]*?padding-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);[\s\S]*?scroll-margin-top:\s*calc\(var\(--menu-bar-height\) \+ 18px\);/,
   );
 });
 
@@ -483,13 +492,28 @@ test("iPhone screenshot assets preserve full capture dimensions", () => {
   assert.match(html, /iPhone beta captures · August 2026/);
 });
 
-test("walkthrough is labeled and does not autoplay or preload video", () => {
+test("walkthrough loops in the hero frame only when motion is allowed", () => {
   const video = html.match(/<video\b[\s\S]*?<\/video>/)?.[0];
   assert.ok(video);
-  assert.match(video, /controls playsinline preload="none"/);
+  // Silent, inline, and nothing fetched until script decides to play it. No
+  // autoplay attribute: script.js starts it on screen, never under reduced
+  // motion, and pauses it off screen, in a hidden tab, or on Pause motion.
+  assert.match(video, /muted loop playsinline preload="none"/);
+  assert.match(video, /poster="assets\/demo\/iphone-walkthrough-poster\.png"/);
+  assert.match(video, /aria-label="[^"]+"/);
+  assert.match(video, /aria-describedby="walkthrough-description"/);
   assert.doesNotMatch(video, /autoplay/);
   assert.match(video, /kind="captions"/);
   assert.match(html, /not live transcription speed/);
+  assert.match(html, /<details class="walkthrough-description" id="walkthrough-description">/);
+  const hero = htmlBlock(html, /<section class="hero[\s\S]*?<\/section>/, "hero");
+  assert.ok(hero.includes(video), "the walkthrough should play inside the hero iPhone frame");
+  // The still under the video is the walkthrough's last step, so a visitor
+  // who never sees it play still sees where it ends.
+  assert.match(hero, /src="assets\/screenshots\/iphone-inserted\.png"/);
+  assert.match(script, /walkthrough\.play\(\)/);
+  assert.match(script, /walkthrough\.pause\(\)/);
+  assert.match(script, /if \(!motionAllowed\(\) \|\| !walkthroughInView\)/);
   for (const asset of ["iphone-walkthrough.mp4", "iphone-walkthrough-poster.png", "iphone-walkthrough.vtt"]) {
     assert.ok(existsSync(join(siteRoot, "assets/demo", asset)));
   }
@@ -506,7 +530,7 @@ test("iPhone guide leads with TestFlight and keeps source builds secondary", () 
 });
 
 test("public pages resolve local links and media", () => {
-  for (const [route, content] of [["/", html], ["/iphone/", iphoneHtml], ["/iphone/device-setup/", deviceSetupHtml], ["/privacy/", privacyHtml]]) {
+  for (const [route, content] of [["/", html], ["/iphone/", iphoneHtml], ["/iphone/device-setup/", deviceSetupHtml], ["/privacy/", privacyHtml], ["/android/", androidHtml]]) {
     for (const [, value] of content.matchAll(/(?:src|href|poster)="([^"]+)"/g)) {
       const url = new URL(value, `https://vocaphone.vocahq.com${route}`);
       if (url.origin !== "https://vocaphone.vocahq.com") continue;
@@ -519,4 +543,67 @@ test("public pages resolve local links and media", () => {
       }
     }
   }
+});
+
+test("home page says less: under 600 words of main content", () => {
+  const words = mainWordCount(html);
+  assert.ok(words < 600, `main content has ${words} words`);
+  // Four questions, not seven; the rest lives on the guides.
+  assert.equal((html.match(/<details\b/g) || []).length - 1, 4, "expected four FAQs plus the walkthrough text");
+});
+
+test("motion is labelled, pausable, and runs only on screen", () => {
+  const toggle = html.match(/<button class="motion-toggle"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  assert.ok(toggle, "Pause motion button missing");
+  assert.match(toggle, /type="button"/);
+  assert.match(toggle, /aria-pressed="false"/);
+  // Hidden until script runs, so no-JS and reduced-motion visitors never see
+  // a button that does nothing.
+  assert.match(toggle, /\shidden>/);
+  assert.match(toggle, /Pause motion/);
+  assert.match(script, /"Play motion" : "Pause motion"/);
+  assert.match(script, /IntersectionObserver/);
+  assert.match(script, /visibilitychange/);
+  assert.match(script, /if \(!reduceMotion\.matches && "IntersectionObserver" in window\)/);
+  assert.match(css, /\.motion-paused \*,[\s\S]*?animation-play-state:\s*paused !important/);
+
+  // Every looping animation hangs off .is-playing, which script.js adds only
+  // while the block is on screen. Base styles are therefore the final frame.
+  for (const [, selector, body] of css.matchAll(/([^{}]+)\{([^{}]*animation:[^;{}]*infinite[^{}]*)\}/g)) {
+    assert.match(selector, /is-playing/, `infinite animation outside .is-playing: ${selector.trim()}`);
+    assert.ok(body.length > 0);
+  }
+
+  // Each animated illustration is either hidden from assistive tech or
+  // described as one image.
+  for (const [tag] of html.matchAll(/<div class="(?:step-art|route-diagram)[^"]*"[^>]*>/g)) {
+    assert.ok(
+      /aria-hidden="true"/.test(tag) || (/role="img"/.test(tag) && /aria-label="[^"]+"/.test(tag)),
+      `animated visual needs aria-hidden or role="img" with a label: ${tag}`,
+    );
+    assert.match(tag, /data-animate/);
+  }
+});
+
+test("privacy switch and install toggle work without JavaScript", () => {
+  // Both switches start hidden and every panel starts visible, so a visitor
+  // without JavaScript reads both routes and both phones.
+  assert.match(html, /<div class="route-switch" role="group" aria-label="[^"]+" hidden>/);
+  assert.match(html, /<div class="install-switch" role="group" aria-label="[^"]+" hidden>/);
+  for (const panel of ["route-phone", "route-gateway", "install-iphone", "install-android"]) {
+    const tag = html.match(new RegExp(`<[^>]+id="${panel}"[^>]*>`))?.[0];
+    assert.ok(tag, `${panel} missing`);
+    assert.doesNotMatch(tag, /\shidden\b/);
+  }
+  assert.match(html, /data-route="phone" aria-pressed="true"/);
+  assert.match(html, /data-route="gateway" aria-pressed="false"/);
+  assert.match(html, /On this phone:[^"]*Audio stays on this phone/);
+});
+
+test("the Android sideload page is a real, listed route", () => {
+  assert.equal((androidHtml.match(/<h1\b/g) || []).length, 1);
+  assert.match(androidHtml, /<title>Install VocaPhone on Android<\/title>/);
+  assert.match(androidHtml, /rel="canonical" href="https:\/\/vocaphone\.vocahq\.com\/android\/"/);
+  assert.match(sitemap, /<loc>https:\/\/vocaphone\.vocahq\.com\/android\/<\/loc>/);
+  assert.doesNotMatch(androidHtml, /available on F-Droid/i);
 });

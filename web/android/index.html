@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Install VocaPhone from Google Play on Android 13 or newer, or sideload the signed APK and check it against SHA256SUMS.txt."
+    />
+    <meta name="theme-color" content="#f4f1e8" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://vocaphone.vocahq.com/android/" />
+    <meta property="og:title" content="Install VocaPhone on Android" />
+    <meta
+      property="og:description"
+      content="Install VocaPhone from Google Play on Android 13 or newer, or sideload the signed APK and check it against SHA256SUMS.txt."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="VocaPhone" />
+    <meta property="og:url" content="https://vocaphone.vocahq.com/android/" />
+    <meta property="og:image" content="https://vocaphone.vocahq.com/assets/og-image.png" />
+    <meta
+      property="og:image:secure_url"
+      content="https://vocaphone.vocahq.com/assets/og-image.png"
+    />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="VocaPhone on Android and iPhone, on-device first with an optional self-hosted gateway"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Install VocaPhone on Android" />
+    <meta
+      name="twitter:description"
+      content="Install VocaPhone from Google Play on Android 13 or newer, or sideload the signed APK and check it against SHA256SUMS.txt."
+    />
+    <meta name="twitter:image" content="https://vocaphone.vocahq.com/assets/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="VocaPhone on Android and iPhone, on-device first with an optional self-hosted gateway"
+    />
+    <title>Install VocaPhone on Android</title>
+    <link rel="icon" href="../assets/vocaphone-logo.svg" type="image/svg+xml" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="../styles.css" />
+    <script src="../script.js" defer></script>
+  </head>
+  <body class="guide-body">
+    <a class="skip-link" href="#guide-content">Skip to setup</a>
+
+    <header class="menu-bar guide-menu-bar">
+      <a class="brand-link" href="/" aria-label="VocaPhone home">
+        <img src="../assets/vocaphone-logo.svg" alt="" width="32" height="32" />
+        <span>vocaphone</span>
+      </a>
+      <a class="guide-back" href="/">← back to the website</a>
+    </header>
+
+    <main class="guide-main" id="guide-content">
+      <section class="guide-hero dot-field">
+        <div>
+          <span class="section-tag">Android · on Google Play</span>
+          <h1>private voice typing,<br />on your Android phone.</h1>
+          <p>VocaPhone is on Google Play for Android 13 or newer. Prefer an APK? Sideload the signed release instead and check it before you install.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="https://play.google.com/store/apps/details?id=com.vocahq.vocaphone">get it on Google Play ↗</a>
+            <a class="button button-secondary" href="https://github.com/VocaHQ/vocaphone/releases/tag/android/v0.2.9">sideload v0.2.9 ↗</a>
+          </div>
+          <p class="guide-beta-note">Latest: v0.2.9. Install from Google Play, or sideload the signed APK.</p>
+        </div>
+        <figure class="guide-product">
+          <a class="product-screen device-android" href="../assets/screenshots/android-keyboard.jpg">
+            <img src="../assets/screenshots/android-keyboard.jpg" width="576" height="1280" fetchpriority="high" alt="Real VocaPhone Android screenshot showing the keyboard listening in a browser notepad" />
+            <i class="device-hole" aria-hidden="true"></i>
+            <span class="screen-zoom" aria-hidden="true"></span>
+          </a>
+          <figcaption>Real Android app screenshot</figcaption>
+        </figure>
+      </section>
+
+      <section class="guide-content" id="sideload" aria-labelledby="sideload-title">
+        <div class="guide-intro">
+          <span class="section-tag">sideload the APK</span>
+          <h2 id="sideload-title">Four steps, one checksum.</h2>
+          <p>Google Play is the simplest route. The APK is for people who would rather install it themselves.</p>
+        </div>
+        <ol class="guide-steps">
+          <li class="guide-step">
+            <span>01</span>
+            <div>
+              <h3>Download the APK</h3>
+              <p>Download <code>vocaphone.apk</code> from the <a href="https://github.com/VocaHQ/vocaphone/releases/tag/android/v0.2.9">android/v0.2.9 release ↗</a>.</p>
+            </div>
+          </li>
+          <li class="guide-step">
+            <span>02</span>
+            <div>
+              <h3>Verify it</h3>
+              <p>Check it against the <code>SHA256SUMS.txt</code> included in the same release.</p>
+              <pre tabindex="0"><code>sha256sum -c SHA256SUMS.txt          # Linux
+shasum -a 256 -c SHA256SUMS.txt      # macOS</code></pre>
+              <p>The checksum detects a damaged or changed download. It does not change how Play Protect treats apps installed outside an app store.</p>
+            </div>
+          </li>
+          <li class="guide-step">
+            <span>03</span>
+            <div>
+              <h3>Remove Local Flow</h3>
+              <p>Uninstall <code>io.github.mrsunglasses.localflow</code> first if that older Local Flow build is still installed.</p>
+            </div>
+          </li>
+          <li class="guide-step">
+            <span>04</span>
+            <div>
+              <h3>Set up the keyboard</h3>
+              <p>Enable VocaPhone in Android's keyboard settings, grant microphone (and notifications if asked), then download an on-device speech-to-text model.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </main>
+
+    <footer class="guide-footer">
+      <a class="brand-link" href="/">
+        <img src="../assets/vocaphone-logo.svg" alt="" width="34" height="34" />
+        <span>vocaphone</span>
+      </a>
+      <span>open source · private by design · gateway optional</span>
+    </footer>
+  </body>
+</html>

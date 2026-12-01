@@ -206,44 +206,6 @@ if (navTargets.length && "IntersectionObserver" in window) {
   navTargets.forEach((entry) => sectionObserver.observe(entry.section));
 }
 
-// Count the hero figures up once they are on screen. The final value is
-// already in the markup, so this only ever replaces a number with itself.
-const counters = [...document.querySelectorAll("[data-count-to]")];
-if (counters.length) {
-  const runCount = (node) => {
-    const target = Number(node.dataset.countTo);
-    if (!Number.isFinite(target) || reduceMotion.matches) {
-      node.textContent = String(node.dataset.countTo);
-      return;
-    }
-    const duration = 1100;
-    const started = performance.now();
-    const step = (now) => {
-      const progress = Math.min(1, (now - started) / duration);
-      const eased = 1 - (1 - progress) ** 3;
-      node.textContent = String(Math.round(target * eased));
-      if (progress < 1) window.requestAnimationFrame(step);
-    };
-    window.requestAnimationFrame(step);
-  };
-
-  if (!("IntersectionObserver" in window)) {
-    counters.forEach((node) => runCount(node));
-  } else {
-    const countObserver = new IntersectionObserver(
-      (entries, observer) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          runCount(entry.target);
-          observer.unobserve(entry.target);
-        });
-      },
-      { threshold: 0.6 },
-    );
-    counters.forEach((node) => countObserver.observe(node));
-  }
-}
-
 // A few degrees of pointer parallax on the hero devices. Pointer-driven only,
 // so touch and keyboard users see the frames sitting still.
 const tiltNode = document.querySelector("[data-tilt]");
@@ -265,3 +227,111 @@ if (tiltNode && window.matchMedia("(hover: hover) and (pointer: fine)").matches)
   tiltNode.addEventListener("pointerleave", resetTilt);
   reduceMotion.addEventListener("change", resetTilt);
 }
+
+// Motion. The markup and base CSS are the final frame, so visitors without
+// JavaScript, or who asked for reduced motion, read a finished still. Loops
+// run only under .is-playing, which is added while a block is on screen and
+// the tab is visible. "Pause motion" freezes every loop and the walkthrough.
+const root = document.documentElement;
+const motionToggle = document.querySelector("[data-motion-toggle]");
+const motionLabel = document.querySelector("[data-motion-label]");
+const animatedNodes = [...document.querySelectorAll("[data-animate]")];
+const walkthrough = document.querySelector("[data-walkthrough]");
+const walkthroughFrame = document.querySelector("#walkthrough");
+let motionPaused = false;
+let walkthroughInView = false;
+
+const motionAllowed = () => !reduceMotion.matches && !document.hidden;
+
+function syncWalkthrough() {
+  if (!walkthrough) return;
+  if (!motionAllowed() || !walkthroughInView) {
+    walkthrough.pause();
+    if (reduceMotion.matches) walkthrough.classList.remove("is-shown");
+    return;
+  }
+  if (motionPaused) {
+    walkthrough.pause();
+    return;
+  }
+  // play() can be refused (data saver, low-power mode). The still capture
+  // underneath stays visible, because the video only shows once it plays.
+  walkthrough.play()?.catch(() => walkthrough.classList.remove("is-shown"));
+}
+
+function syncMotion() {
+  root.classList.toggle("motion-paused", motionPaused);
+  animatedNodes.forEach((node) => {
+    node.classList.toggle("is-playing", motionAllowed() && node.dataset.inView === "true");
+  });
+  syncWalkthrough();
+}
+
+if (!reduceMotion.matches && "IntersectionObserver" in window) {
+  if (motionToggle) motionToggle.hidden = false;
+  walkthrough?.addEventListener("playing", () => walkthrough.classList.add("is-shown"));
+
+  const viewObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.target === walkthroughFrame) {
+          walkthroughInView = entry.isIntersecting;
+        } else {
+          entry.target.dataset.inView = String(entry.isIntersecting);
+        }
+      });
+      syncMotion();
+    },
+    { threshold: 0.2 },
+  );
+  [walkthroughFrame, ...animatedNodes].forEach((node) => node && viewObserver.observe(node));
+
+  document.addEventListener("visibilitychange", syncMotion);
+  reduceMotion.addEventListener?.("change", syncMotion);
+}
+
+motionToggle?.addEventListener("click", () => {
+  motionPaused = !motionPaused;
+  motionToggle.setAttribute("aria-pressed", String(motionPaused));
+  if (motionLabel) motionLabel.textContent = motionPaused ? "Play motion" : "Pause motion";
+  syncMotion();
+});
+
+// Two-button switches: where speech-to-text runs, and which phone to install
+// on. Without JavaScript the switch stays hidden and every panel shows.
+function setupSwitch({ group, button, panel, container, initial }) {
+  const controls = document.querySelector(group);
+  const panels = [...document.querySelectorAll(`[${panel}]`)];
+  if (!controls || !panels.length) return;
+  const select = (value) => {
+    controls.querySelectorAll(`[${button}]`).forEach((node) => {
+      node.setAttribute("aria-pressed", String(node.getAttribute(button) === value));
+    });
+    panels.forEach((node) => {
+      node.hidden = node.getAttribute(panel) !== value;
+    });
+  };
+  controls.hidden = false;
+  document.querySelector(container)?.classList.add("is-switched");
+  select(initial);
+  controls.addEventListener("click", (event) => {
+    const target = event.target.closest(`[${button}]`);
+    if (target) select(target.getAttribute(button));
+  });
+}
+
+setupSwitch({
+  group: ".route-switch",
+  button: "data-route",
+  panel: "data-route-panel",
+  container: ".route-panels",
+  initial: "phone",
+});
+
+setupSwitch({
+  group: ".install-switch",
+  button: "data-install",
+  panel: "data-install-pane",
+  container: ".install-panes",
+  initial: /iPhone|iPad|iPod/.test(navigator.userAgent) ? "iphone" : "android",
+});
