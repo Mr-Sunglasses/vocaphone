@@ -44,9 +44,9 @@ jobs:
     # matter run when the author marks the pull request ready.
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: macos-15
-    # Twenty for the build and unit tests, and room for the model tests when a
-    # change calls for them.
-    timeout-minutes: 45
+    # The build and unit tests take 10 to 15 minutes and the model tests up to
+    # 25 more on a busy macOS runner, so 45 minutes cancelled passing runs.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
