@@ -22,7 +22,10 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    model's 软件. Every route and every style, `RAW` included: it is a choice
  *    of writing system, not an edit.
  * 3. Repair — the one stage allowed to change the words, and only when the user
- *    has left Clean up speech on. It runs before styling because it is what
+ *    has left Clean up speech on. First, spoken self-corrections of the same
+ *    kind ("Tuesday, um, no, Wednesday" → "Wednesday"; [SpokenCorrections]),
+ *    in English: before repair, whose filler removal takes the commas that
+ *    set the cue off. It runs before styling because it is what
  *    puts the sentence boundaries *there*: styling capitalizes and terminates
  *    around boundaries, and cannot find one that is missing. Never for `RAW`,
  *    which promises the model's own output. In English it also joins a
@@ -119,7 +122,8 @@ object DictatedTranscript {
             SpokenPunctuation.Dictation(cleaned, emptyList())
         }
         val dictated = dictation.text
-        fun repair(line: String): String = TranscriptRepair.apply(line, language, pauseStops)
+        fun repair(line: String): String =
+            TranscriptRepair.apply(SpokenCorrections.resolve(line, language, isDictionaryWord), language, pauseStops)
         val repaired = when {
             !repairSpeech || style == WritingStyle.RAW -> dictated
             spokenPunctuation -> SpokenPunctuation.eachLine(dictated, ::repair)

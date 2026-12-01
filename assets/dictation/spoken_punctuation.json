@@ -1,5 +1,5 @@
 {
-  "about": "matrix: every spoken mark in every position, style (Raw excluded) and Clean up speech setting, through the funnel; the named mark must follow the word exactly, then a space, a line break or the end. insertionFit follows a finished transcript (formal style, the setting on) through TextInsertion with keepsEdgeBreaks and the insertion fit of an English transcript in a field of the named kind. insertion follows a finished transcript (formal style, the setting on) into the field through TextInsertion with keepsEdgeBreaks, before and after being the text around the cursor. SpokenPunctuation on both ports: SpokenPunctuationTests.swift and SpokenPunctuationTest.kt read every case. apply is the stage on its own; funnel is DictatedTranscript.finished with the setting on, Clean up speech on, language en unless the case names one. Newline-command cases from VocaMac's StructuralCommandProseTests; mark cases from its EditMergeTests, plus the phone's own.",
+  "about": "emoji is the funnel with Spoken punctuation and spoken emoji both on. matrix: every spoken mark in every position, style (Raw excluded) and Clean up speech setting, through the funnel; the named mark must follow the word exactly, then a space, a line break or the end. insertionFit follows a finished transcript (formal style, the setting on) through TextInsertion with keepsEdgeBreaks and the insertion fit of an English transcript in a field of the named kind. insertion follows a finished transcript (formal style, the setting on) into the field through TextInsertion with keepsEdgeBreaks, before and after being the text around the cursor. SpokenPunctuation on both ports: SpokenPunctuationTests.swift and SpokenPunctuationTest.kt read every case. apply is the stage on its own; funnel is DictatedTranscript.finished with the setting on, Clean up speech on, language en unless the case names one. Newline-command cases from VocaMac's StructuralCommandProseTests; mark cases from its EditMergeTests, plus the phone's own.",
   "apply": [
     {"text": "hi dana comma thanks for the update", "expected": "hi dana, thanks for the update"},
     {"text": "I need milk comma eggs comma and bread period", "expected": "I need milk, eggs, and bread."},
@@ -92,6 +92,7 @@
     {"text": "Dear Sam comma new line thanks", "style": "excited", "expected": "Dear Sam,\nThanks!"},
     {"text": "hello um comma there", "style": "formal", "expected": "Hello, there."},
     {"text": "we comma we should ship", "style": "formal", "expected": "We should ship."},
+    {"text": "let's meet Monday comma sorry comma Tuesday", "style": "formal", "expected": "Let's meet Tuesday."},
     {"text": "I I comma think so", "style": "formal", "expected": "I, think so."},
     {"text": "is it ready new line", "style": "formal", "expected": "Is it ready?\n"},
     {"text": "is it ready new line thanks", "style": "formal", "expected": "Is it ready?\nThanks."},
@@ -121,6 +122,12 @@
     {"text": "hello new line", "field": "singleLine", "before": "", "after": "", "expected": "Hello"},
     {"text": "new paragraph", "field": "singleLine", "before": "Dear Sam,", "after": "", "expected": ""},
     {"text": "new paragraph", "field": "multiLine", "before": "Dear Sam,", "after": "", "expected": "\n\n"}
+  ],
+  "emoji": [
+    {"text": "crying emoji new paragraph fire emoji", "style": "formal", "expected": "😭\n\n🔥"},
+    {"text": "crying emoji new line", "style": "formal", "expected": "😭\n"},
+    {"text": "that is it period fire emoji new line see you", "style": "formal", "expected": "That is it. 🔥.\nSee you."},
+    {"text": "crying emoji comma fire emoji", "style": "formal", "expected": "😭 🔥"}
   ],
   "matrix": {
     "word": "left",

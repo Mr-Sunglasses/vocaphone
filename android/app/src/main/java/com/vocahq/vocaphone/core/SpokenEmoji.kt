@@ -140,7 +140,9 @@ object SpokenEmoji {
         // Thai and Lao end a sentence with nothing at all, so there is no mark
         // to drop and an empty terminator would match every tail.
         if (punctuation.terminator.isEmpty()) return tail
-        return if (tail.trim() == punctuation.terminator) "" else tail
+        // A line break after the glyph is layout the user dictated ("crying
+        // emoji new line"): the terminator goes, the break stays.
+        return if (tail.trim() == punctuation.terminator) tail.filter { it == '\n' } else tail
     }
 
     private class Descriptor(val glyph: String, val start: Int)
@@ -168,7 +170,11 @@ object SpokenEmoji {
         val onlyMarks = between.all {
             it.isWhitespace() || it in SentencePunctuation.UNIVERSAL_MARKS
         }
-        return if (onlyMarks) " " else between
+        if (!onlyMarks) return between
+        // Line breaks between two glyphs are layout, not a pause: "crying
+        // emoji new paragraph fire emoji" keeps its blank line.
+        val breaks = between.filter { it == '\n' }
+        return breaks.ifEmpty { " " }
     }
 
     /**

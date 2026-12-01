@@ -174,6 +174,25 @@ class SpokenPunctuationTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** With spoken emoji on as well, a dictated break survives the emoji stage, between two glyphs and after the last one. */
+    @Test
+    fun `with spoken emoji`() {
+        val cases = FinishingFixtures.cases("spoken_punctuation.json", "emoji")
+        assertTrue(cases.isNotEmpty())
+        for (case in cases) {
+            val text = case.getString("text")
+            val finished = DictatedTranscript.finished(
+                text,
+                style = style(case.getString("style")),
+                language = "en",
+                repairSpeech = true,
+                spokenPunctuation = true,
+                spokenEmoji = true,
+            )
+            assertEquals(text, case.getString("expected"), finished)
+        }
+    }
+
     /** Off, the names stay words: the setting is what turns them into marks. */
     @Test
     fun `off by default`() {

@@ -143,7 +143,9 @@ enum SpokenEmoji {
         guard !punctuation.terminator.isEmpty,
               tail.trimmingCharacters(in: .whitespacesAndNewlines) == punctuation.terminator
         else { return tail }
-        return ""
+        // A line break after the glyph is layout the user dictated ("crying
+        // emoji new line"): the terminator goes, the break stays.
+        return String(tail.filter { $0 == "\n" })
     }
 
     /// What to put between two glyphs this stage produced, given the text that
@@ -166,7 +168,10 @@ enum SpokenEmoji {
         guard !between.isEmpty,
               between.allSatisfy({ $0.isWhitespace || SentencePunctuation.universalMarks.contains($0) })
         else { return between }
-        return " "
+        // Line breaks between two glyphs are layout, not a pause: "crying
+        // emoji new paragraph fire emoji" keeps its blank line.
+        let breaks = String(between.filter { $0 == "\n" })
+        return breaks.isEmpty ? " " : breaks
     }
 
     /// The contiguous joiner-connected words immediately before the trigger,

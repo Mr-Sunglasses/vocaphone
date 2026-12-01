@@ -151,6 +151,22 @@ struct SpokenPunctuationTests {
         #expect(failures.isEmpty, "\(failures.joined(separator: "\n"))")
     }
 
+    /// With spoken emoji on as well, a dictated break survives the emoji
+    /// stage, between two glyphs and after the last one.
+    @Test func withSpokenEmoji() {
+        let cases = FinishingFixtures.cases("spoken_punctuation.json", "emoji")
+        #expect(!cases.isEmpty)
+        for c in cases {
+            let text = c["text"] as! String
+            let finished = DictatedTranscript.finished(
+                text, style: WritingStyle(rawValue: c["style"] as! String)!, language: "en", repairSpeech: true,
+                spokenPunctuation: true, numbersAsDigits: false, spokenEmoji: true, snippets: [], vocabulary: [],
+                replacements: []
+            )
+            #expect(finished == c["expected"] as! String, "\(text)")
+        }
+    }
+
     /// Off, the names stay words: the setting is what turns them into marks.
     @Test func offByDefault() {
         #expect(KeyboardDefaults.spokenPunctuation == false)

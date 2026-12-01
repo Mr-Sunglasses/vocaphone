@@ -23,7 +23,10 @@ import Foundation
 ///    user has left Clean up speech on. It runs before styling because it is
 ///    what puts the sentence boundaries *there*: styling capitalizes and
 ///    terminates around boundaries, and cannot find one that is missing.
-///    Never for `raw`, which promises the model's own output. In English it
+///    Never for `raw`, which promises the model's own output. First, spoken
+///    self-corrections of the same kind ("Tuesday, um, no, Wednesday" →
+///    "Wednesday"; `SpokenCorrections`), in English: before repair, whose
+///    filler removal takes the commas that set the cue off. In English it
 ///    also joins a sentence split at a thinking pause (``FalseStopRepair``,
 ///    step 3b), unless `pauseStopRepair` is off; the user's own words keep
 ///    their capital there.
@@ -126,7 +129,11 @@ enum DictatedTranscript {
             : (text: cleaned, marks: [])
         let dictated = dictation.text
         func repair(_ line: String) -> String {
-            TranscriptRepair.apply(line, language: language, pauseStops: pauseStops)
+            TranscriptRepair.apply(
+                SpokenCorrections.resolve(line, language: language, isDictionaryWord: isDictionaryWord),
+                language: language,
+                pauseStops: pauseStops
+            )
         }
         let repaired = repairSpeech && style != .raw
             ? (spokenPunctuation ? SpokenPunctuation.eachLine(dictated, repair) : repair(dictated))
