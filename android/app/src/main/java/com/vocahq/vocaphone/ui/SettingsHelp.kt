@@ -60,8 +60,9 @@ internal object SettingsHelp {
             "Transcribe while recording listens for pauses with a speech detector on " +
                 "this phone and transcribes what you have said so far before you tap " +
                 "Stop, so there is less to wait for afterwards. The quiet after your " +
-                "last word is left out. The audio stays in memory and is never kept " +
-                "or sent anywhere. Off by default.",
+                "last word is left out. This extra work reads the audio in memory and " +
+                "sends nothing anywhere; the recording itself is kept and deleted " +
+                "exactly as described under What is kept. Off by default.",
         ),
     )
 

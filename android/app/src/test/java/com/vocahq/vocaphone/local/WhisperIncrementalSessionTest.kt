@@ -176,6 +176,18 @@ class WhisperIncrementalSessionTest {
     }
 
     @Test
+    fun `a short reply said over the start cue is never called silence`() {
+        // "Bye" under the tone, too short for the detector, then a quiet room.
+        val result = withSession(decode = Decoder { "Bye." }::decode) { session ->
+            frames(tone(0.2, amplitude = 0.02f) + room(0.1)).forEach { assertTrue(session.offer(it, underCue = true)) }
+            session.offerAll(room(1.5))
+            session.finish()
+        }
+        assertEquals(HallucinationGuard.Speech.CONFIRMED, result.speech)
+        assertEquals("Bye.", HallucinationGuard.filter(result.transcription.text, result.speech, "en"))
+    }
+
+    @Test
     fun `the start cue is heard as silence by the detector`() {
         val detector = LoudnessSpeechDetector()
         withSession(detector = detector, decode = Decoder()::decode) { session ->

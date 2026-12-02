@@ -144,11 +144,15 @@ internal class WhisperIncrementalSession(
         private fun take(frame: Frame) {
             val incoming = FloatArray(frame.samples.size) { frame.samples[it] / 32_768f }
             append(incoming)
+            // The silence evidence covers every frame, the cue's included: a
+            // short reply said over the tone is decoded, so it must not be
+            // judged on the audio after it alone. An audible cue therefore
+            // never reads as near silence, and the guard leaves it alone.
+            levels.append(incoming)
             if (frame.underCue) {
                 cueSamples += incoming.size
             } else {
                 for (value in incoming) runningLevel.append(value)
-                levels.append(incoming)
             }
             // The tone is the app's, not the speaker's: the detector hears
             // silence in its place, so the regions stay in recording samples.
