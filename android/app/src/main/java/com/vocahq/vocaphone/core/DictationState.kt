@@ -33,6 +33,17 @@ enum class DictationPhase {
 
     val holdsMicrophone: Boolean
         get() = this == LISTENING || this == FINALIZING
+
+    /**
+     * Whether the screen the dictation is on stays awake (#403). The whole
+     * busy stretch, not only listening: a screen that sleeps while the
+     * transcript is on its way locks the phone, and the keyboard's field goes
+     * with it, so the words land in History instead of where they were meant
+     * to go. Recording is capped by the length limit, so this cannot hold the
+     * screen on indefinitely.
+     */
+    val keepsScreenOn: Boolean
+        get() = isBusy
 }
 
 /** Permissions the user has to repair before dictation can run again. */

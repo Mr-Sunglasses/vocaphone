@@ -13,6 +13,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Normal permission. Dictation start/stop haptic uses Vibrator. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!--
+      Normal permission. A partial wake lock, held only while a dictation is
+      busy, so a screen that turns off mid-dictation does not suspend the
+      transcription of what was already said.
+    -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

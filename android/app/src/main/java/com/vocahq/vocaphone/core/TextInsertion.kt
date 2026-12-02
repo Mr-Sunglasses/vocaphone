@@ -175,6 +175,19 @@ object TextInsertion {
     }
 
     /**
+     * Whether a write is really in the field, read back after `ACTION_SET_TEXT`
+     * reported success. Some editors accept the action and drop the text
+     * (WhatsApp on Samsung, #476), so the action's answer alone is not proof.
+     * [fieldNow] is the field as [fieldContents] reads it, placeholder already
+     * removed. Spacing the editor trims is not a failure; the words are.
+     */
+    fun landed(fieldNow: String, inserted: String): Boolean {
+        val words = inserted.trim()
+        if (words.isEmpty()) return true
+        return fieldNow.contains(words)
+    }
+
+    /**
      * Removes a previous insertion, but only when the exact transcript still sits
      * where it was written. If the user or the app has since edited that text,
      * returns `null` so Undo is disabled rather than destroying their edit.

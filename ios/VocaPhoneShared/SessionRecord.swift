@@ -58,6 +58,19 @@ enum SessionState: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Whether vocaphone keeps the screen awake while a session is in this
+    /// state (#403): recording and the wait for its transcript. Only the app's
+    /// own screen can do this, and only while it is in front; a dictation
+    /// handed off from the keyboard records in the background either way.
+    var keepsScreenOn: Bool {
+        switch self {
+        case .recording, .finalizing, .uploading, .transcribing:
+            true
+        default:
+            false
+        }
+    }
+
     /// States that can still write a session record or its live sidecars.
     /// Deletion must not race one of these writers and claim the files are gone.
     var hasActiveWriter: Bool {

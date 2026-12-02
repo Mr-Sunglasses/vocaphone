@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bubble's Copy chip: the mic button's colour, as a pill rather than a circle. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/brand_dark" />
+    <corners android:radius="24dp" />
+</shape>

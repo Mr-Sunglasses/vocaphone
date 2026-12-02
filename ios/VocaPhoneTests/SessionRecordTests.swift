@@ -9,6 +9,15 @@ struct SessionRecordTests {
         #expect(record.revision == 1)
     }
 
+    /// #403: the app keeps the screen awake for recording and the wait for
+    /// its transcript, and lets it sleep for everything else.
+    @Test func onlyABusySessionKeepsTheScreenOn() {
+        let busy: Set<SessionState> = [.recording, .finalizing, .uploading, .transcribing]
+        for state in SessionState.allCases {
+            #expect(state.keepsScreenOn == busy.contains(state), "\(state)")
+        }
+    }
+
     @Test func invalidTransitionIsRejected() {
         var record = SessionRecord()
         #expect(throws: SessionTransitionError.invalid(from: .idle, to: .readyToInsert)) {

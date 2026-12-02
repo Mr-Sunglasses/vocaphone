@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
@@ -375,16 +376,20 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
                 }
                 restoreCursor(node, plan.cursor)
 
-                val report = InsertionReport(
-                    outcome = InsertionOutcome.INSERTED,
-                    applied = AppliedInsertion(
-                        packageName = node.packageName?.toString(),
-                        insertionStart = plan.insertionStart,
-                        inserted = plan.inserted,
-                    ),
+                val applied = AppliedInsertion(
+                    packageName = node.packageName?.toString(),
+                    insertionStart = plan.insertionStart,
+                    inserted = plan.inserted,
                 )
-                lastApplied = report.applied
-                report
+                if (!confirmLanded(node, plan.inserted)) {
+                    // Kept as the undo candidate, in case the words did land
+                    // where this read could not see them: Undo still checks
+                    // the exact text before removing anything.
+                    android.util.Log.d("VocaPhone", "insert unconfirmed: pkg=${node.packageName}")
+                    return@withContext InsertionReport(InsertionOutcome.UNCONFIRMED, applied)
+                }
+                lastApplied = applied
+                InsertionReport(InsertionOutcome.INSERTED, applied)
             } finally {
                 node.recycleCompat()
             }
@@ -422,6 +427,25 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
             }
         }
 
+    /**
+     * Reads the field back after a write the editor said it accepted (#476).
+     * Some editors take a moment to publish their new text, so a miss is
+     * read once more after a short wait before it counts.
+     */
+    private suspend fun confirmLanded(node: AccessibilityNodeInfo, inserted: String): Boolean {
+        repeat(CONFIRM_READS) { attempt ->
+            if (attempt > 0) delay(CONFIRM_RETRY_MILLIS)
+            if (!node.refresh()) return@repeat
+            val now = TextInsertion.fieldContents(
+                text = node.text?.toString(),
+                showingHintText = node.isShowingHintText,
+                hintText = node.hintText?.toString(),
+            )
+            if (TextInsertion.landed(now, inserted)) return true
+        }
+        return false
+    }
+
     private fun restoreCursor(node: AccessibilityNodeInfo, position: Int) {
         val selection = Bundle().apply {
             putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, position)
@@ -434,6 +458,12 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked ?: false
 
     private companion object {
+        /** Reads of the field after a write before it counts as not landed. */
+        const val CONFIRM_READS = 2
+
+        /** Long enough for an editor to publish what it was just given. */
+        const val CONFIRM_RETRY_MILLIS = 250L
+
         /**
          * Everything that can mean "the field under the cursor may have
          * changed". Mirrored in `accessibility_service_config.xml` for the

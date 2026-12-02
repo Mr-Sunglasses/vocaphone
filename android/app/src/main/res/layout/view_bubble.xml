@@ -39,6 +39,27 @@
         android:visibility="gone" />
 
     <!--
+      Shown only when a transcript could not be confirmed in the field (or
+      automatic insertion is off). Copies on a tap, never by itself.
+    -->
+    <TextView
+        android:id="@+id/bubble_copy"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_bubble_chip"
+        android:contentDescription="@string/bubble_copy_description"
+        android:gravity="center"
+        android:minWidth="48dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="@string/bubble_copy"
+        android:textColor="@color/on_surface_dark"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!--
       48 dp targets, the platform minimum. The glyphs stay their old size
       through the padding; at 36 dp with a 2 dp gap, Finish and Cancel were
       easy to swap by accident.
