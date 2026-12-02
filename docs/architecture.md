@@ -371,6 +371,12 @@ An audio interruption — a call, Siri — clears the window like any other audi
 failure. When it ends with iOS's `shouldResume` option, the app re-arms the
 window, in the background too, but only if standby or a dictation was running
 when the interruption began; without `shouldResume` it stays off.
+When the window will come back by itself, the Live Activity is kept through the
+interruption and says "Waiting for the microphone" instead of ending: ActivityKit
+starts a Live Activity only for an app in the foreground, so one ended during
+the call could not be requested again when standby re-armed in the background,
+and iOS showed its generic microphone in the Dynamic Island instead. Re-arming
+takes the kept activity over; if standby does not come back, it ends then.
 
 Persisting `inserting` before touching the document intentionally favors
 avoiding duplicate text if the extension terminates at the worst moment. A

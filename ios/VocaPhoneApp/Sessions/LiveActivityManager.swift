@@ -22,6 +22,9 @@ final class LiveActivityManager: @unchecked Sendable {
     private var recordingStartedAt: Date?
     private var standbyExpiresAt: Date?
     private var standbyRequested = false
+    /// The activity is being kept through an audio interruption that standby
+    /// is expected to come back from. See ``LiveActivityInterruptionPolicy``.
+    private var holdingForInterruption = false
     private var transitionGeneration = 0
     private var pendingStandbyTask: Task<Void, Never>?
     private var pendingEndTask: Task<Void, Never>?
@@ -85,6 +88,7 @@ final class LiveActivityManager: @unchecked Sendable {
     /// processed, remember the request and return to Ready after it finishes.
     func startStandby(expiresAt: Date) {
         isAppExiting = false
+        holdingForInterruption = false
         standbyRequested = true
         standbyExpiresAt = expiresAt
         guard activeSessionID == nil else { return }
@@ -146,6 +150,7 @@ final class LiveActivityManager: @unchecked Sendable {
     /// Removes the standby Live Activity when Quick Dictation releases the
     /// microphone. An active recording keeps its own activity until completion.
     func stopStandby() {
+        holdingForInterruption = false
         standbyRequested = false
         standbyExpiresAt = nil
         pendingStandbyTask?.cancel()
@@ -171,6 +176,7 @@ final class LiveActivityManager: @unchecked Sendable {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
         isAppExiting = false
+        holdingForInterruption = false
         standbyRequested = false
         standbyExpiresAt = nil
         activeSessionID = sessionID.uuidString
@@ -189,6 +195,57 @@ final class LiveActivityManager: @unchecked Sendable {
         DiagnosticLog.record(
             .liveActivityStarted,
             metadata: .phase(.recording)
+        )
+    }
+
+    /// The audio session was taken by a call, Siri or an alarm, and standby is
+    /// expected back when it ends. Keeps the activity on screen, saying so,
+    /// instead of ending it: after the call standby re-arms in the background,
+    /// where an ended activity cannot be requested again. A dictation that was
+    /// cut short keeps its own card until it finishes, then waits the same way.
+    ///
+    /// Called in place of ``stopStandby()``. Anything that settles the window
+    /// (standby re-arming, a new session, the user pausing or switching it off)
+    /// ends the hold; ``releaseInterruptionHold()`` ends it when standby is not
+    /// coming back after all.
+    func holdThroughInterruption() {
+        guard standbyRequested || activeSessionID != nil else { return }
+        holdingForInterruption = true
+        guard activeSessionID == nil else { return }
+
+        standbyRequested = false
+        beginTransition()
+        present(state: Self.waitingState, staleDate: standbyExpiresAt)
+    }
+
+    /// The interruption ended and standby did not come back: the kept activity
+    /// goes, as it would have when the interruption began.
+    func releaseInterruptionHold() {
+        guard holdingForInterruption else { return }
+        holdingForInterruption = false
+        guard !standbyRequested, activeSessionID == nil else { return }
+
+        standbyExpiresAt = nil
+        beginTransition()
+        endAll(
+            state: VocaPhoneActivityAttributes.ContentState(
+                status: "Quick Dictation off",
+                canFinish: false,
+                phase: .finished
+            ),
+            dismissalPolicy: .immediate
+        )
+        DiagnosticLog.record(
+            .liveActivityEnded,
+            metadata: .reason(.quickDictationOff)
+        )
+    }
+
+    private static var waitingState: VocaPhoneActivityAttributes.ContentState {
+        VocaPhoneActivityAttributes.ContentState(
+            status: LiveActivityInterruptionPolicy.waitingStatus,
+            canFinish: false,
+            phase: .standby
         )
     }
 
@@ -227,7 +284,30 @@ final class LiveActivityManager: @unchecked Sendable {
             metadata: .reason(.sessionFinished)
         )
 
-        guard standbyRequested, let standbyExpiresAt, standbyExpiresAt > Date() else {
+        let standbyLive = standbyRequested && (standbyExpiresAt.map { $0 > Date() } ?? false)
+        let next = LiveActivityInterruptionPolicy.afterSession(
+            standbyLive: standbyLive,
+            holdingForInterruption: holdingForInterruption
+        )
+        if next == .waitForMicrophone {
+            // Cut short by a call that has not ended. The transcript's card
+            // shows for a moment, then the activity waits with the window.
+            present(state: finishedState, staleDate: nil)
+            let generation = transitionGeneration
+            pendingStandbyTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(max(seconds, 0)))
+                guard let self, !Task.isCancelled,
+                      self.transitionGeneration == generation,
+                      self.holdingForInterruption,
+                      self.activeSessionID == nil
+                else { return }
+                self.pendingStandbyTask = nil
+                self.beginTransition()
+                self.present(state: Self.waitingState, staleDate: self.standbyExpiresAt)
+            }
+            return
+        }
+        guard next == .returnToStandby, let standbyExpiresAt else {
             scheduleEndAll(
                 state: finishedState,
                 dismissalPolicy: seconds > 0
@@ -286,7 +366,7 @@ final class LiveActivityManager: @unchecked Sendable {
     /// manager knows: an activity this process is itself driving is not an
     /// orphan, and neither is a standby one that was deliberately armed.
     func discardOrphanedActivities() {
-        guard activeSessionID == nil, !standbyRequested else { return }
+        guard activeSessionID == nil, !standbyRequested, !holdingForInterruption else { return }
         let orphans = Activity<VocaPhoneActivityAttributes>.activities
         guard !orphans.isEmpty else { return }
 
@@ -474,8 +554,13 @@ final class LiveActivityManager: @unchecked Sendable {
             guard !Task.isCancelled, let self else { return }
             self.pendingEndTask = nil
             self.pendingEnd = nil
-            // A standby that re-armed, or a session that started, has taken it.
-            guard !self.standbyRequested, self.activeSessionID == nil else { return }
+            // A standby that re-armed, a session that started, or an
+            // interruption being waited out has taken it.
+            guard LiveActivityInterruptionPolicy.deferredEndProceeds(
+                standbyRequested: self.standbyRequested,
+                sessionActive: self.activeSessionID != nil,
+                holdingForInterruption: self.holdingForInterruption
+            ) else { return }
             self.endAll(state: state, dismissalPolicy: dismissalPolicy)
         }
     }
@@ -486,7 +571,11 @@ final class LiveActivityManager: @unchecked Sendable {
         pendingEndTask?.cancel()
         pendingEndTask = nil
         pendingEnd = nil
-        guard !standbyRequested, activeSessionID == nil else { return }
+        guard LiveActivityInterruptionPolicy.deferredEndProceeds(
+            standbyRequested: standbyRequested,
+            sessionActive: activeSessionID != nil,
+            holdingForInterruption: holdingForInterruption
+        ) else { return }
         endAll(state: pending.state, dismissalPolicy: pending.dismissalPolicy)
     }
 
@@ -521,6 +610,7 @@ final class LiveActivityManager: @unchecked Sendable {
     private func endBeforeProcessExit(reason: String) {
         guard !isAppExiting else { return }
         isAppExiting = true
+        holdingForInterruption = false
         standbyRequested = false
         standbyExpiresAt = nil
         activeSessionID = nil

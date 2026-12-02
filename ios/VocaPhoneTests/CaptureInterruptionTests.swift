@@ -133,4 +133,140 @@ struct CaptureInterruptionTests {
         // handed zeros without an interruption.
         #expect(quiet.contains("another app"))
     }
+
+    // MARK: - The Live Activity through a call
+
+    /// The reported bug: standby armed, a call comes and goes, and the island
+    /// shows iOS's generic microphone instead of vocaphone. The activity had
+    /// been ended when the call began and could not be requested again from
+    /// the background. It is now kept whenever standby will come back.
+    @Test func theActivityIsKeptThroughACallStandbyWillComeBackFrom() {
+        #expect(LiveActivityInterruptionPolicy.holdsActivity(quickDictationArmable: true, wasRunning: true))
+    }
+
+    /// Nothing will re-arm, so nothing is worth keeping: it ends as before.
+    @Test func theActivityEndsWhenStandbyWillNotComeBack() {
+        #expect(!LiveActivityInterruptionPolicy.holdsActivity(quickDictationArmable: false, wasRunning: true))
+        #expect(!LiveActivityInterruptionPolicy.holdsActivity(quickDictationArmable: true, wasRunning: false))
+    }
+
+    @Test func aDictationCutShortByACallWaitsWithTheWindow() {
+        #expect(
+            LiveActivityInterruptionPolicy.afterSession(standbyLive: false, holdingForInterruption: true)
+                == .waitForMicrophone
+        )
+    }
+
+    @Test func aDictationFinishingAfterStandbyCameBackReturnsToIt() {
+        #expect(
+            LiveActivityInterruptionPolicy.afterSession(standbyLive: true, holdingForInterruption: true)
+                == .returnToStandby
+        )
+        #expect(
+            LiveActivityInterruptionPolicy.afterSession(standbyLive: true, holdingForInterruption: false)
+                == .returnToStandby
+        )
+    }
+
+    @Test func aDictationWithNothingAfterItEnds() {
+        #expect(
+            LiveActivityInterruptionPolicy.afterSession(standbyLive: false, holdingForInterruption: false)
+                == .end
+        )
+    }
+
+    /// The deferred end standby's teardown schedules must not take an activity
+    /// that is being kept for the end of the call.
+    @Test func aDeferredEndLeavesAKeptActivityAlone() {
+        #expect(!LiveActivityInterruptionPolicy.deferredEndProceeds(
+            standbyRequested: false, sessionActive: false, holdingForInterruption: true
+        ))
+        #expect(!LiveActivityInterruptionPolicy.deferredEndProceeds(
+            standbyRequested: true, sessionActive: false, holdingForInterruption: false
+        ))
+        #expect(!LiveActivityInterruptionPolicy.deferredEndProceeds(
+            standbyRequested: false, sessionActive: true, holdingForInterruption: false
+        ))
+        #expect(LiveActivityInterruptionPolicy.deferredEndProceeds(
+            standbyRequested: false, sessionActive: false, holdingForInterruption: false
+        ))
+    }
+
+    // MARK: - Keeping the activity through every teardown of one interruption
+
+    /// The cleanup after a recording cut short by a call tears standby's
+    /// readiness down again. It must still see the hold, or the activity is
+    /// retired before the call has ended.
+    @Test func theHoldLastsUntilTheInterruptionEnds() {
+        var interruption = QuickDictationInterruption()
+        interruption.began(running: true, quickDictationArmable: true)
+        #expect(interruption.holdsLiveActivity)
+        #expect(interruption.holdsLiveActivity, "a later teardown in the same interruption still reads the hold")
+        _ = interruption.ended(shouldResume: true, quickDictationArmable: true, appIsForeground: false)
+        #expect(!interruption.holdsLiveActivity)
+    }
+
+    @Test func aSecondInterruptionKeepsTheFirstHold() {
+        var interruption = QuickDictationInterruption()
+        interruption.began(running: true, quickDictationArmable: true)
+        // Siri during the call: standby is already down by then.
+        interruption.began(running: false, quickDictationArmable: true)
+        #expect(interruption.holdsLiveActivity)
+    }
+
+    @Test func nothingIsHeldWhenStandbyCannotComeBack() {
+        var off = QuickDictationInterruption()
+        off.began(running: true, quickDictationArmable: false)
+        #expect(!off.holdsLiveActivity)
+        var idle = QuickDictationInterruption()
+        idle.began(running: false, quickDictationArmable: true)
+        #expect(!idle.holdsLiveActivity)
+    }
+
+    /// Pausing or switching Quick Dictation off during the call ends the
+    /// activity: the user's stop forgets the interruption, hold included.
+    @Test func theUsersOwnStopDropsTheHold() {
+        var interruption = QuickDictationInterruption()
+        interruption.began(running: true, quickDictationArmable: true)
+        interruption.forget()
+        #expect(!interruption.holdsLiveActivity)
+    }
+
+    // MARK: - The standby watcher
+
+    /// A call cancels the watcher while it sleeps. The cancelled sleep returns
+    /// at once, and the watcher used to go on, find standby stopped and tear
+    /// it down again, ending the activity the call was keeping.
+    @Test func aCancelledWatcherTearsNothingDown() {
+        #expect(StandbyWatcherStep.next(
+            cancelled: true, leaseLive: true, standbyActive: false,
+            audioSessionAvailable: false, markerPresent: false
+        ) == .stop)
+    }
+
+    @Test func aWatcherFindingTheWindowGoneTearsItDown() {
+        #expect(StandbyWatcherStep.next(
+            cancelled: false, leaseLive: false, standbyActive: true,
+            audioSessionAvailable: true, markerPresent: true
+        ) == .tearDown)
+        #expect(StandbyWatcherStep.next(
+            cancelled: false, leaseLive: true, standbyActive: false,
+            audioSessionAvailable: true, markerPresent: true
+        ) == .tearDown)
+        #expect(StandbyWatcherStep.next(
+            cancelled: false, leaseLive: true, standbyActive: true,
+            audioSessionAvailable: false, markerPresent: true
+        ) == .tearDown)
+        #expect(StandbyWatcherStep.next(
+            cancelled: false, leaseLive: true, standbyActive: true,
+            audioSessionAvailable: true, markerPresent: false
+        ) == .tearDown)
+    }
+
+    @Test func aLiveWindowIsRenewed() {
+        #expect(StandbyWatcherStep.next(
+            cancelled: false, leaseLive: true, standbyActive: true,
+            audioSessionAvailable: true, markerPresent: true
+        ) == .renew)
+    }
 }

@@ -2440,13 +2440,26 @@ final class RecordingCoordinator {
                 // The keyboard's VocaPhone switch removes the marker itself
                 // before it asks this process to close, so a dropped Darwin
                 // ping still ends the window here rather than being rewritten.
-                guard refreshedAvailability.expiresAt > Date(),
-                      self.recorder.isStandbyActive,
-                      self.audioSessionAvailable,
-                      (try? self.store.loadQuickDictationAvailability()) != nil
-                else {
+                //
+                // A cancelled sleep returns at once (`try?` swallows the
+                // error), so cancellation is checked first: a call that took
+                // the microphone cancels this watcher, and a watcher that went
+                // on to find standby stopped tore it down again and ended the
+                // Live Activity the interruption was keeping.
+                switch StandbyWatcherStep.next(
+                    cancelled: Task.isCancelled,
+                    leaseLive: refreshedAvailability.expiresAt > Date(),
+                    standbyActive: self.recorder.isStandbyActive,
+                    audioSessionAvailable: self.audioSessionAvailable,
+                    markerPresent: (try? self.store.loadQuickDictationAvailability()) != nil
+                ) {
+                case .stop:
+                    return
+                case .tearDown:
                     self.clearQuickDictationReadiness(deactivateAudioSession: true)
                     return
+                case .renew:
+                    break
                 }
                 refreshedAvailability = refreshedAvailability.renewingLease(duration)
                 // Only a renewing window has a deadline that moves, and it moves
@@ -2481,10 +2494,21 @@ final class RecordingCoordinator {
         }
     }
 
-    private func clearQuickDictationReadiness(deactivateAudioSession: Bool) {
+    /// - Parameter holdLiveActivity: keep the Live Activity for the end of an
+    ///   audio interruption. Unset, it follows the interruption in progress,
+    ///   so the cleanup after a cut-short recording keeps it too; the user's
+    ///   own stops `forget()` the interruption first and end it.
+    private func clearQuickDictationReadiness(
+        deactivateAudioSession: Bool,
+        holdLiveActivity: Bool? = nil
+    ) {
         clearQuickDictationMarker()
         recorder.stopStandby(deactivateAudioSession: deactivateAudioSession)
-        liveActivity.stopStandby()
+        if holdLiveActivity ?? quickDictationInterruption.holdsLiveActivity {
+            liveActivity.holdThroughInterruption()
+        } else {
+            liveActivity.stopStandby()
+        }
         // The window the model was kept warm for has ended — by expiry, by the
         // switch in the keyboard, or by the Live Activity. Nothing is coming
         // that needs it, and the next dictation starts by opening this app
@@ -2698,9 +2722,13 @@ final class RecordingCoordinator {
             DiagnosticLog.record(.audioInterruptionBegan)
             // Read before the loss below tears standby down.
             quickDictationInterruption.began(
-                running: recorder.isStandbyActive || recorder.isRecording
+                running: recorder.isStandbyActive || recorder.isRecording,
+                quickDictationArmable: KeyboardPreferences.quickDictationArmable
             )
-            handleAudioLoss(reason: "Audio was interrupted. Finishing what was captured.")
+            handleAudioLoss(
+                reason: "Audio was interrupted. Finishing what was captured.",
+                holdLiveActivity: quickDictationInterruption.holdsLiveActivity
+            )
         case let .interruptionEnded(shouldResume):
             audioLifecycleGeneration &+= 1
             audioSessionAvailable = true
@@ -2717,7 +2745,14 @@ final class RecordingCoordinator {
                 quickDictationArmable: KeyboardPreferences.quickDictationArmable,
                 appIsForeground: KeyboardPreferences.containingAppIsForeground
             ) {
+                // Re-arming takes over the activity kept through the call.
                 prepareQuickDictationIfEnabled()
+            }
+            // Standby did not come back, so the activity kept through the
+            // interruption has nothing to wait for. A dictation still finishing
+            // keeps its own card until it is done.
+            if !recorder.isStandbyActive {
+                liveActivity.releaseInterruptionHold()
             }
         case .mediaServicesReset:
             DiagnosticLog.record(.audioMediaServicesReset)
@@ -2741,10 +2776,14 @@ final class RecordingCoordinator {
         }
     }
 
-    private func handleAudioLoss(reason: String) {
+    /// - Parameter holdLiveActivity: standby is expected back when this loss
+    ///   ends (an interruption, not a lost input), so the Live Activity is kept
+    ///   rather than ended. See ``LiveActivityInterruptionPolicy``.
+    private func handleAudioLoss(reason: String, holdLiveActivity: Bool = false) {
         audioLifecycleGeneration &+= 1
         audioSessionAvailable = false
         if activeRecord?.state == .recording, recorder.isRecording {
+            if holdLiveActivity { liveActivity.holdThroughInterruption() }
             captureLostAudio = true
             message = reason
             // Ending the activity here retired the manager's session, which
@@ -2756,7 +2795,10 @@ final class RecordingCoordinator {
             liveActivity.update(status: "Audio interrupted", canFinish: false)
             requestFinish()
         } else {
-            clearQuickDictationReadiness(deactivateAudioSession: true)
+            clearQuickDictationReadiness(
+                deactivateAudioSession: true,
+                holdLiveActivity: holdLiveActivity
+            )
             message = reason
         }
     }
