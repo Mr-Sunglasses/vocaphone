@@ -221,6 +221,15 @@ struct ContentView: View {
                 .environment(coordinator)
                 .tint(.brand)
             }
+            .sheet(item: Bindable(coordinator).sharedAudioRequest, onDismiss: {
+                Task { await reloadRecent() }
+            }) { request in
+                NavigationStack {
+                    SharedAudioView(request: request, coordinator: coordinator)
+                }
+                .environment(coordinator)
+                .tint(.brand)
+            }
         }
         .overlay {
             // The hand-off itself is drawn once, by the overlay on `body`, which

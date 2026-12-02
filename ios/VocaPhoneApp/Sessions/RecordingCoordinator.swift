@@ -114,6 +114,34 @@ final class RecordingCoordinator {
     func openWritingCheck(text: String?) {
         writingCheckRequest = WritingCheckRequest(text: text ?? "")
     }
+
+    /// A voice message or audio file opened in vocaphone, to transcribe.
+    var sharedAudioRequest: SharedAudioRequest?
+
+    func openSharedAudio(_ url: URL) {
+        sharedAudioRequest = SharedAudioRequest(url: url)
+    }
+
+    /// Set while a shared file is being transcribed, so the idle release does
+    /// not take the model out from under it.
+    var isTranscribingSharedAudio = false
+
+    /// A dictation owns the engine from its start until its transcript is
+    /// ready; a shared file waits rather than reloading it underneath.
+    var isDictationBusy: Bool {
+        startingSessionID != nil || recorder.isRecording || pipelineTask != nil
+    }
+
+    func sharedAudioTranscriptionEnded() {
+        isTranscribingSharedAudio = false
+        scheduleLocalEngineRelease(after: EngineWarmPolicy.idleRelease)
+    }
+
+    /// The configured gateway, for a shared file on the gateway route.
+    func sharedAudioGatewayClient() -> GatewayClient? {
+        if gatewayClient == nil { loadGatewaySettings() }
+        return gatewayClient
+    }
     /// "Check grammar while typing": answers the keyboard's questions with the
     /// same model, while this app is running to hear them.
     private let typedGrammar: TypedGrammarResponder
@@ -1026,6 +1054,13 @@ final class RecordingCoordinator {
             message = nil
             return
         }
+        // A shared file's transcript saved to History is not a dictation the
+        // home card should describe as inserted.
+        if record.sourceDocumentID == SessionOrigin.sharedAudio {
+            activeRecord = nil
+            message = nil
+            return
+        }
         activeRecord = record
         guard !record.state.isTerminal else {
             switch record.state {
@@ -1489,7 +1524,7 @@ final class RecordingCoordinator {
         // Asked while a standby load is still building finds nothing to drop
         // yet; the load applies it when it lands.
         standbyWarmUp.noteReleaseRequest()
-        guard !isInert,
+        guard !isInert, !isTranscribingSharedAudio,
               EngineWarmPolicy.enginesIdle(
                   pipelineRunning: pipelineTask != nil,
                   recording: recorder.isRecording,

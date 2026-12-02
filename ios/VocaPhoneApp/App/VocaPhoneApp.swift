@@ -76,6 +76,15 @@ struct VocaPhoneApp: App {
                     UIApplication.shared.isIdleTimerDisabled = keep
                 }
                 .onOpenURL { url in
+                    // A voice message or audio file shared or opened with
+                    // vocaphone: transcribe it with the user's own route.
+                    if url.isFileURL {
+                        isShowingQuickDictationReturnGuide = false
+                        isShowingSettings = false
+                        coordinator.writingCheckRequest = nil
+                        coordinator.openSharedAudio(url)
+                        return
+                    }
                     guard url.scheme == AppConfiguration.urlScheme else {
                         coordinator.handleDeepLink(url)
                         return

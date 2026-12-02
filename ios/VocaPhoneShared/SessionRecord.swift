@@ -111,6 +111,9 @@ enum SessionOrigin {
     /// "Start dictation" from Shortcuts, Siri or the Action button. The
     /// transcript waits for whichever field the user goes to next.
     static let shortcut = "shortcut"
+    /// An audio file shared to vocaphone, saved to History by the user's Save.
+    /// Never offered for insertion: it is already finished.
+    static let sharedAudio = "shared-audio"
 }
 
 struct SessionFailure: Codable, Equatable, Sendable {

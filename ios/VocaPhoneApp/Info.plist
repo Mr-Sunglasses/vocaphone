@@ -66,6 +66,58 @@
   <array>
     <string>audio</string>
   </array>
+  <!-- Voice messages and audio files can be opened in vocaphone ("Open in",
+       or the share sheet's copy to the app) and transcribed with the user's
+       own route. Not in place: iOS hands over a copy in Documents/Inbox,
+       which is deleted with the decoded audio when transcription ends. A
+       share extension would need its own App ID; this needs none. -->
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Audio</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>public.audio</string>
+        <string>org.xiph.ogg-audio</string>
+      </array>
+    </dict>
+  </array>
+  <key>LSSupportsOpeningDocumentsInPlace</key>
+  <false/>
+  <!-- WhatsApp and Telegram voice notes are Opus in Ogg (.opus, .ogg). iOS
+       does not always declare the type, so it is imported here. -->
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>org.xiph.ogg-audio</string>
+      <key>UTTypeDescription</key>
+      <string>Ogg audio</string>
+      <key>UTTypeConformsTo</key>
+      <array>
+        <string>public.audio</string>
+      </array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array>
+          <string>ogg</string>
+          <string>oga</string>
+          <string>opus</string>
+        </array>
+        <key>public.mime-type</key>
+        <array>
+          <string>audio/ogg</string>
+          <string>audio/opus</string>
+        </array>
+      </dict>
+    </dict>
+  </array>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

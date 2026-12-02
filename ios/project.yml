@@ -252,6 +252,9 @@ targets:
       - path: VocaPhoneKeyboard/KeyboardMicrophoneCapture.swift
       # Apple's checkers for the Writing check screen: where their edits land.
       - path: VocaPhoneApp/App/AppleProofreading.swift
+      # A shared audio file's decode to the capture format, and the rule that
+      # no copy of it is kept.
+      - path: VocaPhoneApp/Audio/SharedAudioFile.swift
       - path: VocaPhoneApp/Models/RetiredModelFileCleanup.swift
       - path: VocaPhoneApp/Models/LocalModelFileRemoval.swift
       # Key geometry is worth regression tests; the controller itself needs a

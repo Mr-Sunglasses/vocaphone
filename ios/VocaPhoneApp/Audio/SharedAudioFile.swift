@@ -1,0 +1,208 @@
+import AVFoundation
+import Foundation
+
+/// Why a shared file could not become audio the engines read.
+enum SharedAudioError: LocalizedError, Equatable {
+    case unreadable
+    case noAudio
+    case tooLong(limitMinutes: Int)
+    case gatewayLimit(recordingSeconds: TimeInterval, gatewaySeconds: TimeInterval)
+    case noSpeech
+    case noRoute
+    case modelNotDownloaded
+    case dictationInProgress
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable:
+            "vocaphone could not read this file. Voice messages, M4A, MP3 and WAV work."
+        case .noAudio:
+            "This file has no audio vocaphone can read."
+        case let .tooLong(limit):
+            "This recording is longer than \(limit) minutes. vocaphone transcribes shared audio up to \(limit) minutes long."
+        case let .gatewayLimit(recording, gateway):
+            "This recording is \(RecordingLengthLimit.phrase(for: recording.rounded(.up))) long, and your gateway "
+                + "accepts up to \(RecordingLengthLimit.phrase(for: gateway)). "
+                + "Turn on an on-device model to transcribe it on this iPhone."
+        case .noSpeech:
+            "No speech was found in this recording."
+        case .noRoute:
+            "Choose a speech model in vocaphone first: an on-device model, or your gateway."
+        case .modelNotDownloaded:
+            "Download an on-device model in vocaphone first, then share the file again."
+        case .dictationInProgress:
+            "A dictation is still being transcribed. Try again when it is done."
+        }
+    }
+}
+
+/// A voice message or audio file shared to vocaphone ("Open in", or the share
+/// sheet's copy to the app), turned into the capture format — 16 kHz mono
+/// 16-bit WAV — so both routes read it exactly as they read a dictation.
+///
+/// Retention: vocaphone keeps no copy. The decoded WAV lives in a scratch
+/// directory only while it is transcribed and is removed when that ends,
+/// however it ends; the copy iOS hands the app in `Documents/Inbox` is removed
+/// with it. Nothing here touches the network.
+enum SharedAudioFile {
+    static let maximumMinutes = 30
+    static var maximumSeconds: TimeInterval { TimeInterval(maximumMinutes * 60) }
+
+    /// Decodes [source] (anything AVFoundation reads: Opus in Ogg or CAF, AAC,
+    /// MP3, WAV, FLAC) to the capture WAV at [destination], resampled and
+    /// mixed down by `AVAudioConverter`. Returns the decoded length in seconds.
+    static func decode(
+        _ source: URL,
+        to destination: URL,
+        maximumSeconds: TimeInterval = maximumSeconds,
+        progress: @Sendable (Double) -> Void = { _ in }
+    ) throws -> TimeInterval {
+        let input: AVAudioFile
+        do {
+            input = try AVAudioFile(forReading: source)
+        } catch {
+            throw SharedAudioError.unreadable
+        }
+        let inputFormat = input.processingFormat
+        guard input.length > 0, inputFormat.sampleRate > 0 else { throw SharedAudioError.noAudio }
+        if Double(input.length) / inputFormat.sampleRate > maximumSeconds {
+            throw SharedAudioError.tooLong(limitMinutes: Int(maximumSeconds / 60))
+        }
+        guard let outputFormat = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: CaptureFormat.sampleRate,
+            channels: 1,
+            interleaved: false
+        ), let converter = AVAudioConverter(from: inputFormat, to: outputFormat)
+        else { throw SharedAudioError.unreadable }
+        // Average the channels: the default keeps only the first, which on a
+        // stereo interview recording can be the quiet one.
+        converter.downmix = true
+        converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue
+
+        let output = try AVAudioFile(
+            forWriting: destination,
+            settings: captureFileSettings,
+            commonFormat: .pcmFormatFloat32,
+            interleaved: false
+        )
+        let inputChunk: AVAudioFrameCount = 16_384
+        let outputChunk = AVAudioFrameCount(
+            (Double(inputChunk) * CaptureFormat.sampleRate / inputFormat.sampleRate).rounded(.up)
+        ) + 1_024
+        guard let inputBuffer = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: inputChunk),
+              let outputBuffer = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: outputChunk)
+        else { throw SharedAudioError.unreadable }
+
+        var written: AVAudioFramePosition = 0
+        var reachedEnd = false
+        var readFailure: Error?
+        let total = Double(input.length)
+        while true {
+            try Task.checkCancellation()
+            outputBuffer.frameLength = 0
+            var conversionError: NSError?
+            let status = converter.convert(to: outputBuffer, error: &conversionError) { _, inputStatus in
+                // Reading at the end can throw rather than return nothing.
+                if reachedEnd || input.framePosition >= input.length {
+                    reachedEnd = true
+                    inputStatus.pointee = .endOfStream
+                    return nil
+                }
+                do {
+                    try input.read(into: inputBuffer, frameCount: inputChunk)
+                } catch {
+                    readFailure = error
+                    reachedEnd = true
+                    inputStatus.pointee = .endOfStream
+                    return nil
+                }
+                if inputBuffer.frameLength == 0 {
+                    reachedEnd = true
+                    inputStatus.pointee = .endOfStream
+                    return nil
+                }
+                inputStatus.pointee = .haveData
+                return inputBuffer
+            }
+            if status == .error || readFailure != nil {
+                throw SharedAudioError.unreadable
+            }
+            if outputBuffer.frameLength > 0 {
+                try output.write(from: outputBuffer)
+                written += AVAudioFramePosition(outputBuffer.frameLength)
+                if Double(written) / CaptureFormat.sampleRate > maximumSeconds {
+                    throw SharedAudioError.tooLong(limitMinutes: Int(maximumSeconds / 60))
+                }
+                progress(min(1, Double(input.framePosition) / total))
+            }
+            if status == .endOfStream { break }
+        }
+        guard written > 0 else { throw SharedAudioError.noAudio }
+        progress(1)
+        return Double(written) / CaptureFormat.sampleRate
+    }
+
+    /// The same WAV a dictation is written to (see `AudioCapturePipeline`).
+    static var captureFileSettings: [String: Any] {
+        [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: CaptureFormat.sampleRate,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false,
+        ]
+    }
+
+    /// Where shared files are decoded: under the temporary directory, which is
+    /// never backed up.
+    static var scratchDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("shared-audio", isDirectory: true)
+    }
+
+    /// Decodes into a fresh WAV in [directory], hands it to [use], and removes
+    /// everything in [directory] afterwards, whether [use] returned, threw or
+    /// was cancelled. Leftovers from a killed process are swept first.
+    static func withTemporaryWAV<T>(
+        in directory: URL = scratchDirectory,
+        isolation: isolated (any Actor)? = #isolation,
+        decode: (URL) async throws -> TimeInterval,
+        use: (URL, TimeInterval) async throws -> T
+    ) async throws -> T {
+        let fileManager = FileManager.default
+        sweep(directory)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let wav = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension("wav")
+        defer { sweep(directory) }
+        let seconds = try await decode(wav)
+        return try await use(wav, seconds)
+    }
+
+    /// Removes everything under [directory], keeping the directory.
+    static func sweep(_ directory: URL) {
+        let fileManager = FileManager.default
+        guard let entries = try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        else { return }
+        for entry in entries { try? fileManager.removeItem(at: entry) }
+    }
+
+    /// The copy iOS made for vocaphone (`Documents/Inbox`, or a temporary
+    /// file), never a file the user opened in place from Files.
+    static func isAppOwnedCopy(_ url: URL, documents: URL?, temporary: URL) -> Bool {
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        var owned = [temporary.standardizedFileURL.resolvingSymlinksInPath().path]
+        if let documents {
+            owned.append(documents.appendingPathComponent("Inbox").standardizedFileURL.resolvingSymlinksInPath().path)
+        }
+        return owned.contains { path.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }
+    }
+
+    /// Removes the incoming file if it is a copy iOS made for this app.
+    static func removeIncomingCopy(_ url: URL) {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        guard isAppOwnedCopy(url, documents: documents, temporary: FileManager.default.temporaryDirectory)
+        else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+}

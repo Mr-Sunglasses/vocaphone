@@ -452,6 +452,23 @@ deleted there too. The keyboard does not recycle its process while it is
 recording or sending, and a keyboard hidden while its microphone is still
 starting stops it rather than record off screen.
 
+## Shared audio files
+
+An audio file shared to the app takes the dictation path from the WAV onwards.
+
+| | Android | iOS |
+| --- | --- | --- |
+| Entry | `SharedAudioActivity` (`ACTION_SEND` / `ACTION_VIEW`, `audio/*`, `application/ogg`) | `CFBundleDocumentTypes` (`public.audio`, `org.xiph.ogg-audio`), `onOpenURL` → `SharedAudioView` |
+| Decode | `SharedAudioDecoder`: `MediaExtractor` + `MediaCodec`, then `StreamingResampler` (windowed sinc) to 16 kHz mono | `SharedAudioFile.decode`: `AVAudioFile` + `AVAudioConverter` (downmix, max quality) |
+| Engine | `LocalModelManager.transcribe` on the WAV (the same long-audio windows), or the gateway's batch upload | `LocalModelManager.transcribe(audioURL:)`, or the gateway's batch upload |
+| Finish | `DictatedTranscript.finished` with the dictation settings, no cursor context | same |
+| Cleanup | `SharedAudioScratch.withTemporaryWAV` | `SharedAudioFile.withTemporaryWAV` |
+
+One shared file is transcribed at a time. On iOS a dictation in progress
+refuses it rather than reloading the engine underneath; the idle release does
+not run while a shared file holds the model. Retention is in
+[privacy.md](privacy.md#shared-audio-files-both-apps).
+
 ## Transcript post-processing
 
 Every transcript, from every route, goes through one funnel before it is

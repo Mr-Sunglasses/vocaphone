@@ -96,6 +96,32 @@
             </intent-filter>
         </activity>
 
+        <!-- A voice message or audio file shared or opened with VocaPhone,
+             transcribed with the user's own route: the on-device model, or
+             their gateway when that is the route they chose. The decoded copy
+             is deleted when transcription ends; History only on Save. -->
+        <activity
+            android:name=".ui.SharedAudioActivity"
+            android:exported="true"
+            android:label="@string/shared_audio_name"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.VocaPhone">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".ui.QrPairingActivity"
             android:exported="false"

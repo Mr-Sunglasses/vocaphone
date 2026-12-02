@@ -386,6 +386,35 @@ abandoned sessions remain for the retry window (24 hours by default), after
 which `vocaphone-cleanup` removes them. SQLite stores lifecycle metadata and the
 result needed for idempotent retry.
 
+### Shared audio files (both apps)
+
+A voice message or audio file shared to VocaPhone (Android: Share or Open
+with, "Transcribe with VocaPhone"; iPhone: "Open in" or the share sheet's copy
+to the app) is transcribed with the route the user already chose for
+dictation:
+
+- **On-device route** (the default once a model is downloaded): the file is
+  decoded and transcribed on the phone. Nothing is sent anywhere.
+- **Gateway route**: only when that is the route the user selected. The decoded
+  audio goes to the user's own gateway exactly as a dictation's would (same
+  bearer token, same upload size and duration limits, same success-path
+  deletion on the gateway). A recording longer than the gateway accepts is
+  refused on the phone before upload.
+
+VocaPhone keeps no copy of the audio. The file is decoded to a 16 kHz mono WAV
+in the app's cache directory (Android `cache/shared-audio`, iOS
+`tmp/shared-audio`), never backed up, and that directory is emptied when
+transcription ends, whether it succeeded, failed or the screen was closed; any
+upload copy made beside it goes with it, and anything a killed process left
+behind is swept before the next file starts. On iPhone the copy iOS hands the
+app (`Documents/Inbox`) is deleted at the same time; a file opened in place
+from Files is the user's and is left alone. The original in WhatsApp,
+Telegram or Files is untouched.
+
+The transcript is shown with Copy, Share and Save to History. It is saved to
+History only when the user taps Save. Shared audio is limited to 30 minutes.
+No telemetry is recorded for it.
+
 ## Security controls
 
 - Configurable gateway binding, with loopback recommended for private deployments
