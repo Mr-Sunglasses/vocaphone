@@ -57,7 +57,7 @@ class SettingsChoiceTest {
         assertEquals(KeyboardHeight.DEFAULT, VocaPhoneSettings().keyboardHeight)
         assertFalse(VocaPhoneSettings().numbersAsDigits)
         assertFalse(VocaPhoneSettings().dynamicColorEnabled)
-        assertEquals(48, KeyboardHeight.DEFAULT.keyHeightDp)
+        assertEquals(47, KeyboardHeight.DEFAULT.keyHeightDp)
     }
 
     @Test

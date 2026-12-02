@@ -1,5 +1,7 @@
 package com.vocahq.vocaphone.ime
 
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.os.SystemClock
@@ -306,9 +308,20 @@ internal fun VocaPhoneKeyboard(
     // "Popup on keypress" off hides the letter balloon; a held key's accent
     // row still shows, since picking from it needs to be seen.
     val popupOn = rememberUpdatedState(settings.keyPopupEnabled)
-    val onKeyPreview = remember {
+    // The balloon stays a moment after the finger lifts, as Gboard's does
+    // (about 70 ms): a quick tap otherwise shows it for a frame or two, which
+    // reads as a flicker rather than as the letter you hit.
+    val previewView = LocalView.current
+    val clearPreview = remember { Runnable { keyPreview.value = null } }
+    val onKeyPreview: (KeyPreview?) -> Unit = remember(previewView) {
         { preview: KeyPreview? ->
-            keyPreview.value = preview?.takeIf { popupOn.value || it.accentIndex >= 0 }
+            previewView.removeCallbacks(clearPreview)
+            if (preview == null && keyPreview.value != null) {
+                previewView.postDelayed(clearPreview, KEY_PREVIEW_LINGER_MS)
+                Unit
+            } else {
+                keyPreview.value = preview?.takeIf { popupOn.value || it.accentIndex >= 0 }
+            }
         }
     }
     // Where each letter of the composing word was tapped (TapTrace), and the
@@ -1053,7 +1066,7 @@ internal fun VocaPhoneKeyboard(
     val latestToneTarget by rememberUpdatedState<(String?) -> Unit> { toneTarget = it }
     val onEmojiHoldStable = remember { { glyph: String -> latestToneTarget(glyph) } }
 
-    VocaPhoneTheme(dynamicColor = settings.dynamicColorEnabled) {
+    VocaPhoneTheme(dynamicColor = settings.dynamicColorEnabled, keyboard = true) {
         ReportKeyboardSurface(MaterialTheme.colorScheme.surfaceContainerLowest)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -1455,6 +1468,9 @@ private val PreviewCorner = RoundedCornerShape(9.dp)
 /** How far a pressed key goes toward its label's colour. */
 private const val PRESSED_TINT = 0.14f
 
+/** How long the key balloon stays after the finger lifts. */
+private const val KEY_PREVIEW_LINGER_MS = 70L
+
 private data class KeyPreview(
     val label: String,
     val windowX: Float,
@@ -1499,6 +1515,7 @@ private fun KeyPreviewLayer(
                 modifier = Modifier
                     .clip(PreviewCorner)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, PreviewCorner)
                     .padding(vertical = 4.dp),
             ) {
                 current.accents.forEachIndexed { index, glyph ->
@@ -1529,7 +1546,10 @@ private fun KeyPreviewLayer(
                 modifier = Modifier
                     .size(width = 42.dp, height = 52.dp)
                     .clip(PreviewCorner)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    // The balloon is the key's colour and rises over keys of
+                    // the same colour: a hairline keeps its edge.
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, PreviewCorner),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -1565,7 +1585,8 @@ private fun SwipeTrailLayer(
 }
 
 /** Material 3 icon-button minimum. Fits Compact's 48 dp dictation bar. */
-private val ToolbarControlSize = 48.dp
+// Fits Gboard's 44 dp bar with a little air; it was 48 in a 52 dp bar.
+private val ToolbarControlSize = 40.dp
 
 /** Material's minimum touch target, for controls drawn smaller than it. */
 private val MinimumTouchTarget = 48.dp
@@ -2088,7 +2109,7 @@ internal fun VoiceShortcutListeningChrome(
     onMicHoldEnd: () -> Unit = {},
 ) {
     LaunchedEffect(Unit) { onReadyToListen() }
-    VocaPhoneTheme(dynamicColor = settings.dynamicColorEnabled) {
+    VocaPhoneTheme(dynamicColor = settings.dynamicColorEnabled, keyboard = true) {
         ReportKeyboardSurface(MaterialTheme.colorScheme.surfaceContainerLowest)
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -3822,6 +3843,8 @@ private fun KeyboardRows(
             rows.forEachIndexed { rowIndex, row ->
                 val firstRow = rowIndex == 0
                 val lastRow = rowIndex == rows.lastIndex
+                // The space bar's row: its punctuation is drawn as a function key.
+                val functionRow = row.keys.any { it.type == KeyboardKeyType.SPACE }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -3881,6 +3904,9 @@ private fun KeyboardRows(
                                     layer = layer,
                                     returnKey = returnKey,
                                     cell = cell,
+                                    functionTone = functionRow &&
+                                        key.type == KeyboardKeyType.CHARACTER &&
+                                        key.output.firstOrNull()?.isLetterOrDigit() != true,
                                     numberKeyHints = numberKeyHints,
                                     longPressSymbols = longPressSymbols,
                                     quickAccents = quickAccents,
@@ -4131,6 +4157,7 @@ private fun RowScope.KeyButton(
     layer: KeyboardLayer,
     returnKey: ReturnKeyKind,
     cell: KeyCell,
+    functionTone: Boolean = false,
     numberKeyHints: Boolean = false,
     longPressSymbols: Boolean = false,
     quickAccents: Boolean = false,
@@ -4171,16 +4198,25 @@ private fun RowScope.KeyButton(
     val currentOnLayoutSwipe = rememberUpdatedState(onLayoutSwipe)
     val isReturnAction = key.type == KeyboardKeyType.RETURN && returnKey != ReturnKeyKind.ENTER
     val activeShift = key.type == KeyboardKeyType.SHIFT && shift != ShiftState.OFF
+    val darkKeys = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val background = when {
         isReturnAction -> MaterialTheme.colorScheme.primary
-        activeShift -> MaterialTheme.colorScheme.primaryContainer
-        key.type == KeyboardKeyType.CHARACTER || key.type == KeyboardKeyType.SPACE ->
+        // Shift that is on stands out the way the iPhone's does: the lightest
+        // key on the board. A tinted fill was too close to the tinted keys
+        // around it to tell on from off.
+        activeShift -> if (darkKeys) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceContainerHighest
+        !functionTone && (key.type == KeyboardKeyType.CHARACTER || key.type == KeyboardKeyType.SPACE) ->
             MaterialTheme.colorScheme.surfaceContainerHighest
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        // Shift, delete, ?123 and the punctuation beside the space bar are
+        // tinted, as Gboard's are.
+        else -> MaterialTheme.colorScheme.secondaryContainer
     }
     val foreground = when {
         isReturnAction -> MaterialTheme.colorScheme.onPrimary
-        activeShift -> MaterialTheme.colorScheme.onPrimaryContainer
+        activeShift && darkKeys -> MaterialTheme.colorScheme.surface
+        activeShift -> MaterialTheme.colorScheme.onSurface
+        functionTone || (key.type != KeyboardKeyType.CHARACTER && key.type != KeyboardKeyType.SPACE) ->
+            MaterialTheme.colorScheme.onSecondaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
     // A step toward the label's colour: darker in the light theme, lighter in
@@ -4705,7 +4741,7 @@ private fun KeyContent(
             if (key.caption != null) {
                 // A dial pad's 2 with ABC under it.
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    KeyLabel(displayLabel, tint, utility = false)
+                    KeyLabel(displayLabel, tint, utility = false, captioned = true)
                     Text(
                         text = key.caption,
                         color = tint.copy(alpha = 0.6f),
@@ -4737,11 +4773,19 @@ private fun KeyContent(
 }
 
 @Composable
-private fun KeyLabel(text: String, color: Color, utility: Boolean) {
+private fun KeyLabel(text: String, color: Color, utility: Boolean, captioned: Boolean = false) {
     Text(
         text = text,
         color = color,
-        fontSize = if (utility) 13.sp else 22.sp,
+        // Letters at Gboard's size, measured against it on the same screen
+        // (its glyphs were a quarter taller than our 22 sp). A dial-pad key
+        // also carries its letters under the digit, so it keeps the smaller
+        // size: at 27 sp a Compact key at a large font had no room for them.
+        fontSize = when {
+            utility -> 13.sp
+            captioned -> 22.sp
+            else -> 27.sp
+        },
         fontWeight = if (utility) FontWeight.Medium else FontWeight.Normal,
     )
 }

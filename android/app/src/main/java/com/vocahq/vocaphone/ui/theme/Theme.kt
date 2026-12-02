@@ -10,6 +10,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 
 /**
@@ -145,6 +146,38 @@ internal fun ColorScheme.withAppSurfaces(dark: Boolean): ColorScheme = if (dark)
     )
 }
 
+/**
+ * The keyboard's own surfaces. In the light theme the keys are the light
+ * thing on a tinted panel, as Gboard and the iPhone keyboard draw them: the
+ * panel goes between `surfaceContainer` and `surfaceContainerHigh`, and the
+ * raised roles (`surfaceContainerHigh`, `surfaceContainerHighest`, which the
+ * letter keys, tiles and previews take) become the scheme's lightest surface.
+ * It was the reverse, grey keys on a white panel, which no system keyboard
+ * draws. The keyboard paints its panel with `surfaceContainerLowest`.
+ *
+ * The dark theme already had light keys on a dark panel and is unchanged.
+ * Works on a dynamic (wallpaper) scheme the same way, from its own roles.
+ */
+internal fun ColorScheme.withKeyboardSurfaces(dark: Boolean): ColorScheme = if (dark) {
+    this
+} else {
+    val raised = surfaceContainerLowest
+    copy(
+        surfaceContainerLowest = lerp(surfaceContainer, surfaceContainerHigh, KEYBOARD_PANEL_STEP),
+        surfaceContainerHigh = raised,
+        surfaceContainerHighest = raised,
+    )
+}
+
+private const val KEYBOARD_PANEL_STEP = 0.4f
+
+/**
+ * The light keyboard's panel in the fixed palette, for the window behind the
+ * navigation bar before the first composition. ThemePaletteTest pins it to
+ * [withKeyboardSurfaces].
+ */
+internal val KeyboardPanelLight = Color(0xFFEBF0EC)
+
 internal val AppCanvasLight = Color(0xFFF4F1E8)
 internal val AppSurfaceLight = Color(0xFFFFFDF7)
 
@@ -159,6 +192,7 @@ fun VocaPhoneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     appSurfaces: Boolean = false,
+    keyboard: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = when {
@@ -169,7 +203,11 @@ fun VocaPhoneTheme(
         darkTheme -> VocaPhoneDarkColors
         else -> VocaPhoneLightColors
     }.let { scheme ->
-        if (appSurfaces && !dynamicColor) scheme.withAppSurfaces(darkTheme) else scheme
+        when {
+            keyboard -> scheme.withKeyboardSurfaces(darkTheme)
+            appSurfaces && !dynamicColor -> scheme.withAppSurfaces(darkTheme)
+            else -> scheme
+        }
     }
     MaterialTheme(colorScheme = colors, content = content)
 }

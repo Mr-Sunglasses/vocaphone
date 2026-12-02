@@ -401,7 +401,8 @@ internal fun WritingCheckPanel(
                 .fillMaxWidth()
                 .weight(1f),
             shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            // Raised off the keyboard's panel, like a key.
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {
             when {
                 suggestions.isNotEmpty() && report != null -> Column(Modifier.fillMaxSize()) {

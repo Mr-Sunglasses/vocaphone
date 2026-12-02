@@ -1,5 +1,6 @@
 package com.vocahq.vocaphone.ime
 
+import com.vocahq.vocaphone.ui.theme.KeyboardPanelLight
 import android.content.res.Configuration
 import android.graphics.Color
 import android.inputmethodservice.InputMethodService
@@ -166,8 +167,9 @@ abstract class LifecycleInputMethodService : InputMethodService(),
     private fun keyboardSurfaceColor(): Int {
         val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
-        // Keep in sync with Theme.kt surfaceContainerLowest.
-        return if (night) Color.rgb(0x10, 0x12, 0x10) else Color.WHITE
+        // Keep in sync with Theme.kt: the dark surfaceContainerLowest, and the
+        // light keyboard panel (withKeyboardSurfaces).
+        return if (night) Color.rgb(0x10, 0x12, 0x10) else KeyboardPanelLight.toArgb()
     }
 
     private fun applySurfaceColor(argb: Int) {

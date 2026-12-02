@@ -44,35 +44,53 @@ from what was left after that row's gaps, so `z` to `m` were wider than `q` to
 `p` and sat off the columns above. Shift and delete are now a key and a half
 wide, which puts `z` under `s`, as Gboard has it.
 
-## Height
+## Height and spacing
 
-| | Gboard | vocaphone |
-| --- | --- | --- |
-| Whole keyboard, default settings | 337 dp | 375 dp |
-| Same, number row off on both | 337 dp | 322 dp |
-| Same, number row on on both | 396 dp | 375 dp |
-| Bar above the keys | 44 dp | 52 dp |
-| Key height, distance between rows | 46 dp, 59 dp | 48 dp, 53 dp |
+| | Gboard | vocaphone before | vocaphone now |
+| --- | --- | --- | --- |
+| Whole keyboard, default settings, fresh install | 339 dp | 375 dp | 331 dp |
+| Number row | off | on | off (new installs) |
+| Bar above the keys | 44 dp | 52 dp | 44 dp |
+| Key height, row pitch | 47 dp, 59 dp | 48 dp, 53 dp | 47 dp, 59 dp |
+| Gap between keys in a row | 5.3 dp | 4 dp | 5 dp |
+| Letter size | 27 sp | 22 sp | 27 sp |
 
-Like for like the keyboard is shorter than Gboard. It looks taller because the
-number row is on by default here and off by default on Gboard. Nothing about
-height was changed in this pass; see below.
+- The number row was on by default and made the keyboard a row taller than
+  Gboard and the iPhone, which have none. It is now off for new installs. An
+  install from before keeps it: the first time 0.2.11 opens its settings, an
+  install that already had settings and never chose gets the row written down
+  as on (`NumberRowDefault`, runs once).
+- Rows are 12 dp apart, as on Gboard. The gap still types the nearest key
+  (cells), so it costs no touch area.
+- The bar's controls are 40 dp discs in a 44 dp bar (they were 48 in 52).
+
+## Colours
+
+The light keyboard was grey keys on a white panel, the reverse of Gboard and
+the iPhone. It is now white keys on a tinted panel, with shift, delete, `?123`
+and the punctuation beside the space bar tinted, as Gboard draws them
+(`withKeyboardSurfaces` in `Theme.kt`; works the same on a wallpaper scheme).
+Tiles, the emoji panel and the Writing check card are raised off the panel the
+same way. Shift that is on is the lightest key, as on the iPhone; a tinted fill
+was too close to the keys around it. The dark keyboard already had light keys
+on a dark panel; only its function keys took the tint.
+
+The key balloon now stays about 70 ms after the finger lifts, as Gboard's does,
+and has a hairline edge so a white balloon over white keys keeps its shape.
 
 ## Left as it is
 
 | | Why |
 | --- | --- |
-| Number row on by default | Turning it off is what makes the keyboard Gboard's height. It changes what existing users see unless upgraders are migrated, and `numberRow` is part of the settings file both apps export. A product decision |
-| Grey keys on a white keyboard | Gboard (and iOS) draw light keys on a tinted background, with function keys a shade darker. Ours is the reverse in the light theme, and it is the most visible difference left. The same colour roles are used by every panel of the keyboard, so it is a palette change, not a key change |
-| Bar is 52 dp, Gboard's 44 dp | The bar holds the 48 dp Dictate button |
 | Haptic and click are posted to the next frame | Deliberate: they stay off the frame that sends the letter (see `android/AGENTS.md`) |
-| Key popup has a fixed size and no linger | Gboard keeps it about 70 ms after the lift. Not worth changing without a phone to judge it on |
+| Gboard's toolbar row (stickers, GIF, settings) | Our bar holds the strip, the menu and Dictate; the menu carries the rest |
 
 ## Checking it again
 
 `KeyboardTouchTest` pins the cells: a row's cells leave no gap, letters share
 one grid, the rows are as tall together as they were. `SwipeLayoutTest` pins
-the travel a swipe needs.
+the travel a swipe needs, `NumberRowDefaultTest` the upgrade rule and
+`ThemePaletteTest` the keyboard's surfaces.
 
 On an emulator or phone, tap between two rows, beside `a`, and under the space
 bar: each should type. Tap the right edge of `g` and let the finger roll onto

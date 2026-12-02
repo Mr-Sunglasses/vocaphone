@@ -1,6 +1,7 @@
 package com.vocahq.vocaphone.settings
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -104,9 +105,10 @@ enum class KeyboardHeight(
     val keyHeightDp: Int,
     val dictationBarDp: Int,
 ) {
-    COMPACT("compact", 42, 52),
-    DEFAULT("default", 48, 52),
-    TALL("tall", 56, 58),
+    // Default is Gboard's: 47 dp keys under a 44 dp bar (it was 48 and 52).
+    COMPACT("compact", 42, 44),
+    DEFAULT("default", 47, 44),
+    TALL("tall", 56, 50),
     ;
 
     val displayName: String
@@ -385,7 +387,8 @@ data class VocaPhoneSettings(
      * ([com.vocahq.vocaphone.core.ContextTerms]). On unless turned off.
      */
     val useNearbyText: Boolean = true,
-    val numberRowEnabled: Boolean = true,
+    /** Off by default, as on Gboard and the iPhone; see [NumberRowDefault]. */
+    val numberRowEnabled: Boolean = false,
     val keyboardHeight: KeyboardHeight = KeyboardHeight.DEFAULT,
     val splitKeyboard: SplitKeyboard = SplitKeyboard.DEFAULT,
     /** Material You wallpaper colors. Off keeps the brand teal. */
@@ -628,7 +631,38 @@ data class VocaPhoneSettings(
         get() = if (syncWhisperDictionary) personalDictionary else customVocabulary
 }
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "vocaphone")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "vocaphone",
+    produceMigrations = { listOf(NumberRowDefault.migration) },
+)
+
+/**
+ * The number row was on by default until 0.2.11. Gboard and the iPhone
+ * keyboard have none, and it made the keyboard a row taller than either, so
+ * new installs now start without it. An install from before that kept the
+ * old default, and it must not lose a row it has been typing on: the first
+ * time this version opens the store, an install that already has settings
+ * and never chose gets the row written down as on. Runs once.
+ */
+internal object NumberRowDefault {
+    private val NUMBER_ROW = booleanPreferencesKey("keyboard_number_row")
+    private val SETTLED = booleanPreferencesKey("keyboard_number_row_default_settled")
+
+    /** The store after settling, or null when it was already settled. */
+    fun settle(current: Preferences): Preferences? {
+        if (current[SETTLED] != null) return null
+        val next = current.toMutablePreferences()
+        if (current[NUMBER_ROW] == null && current.asMap().isNotEmpty()) next[NUMBER_ROW] = true
+        next[SETTLED] = true
+        return next.toPreferences()
+    }
+
+    val migration = object : DataMigration<Preferences> {
+        override suspend fun shouldMigrate(currentData: Preferences): Boolean = currentData[SETTLED] == null
+        override suspend fun migrate(currentData: Preferences): Preferences = settle(currentData) ?: currentData
+        override suspend fun cleanUp() = Unit
+    }
+}
 
 /**
  * Every user-visible preference plus the sealed gateway token. The plaintext
@@ -1415,7 +1449,7 @@ class SettingsRepository(private val context: Context) {
         spokenPunctuation = this[Keys.SPOKEN_PUNCTUATION] ?: false,
         spokenLists = this[Keys.SPOKEN_LISTS] ?: false,
         chineseScript = ChineseScript.fromStored(this[Keys.CHINESE_SCRIPT]),
-        numberRowEnabled = this[Keys.NUMBER_ROW] ?: true,
+        numberRowEnabled = this[Keys.NUMBER_ROW] ?: false,
         keyboardHeight = KeyboardHeight.fromStored(this[Keys.KEYBOARD_HEIGHT]),
         splitKeyboard = SplitKeyboard.fromStored(this[Keys.SPLIT_KEYBOARD]),
         dynamicColorEnabled = this[Keys.DYNAMIC_COLOR] ?: false,

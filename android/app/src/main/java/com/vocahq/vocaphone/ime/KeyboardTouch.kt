@@ -83,11 +83,16 @@ internal data class KeyCell(
     }
 
     companion object {
-        /** Between two keys in a row. */
-        const val KEY_GAP_DP = 4f
+        /** Between two keys in a row: Gboard's is 5.3 dp. */
+        const val KEY_GAP_DP = 5f
 
-        /** Between two rows. */
-        const val ROW_GAP_DP = 5f
+        /**
+         * Between two rows: Gboard's, which puts rows 59 dp apart with 47 dp
+         * keys. It was 5 dp, which made the keyboard look cramped and shorter
+         * than the system one. The gap types the nearest key (cells), so it
+         * costs no touch area.
+         */
+        const val ROW_GAP_DP = 12f
 
         /** Left of the first key and right of the last, on top of half a key gap. */
         const val EDGE_DP = 2f

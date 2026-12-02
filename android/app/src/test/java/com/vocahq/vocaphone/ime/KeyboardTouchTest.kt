@@ -163,7 +163,7 @@ class KeyboardTouchTest {
         assertEquals(KeyCell.ROW_GAP_DP / 2, top.bottomDp, 0f)
         assertEquals(KeyCell.ROW_GAP_DP / 2, bottom.topDp, 0f)
         assertEquals(6f, bottom.bottomDp, 0f)
-        assertEquals(56.5f, KeyCell.rowHeightDp(48f, firstRow = false, lastRow = true, aboveDp = 4f, belowDp = 6f), 0.001f)
+        assertEquals(48f + KeyCell.ROW_GAP_DP / 2 + 6f, KeyCell.rowHeightDp(48f, firstRow = false, lastRow = true, aboveDp = 4f, belowDp = 6f), 0.001f)
     }
 
     @Test
