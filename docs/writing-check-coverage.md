@@ -152,6 +152,15 @@ flagged:
   "name") only before "is", "was" and the like, or at the end ("My friends
   book tickets online" is right).
 
+A sweep of about 165 correct sentences aimed at the new rules' trigger
+words (wishes such as "May you be happy", "You're number one", "Me and my
+big mouth", "Marley and Me", "He stood there phone in hand", "It is to young
+people that…", "What's she doing?") is in the shared fixtures, and none of
+them is changed. Each rule that touched one was narrowed: "you're" before a
+noun only before a verb or at the end after a verb or preposition, a joined
+pronoun only before a plural verb, "May" a question only before "I" or "we",
+and "to" for "too" only before the end, "to", "for" and the like.
+
 ## What it still misses
 
 From the held-out set: agreement across "to the car" and collective nouns

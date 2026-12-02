@@ -100,6 +100,8 @@ internal class WritingAgreement(
             in BE_HELPERS -> (subject in QUESTION_PRONOUNS || subject in QUESTION_DETERMINERS || subject == "there") &&
                 !(opener == "were" && s.key(first + 2) == "not")
             in QUESTION_HELPERS -> subject in QUESTION_PRONOUNS &&
+                // "May you be happy": a wish; "May I ask…" is the question.
+                (opener != "may" || subject == "i" || subject == "we") &&
                 // "Should you need anything let me know": an "if" clause, then an order.
                 (opener != "should" || (first + 2 until last).count { s.tag(it).startsWith("VB") } <= 1)
             in QUESTION_WORDS -> {

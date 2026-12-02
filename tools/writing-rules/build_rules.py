@@ -292,7 +292,7 @@ APOSTROPHES = [
 COMPARATIVES = """better worse more less rather other bigger smaller larger greater higher lower faster slower older
 younger taller shorter longer harder easier cheaper stronger weaker richer poorer happier sadder wiser smarter nicer
 colder hotter warmer cooler further farther heavier lighter darker brighter louder quieter safer busier
-prettier funnier lazier crazier healthier cleaner sweeter stranger""".split()
+prettier funnier lazier crazier healthier sweeter""".split()
 
 SUPERLATIVE_ADJ = """easiest biggest smallest largest greatest highest lowest fastest slowest oldest youngest tallest
 shortest longest hardest cheapest strongest weakest richest poorest happiest saddest best worst nicest coldest hottest
@@ -839,8 +839,8 @@ OWNERS = [("sisters","sister's"),("brothers","brother's"),("moms","mom's"),("mum
           ("grandmas","grandma's"),("grandpas","grandpa's"),("bosses","boss's")]
 # What an owner's thing is when "my friends X" is a possessive: nouns that
 # are not also verbs ("My friends book tickets online" is right).
-OWNER_THING = """car idea job jacket coat keys laptop umbrella birthday wedding bike computer clothes kitchen garden
-dinner opinion mom dad wife husband mother father sister brother kids son daughter office""".split()
+OWNER_THING = """car idea job jacket keys laptop umbrella birthday wedding computer clothes kitchen
+dinner opinion mom dad wife husband sister brother son daughter office""".split()
 # Owned things that are also verbs ("book", "house", "name"): a possessive
 # only when a verb or the end follows, which an object cannot be.
 OWNED_AMBIGUOUS = [w for w in OWNED if w not in OWNER_THING]
@@ -853,6 +853,14 @@ APOSTROPHE_PLURALS = """apple banana orange cat dog friend brother sister phone 
 picture game ticket egg cookie computer laptop shoe key bag movie song thing customer user employee member girl boy guy""".split()
 PROFESSION_COMPOUND = """council president loan loans visa visas body union housing card id athlete assistant practitioner
 training friendly teaching nursing studying working driving""".split()
+# "What's she doing?", "Where're they going?": a helper already contracted
+# onto the question word.
+WH_CONTRACTED = """what's how's where's who's why's when's whats hows wheres whos whys there's here's that's
+what're where're who're how're why're""".split()
+# A singular verb after "X and me": a title or a fragment ("Marley and Me is").
+SINGULAR_NEXT = "is was has does isn't wasn't hasn't doesn't".split()
+# What follows "too tired" and the like: not a noun ("It is to young people that…").
+TOO_NEXT = "to for and now today tonight anyway already again lately right , !".split()
 NOT_BE = "am is are was were be been being isn't aren't wasn't weren't will would can could should did does do".split()
 CLASSES.update({
   "aux_verb": "am is are was were be been being have has had do does did get got gets said says say think thought know knew mean means meant".split(),
@@ -912,18 +920,23 @@ PACK = [
   r("enough {enough_adj} $", "$2 $1", "word_order", "“Enough” goes after the word it describes: “{replacement}”.", rid="enough-after-end"),
   # Pronoun case in a joined subject or object.
   r("^ {object_pronoun} and i", "${subject:1} and I", "pronoun", "pronoun.subject", rid="him-and-i"),
-  dict(r("^ me and you", "You and I", "pronoun", "Use the subject forms when they start the sentence: “{replacement}”.", rid="me-and-you"),
-       notBefore=END_MARKS),
-  r("^ him|her|them and his|her|their|my|our|your {word}", "${subject:1} and $3 $4", "pronoun", "pronoun.subject", rid="him-and-his"),
-  dict(r("^ him|her|them and {name}", "${subject:1} and $3", "pronoun", "pronoun.subject", rid="him-and-name"), notBefore=END_MARKS),
+  *[r(f"^ me and you {{{verb}}}", "You and I $4", "pronoun", "Use the subject forms when they start the sentence: “{replacement}”.",
+      rid=f"me-and-you-{verb}") for verb in ("verb_inflected", "verb_base")],
+  r("^ me and you are|were|have|had|will|would|can|could|should|did|do|both|always|never", "You and I $4", "pronoun",
+    "Use the subject forms when they start the sentence: “{replacement}”.", rid="me-and-you-helper"),
+  *[r(f"^ him|her|them and his|her|their|my|our|your {{word}} {{{verb}}}", "${subject:1} and $3 $4 $5", "pronoun", "pronoun.subject",
+      rid=f"him-and-his-{verb}") for verb in ("verb_inflected", "verb_base")],
+  r("^ him|her|them and his|her|their|my|our|your {word} are|were|have|had|will|would|can|could|should|did|do|both|always|never",
+    "${subject:1} and $3 $4 $5", "pronoun", "pronoun.subject", rid="him-and-his-helper"),
+  dict(r("^ him|her|them and {name}", "${subject:1} and $3", "pronoun", "pronoun.subject", rid="him-and-name"), notBefore=END_MARKS + SINGULAR_NEXT),
   *[r(f"^ me and my|his|her|our|their|your {{word}} {{{verb}}}", "$3 $4 and I $5", "pronoun",
       "Use “I” when it is part of the subject, and put yourself last: “{replacement}”.", rid=f"me-and-my-{verb}")
     for verb in ("verb_inflected", "verb_base")],
   *[r(f"^ me and the {{word}} {{{verb}}}", "The $4 and I $5", "pronoun",
       "Use “I” when it is part of the subject, and put yourself last: “{replacement}”.", rid=f"me-and-the-{verb}")
     for verb in ("verb_inflected", "verb_base")],
-  dict(r("^ {name&!object_pronoun} and me", "$1 and I", "pronoun", "pronoun.subject", rid="name-and-me"), notBefore=END_MARKS),
-  dict(r("^ my|his|her|our|their|your {word} and me", "$1 $2 and I", "pronoun", "pronoun.subject", rid="my-x-and-me"), notBefore=END_MARKS),
+  dict(r("^ {name&!object_pronoun} and me", "$1 and I", "pronoun", "pronoun.subject", rid="name-and-me"), notBefore=END_MARKS + SINGULAR_NEXT),
+  dict(r("^ my|his|her|our|their|your {word} and me", "$1 $2 and I", "pronoun", "pronoun.subject", rid="my-x-and-me"), notBefore=END_MARKS + SINGULAR_NEXT),
   r("{object_lead} {name} and|or i $", "$1 $2 $3 me", "pronoun", "pronoun.object", rid="name-and-i-object-end"),
   r("{object_lead} {name} and|or i " + "|".join(OBJECT_NEXT), "$1 $2 $3 me $5", "pronoun", "pronoun.object", rid="name-and-i-object"),
   r("{object_lead} {name} and|or i " + "|".join(OBJECT_END) + " $", "$1 $2 $3 me $5", "pronoun", "pronoun.object",
@@ -952,7 +965,9 @@ PACK = [
   r("more {comparative_er} now|today|lately|already|nowadays|online", "$2 $3", "comparison", rid="more-comparative-adverb"),
   # Confusables in contexts the model leaves alone.
   r("{neg_do_modal} loose", "$1 lose", "confused_words", rid="dont-loose"),
-  r("{modal} loose", "$1 lose", "confused_words", rid="will-loose"),
+  r("{modal} loose the|my|your|his|her|our|their|it|them|him|me|us|weight|money|time|track|interest|everything|a|this|that",
+    "$1 lose $3", "confused_words", rid="will-loose"),
+  r("{modal} loose $", "$1 lose", "confused_words", rid="will-loose-end"),
   dict(r("to loose", "to lose", "confused_words", rid="to-loose"),
        after="want wants wanted going gonna need needs afford hate try tried trying not able".split()),
   r("{neg_do_modal} effect {object_any}", "$1 affect $3", "confused_words", rid="doesnt-effect"),
@@ -964,22 +979,30 @@ PACK = [
   r("can|could|did|do|didn't|don't|can't|couldn't i|you|we|they|he|she here me|us|them|him|her|that|it|this|what|the",
     "$1 $2 hear $4", "confused_words", rid="you-here-me"),
   r("don't|doesn't|didn't no", "$1 know", "confused_words", rid="dont-no"),
-  r("know|knows|wonder|wondering|sure|ask|asked|decide|decided|matter|unsure weather he|she|it|i|we|they|you|or|to|this|that|there",
+  r("know|knows|wonder|wondering|sure|ask|asked|decide|decided|matter|unsure weather he|she|it|i|we|they|you|or|to",
     "$1 whether $3", "confused_words", rid="know-weather"),
   r("weather or not", "whether or not", "confused_words", rid="weather-or-not"),
   r("we|they where", "$1 were", "confused_words", rid="we-where"),
   dict(r("^ me to $", "Me too", "confused_words", rid="me-to"), notBefore=["?"]),
-  dict(r("love|miss|thank|thanks you to $", "$1 $2 too", "confused_words", rid="you-to"), notBefore=["?"]),
-  r("{too_lead} to {too_adj}", "$1 too $3", "confused_words", rid="to-too"),
+  dict(r("love|miss|thank|thanks you to $", "$1 $2 too", "confused_words", rid="you-to"), notBefore=["?"],
+       notAfter="i'd we'd he'd she'd they'd you'd id wed would".split()),
+  r("{too_lead} to {too_adj} $", "$1 too $3", "confused_words", rid="to-too-end"),
+  r("{too_lead} to {too_adj} " + "|".join(TOO_NEXT), "$1 too $3 $4", "confused_words", rid="to-too"),
   r("^ there {owned_thing}", "Their $2", "confused_words", rid="there-car"),
-  r("{verb_inflected&!aux_verb} there {owned_thing}", "$1 their $3", "confused_words", rid="lost-there-keys"),
-  r("you're {owned_thing}", "your $2", "confused_words", rid="youre-car"),
+  # Not "stood there, phone in hand": only verbs that take the thing as their object.
+  r("lost|found|took|forgot|sold|bought|washed|fixed|broke|borrowed|stole|parked|drove|used|cleaned|lose|find|take|forget|sell|buy|wash|fix|borrow|park|drive|use|clean there {owned_thing}",
+    "$1 their $3", "confused_words", rid="lost-there-keys"),
+  # Not "You're number one", "You're team captain": only before a verb, or at the end after a verb or preposition.
+  r("you're {owned_thing} " + "|".join(OWNER_FOLLOW), "your $2 $3", "confused_words", rid="youre-car"),
+  dict(r("you're {owned_thing} $", "your $2", "confused_words", rid="youre-car-end"),
+       after="in on at with for from to of about take took get got use used love like need see saw found lost bring brought".split()),
+  r("^ is|was that|this you're {owned_thing}", "$1 $2 your $4", "confused_words", rid="is-that-youre-car"),
   # Apostrophes: possessives typed as plurals, plurals typed as possessives.
   r("childrens {owned}", "children's $2", "apostrophe", rid="childrens-owned"),
   r("^ lets go|get|do|see|talk|meet|try|just|not|make|eat|play|have|find|start|keep|grab|hang|call|wait|chat|catch|move|take|say|think|focus|be|celebrate|check|order|watch|hope",
     "Let's $2", "apostrophe", rid="lets", bare_forms=False),
   *[dict(r(f"the|my|your|his|her|our|their {pl} {{owner_thing}}", f"$1 {poss} $3", "apostrophe", rid=f"owner-{pl}", bare_forms=False),
-         notAfter=TWO_OBJECTS, notBefore=CLASSES["object_any"])
+         notAfter=TWO_OBJECTS, notBefore=CLASSES["object_any"] + ["pool", "pools", "pooling"])
     for pl, poss in OWNERS],
   *[dict(r(f"the|my|your|his|her|our|their {pl} {{owned_ambiguous}} " + "|".join(OWNER_FOLLOW), f"$1 {poss} $3 $4", "apostrophe",
            rid=f"owner-{pl}-verb", bare_forms=False), notAfter=TWO_OBJECTS)
@@ -995,16 +1018,19 @@ PACK = [
     for n in APOSTROPHE_PLURALS],
   # A missing "be" or "have".
   # As typed text writes them: "I'm going", "she's been" (typed_en.jsonl).
-  *[dict(r(f"{p} {{verb_ing&!be}}", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-going"), notAfter=NOT_BE + WH + JOINED)
+  *[dict(r(f"{p} {{verb_ing&!be}}", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-going"), notAfter=NOT_BE + WH + JOINED + WH_CONTRACTED)
     for p, c in (("i", "I'm"), ("he", "he's"), ("she", "she's"), ("we", "we're"), ("they", "they're"))],
   *[dict(r(f"{p} been", f"{c} been", "missing_word", "It looks like “has” is missing: “{replacement}”.", rid=f"{p}-has-been"),
-         notAfter=JOINED + CLASSES["have_aux"] + CLASSES["modal"])
+         notAfter=JOINED + CLASSES["have_aux"] + CLASSES["modal"] + WH + WH_CONTRACTED)
     for p, c in (("he", "he's"), ("she", "she's"), ("it", "it's"))],
   *[dict(r(f"{p} not here|there|home|ready|sure|happy|available|coming|going|working|feeling|well|okay|ok|done|good|bad|true|right",
-           f"{c} not $3", "missing_word", MISSING_BE, rid=f"{p}-not-here"), notAfter=NOT_BE + WH)
+           f"{c} not $3", "missing_word", MISSING_BE, rid=f"{p}-not-here"), notAfter=NOT_BE + WH + JOINED + WH_CONTRACTED)
     for p, c in (("he", "he's"), ("she", "she's"), ("it", "it's"))],
-  r("my|the|this|our|your {device} not {verb_ing}", "$1 $2 is not $4", "missing_word", "missing_word.verb", rid="phone-not-working"),
-  *[r(f"^ {p} a|an", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-a") for p, c in (("he", "he's"), ("she", "she's"))],
+  dict(r("my|the|this|our|your {device} not {verb_ing}", "$1 $2 is not $4", "missing_word", "missing_word.verb", rid="phone-not-working"),
+       notAfter=NOT_BE + WH + WH_CONTRACTED),
+  # Not "She a doctor? No way.": a question without its verb is casual, not a mistake.
+  *[dict(r(f"^ {p} a|an", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-a"), unlessLater=["?"])
+    for p, c in (("he", "he's"), ("she", "she's"))],
   # Prepositions.
   dict(r("born at {year}", "$1 in $3", "preposition", "Use “in” with a year.", rid="born-in"), notBefore=["am", "pm", "o'clock"]),
   r("angry|mad on me|him|her|us|them|you", "$1 with $3", "preposition", "You are angry “with” someone.", rid="angry-with"),
@@ -1021,7 +1047,7 @@ PACK = [
   # Articles.
   # Not before another noun: "I was student president", "she's nurse practitioner".
   *[dict(r(lead + f" {{profession&{sound}}}", f"{refs} {art} ${n}", "article", "article.missing", rid=f"{rid}-{art}-profession"),
-         notBefore=PROFESSION_COMPOUND)
+         notBefore=PROFESSION_COMPOUND + ["and", "of"])
     for lead, refs, n, rid in (("i|he|she|you am|is|are|was|were", "$1 $2", 3, "is"), ("i'm|he's|she's|you're", "$1", 2, "contraction"))
     for sound, art in (("consonant_sound", "a"), ("vowel_sound", "an"))],
   r("is|was|are|were {superlative} {best_noun}", "$1 the $2 $3", "article", "article.missing", rid="the-best"),

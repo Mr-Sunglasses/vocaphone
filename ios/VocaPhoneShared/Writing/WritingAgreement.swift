@@ -98,7 +98,9 @@ struct WritingAgreement: Sendable {
                 && !(opener == "were" && s.key(first + 2) == "not")
         } else if Self.questionHelpers.contains(opener) {
             // "Should you need anything let me know": an "if" clause, then an order.
+            // "May you be happy": a wish; "May I ask…" is the question.
             question = Self.questionPronouns.contains(subject)
+                && (opener != "may" || subject == "i" || subject == "we")
                 && (opener != "should" || (first + 2..<last).filter { s.tag($0).hasPrefix("VB") }.count <= 1)
         } else if Self.questionWords.contains(opener) {
             var h = first + 1
