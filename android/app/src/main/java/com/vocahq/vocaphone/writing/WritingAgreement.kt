@@ -106,7 +106,11 @@ internal class WritingAgreement(
                 var h = first + 1
                 // "What time is", not "What matters is": the word skipped is no verb.
                 if (s.key(h) !in ALL_HELPERS && opener in WIDE_QUESTION_WORDS && !s.tag(h).startsWith("VB")) h++
-                h < last && s.key(h) in ALL_HELPERS && (h + 1 until last).none { s.key(it) in ALL_HELPERS }
+                // "What is left belongs to you": a verb of its own after the helper, or an
+                // adjective or participle with more words after it, makes a statement.
+                h < last && s.key(h) in ALL_HELPERS &&
+                    (h + 1 until last).none { s.key(it) in ALL_HELPERS || s.tag(it) in FINITE_TAGS } &&
+                    !(h + 2 < last && s.tag(h + 1) in PREDICATE_TAGS)
             }
             else -> false
         }
@@ -151,11 +155,14 @@ internal class WritingAgreement(
             if (left.size <= 3 && left.last() in REPLY_WORDS) return null
             c
         } else {
-            (first + 2 until last).firstOrNull { p ->
+            val b = (first + 2 until last).firstOrNull { p ->
                 val before = s.key(p - 1)
                 val adjective = s.tag(p - 1) == "JJ" && before !in CLAUSE_ADJECTIVES && s.key(p - 2) !in DEGREE_WORDS
                 (adjective || before in TIME_ADVERBS) && secondClause(s, p)
             }?.let { it - 1 } ?: return null
+            // "I've realized now she's working": a verb that takes the next clause as its object.
+            if ((first until b).any { clauseVerb(s.key(it)) }) return null
+            b
         }
         val start = boundary + 1
         // The first clause: a verb of its own, and nothing that makes it part of the second.
@@ -182,6 +189,9 @@ internal class WritingAgreement(
         }
         return suggestion to start
     }
+
+    private fun clauseVerb(key: String): Boolean =
+        key in CLAUSE_VERBS || rules.verbs.lemma(key) in CLAUSE_VERBS
 
     /** Whether a clause of its own starts at [i]: a subject pronoun and then its verb. */
     private fun secondClause(s: Tagged, i: Int): Boolean {
@@ -699,6 +709,7 @@ internal class WritingAgreement(
         val NOT_SIMPLE_PAST = setOf("since", "will", "won't", "every", "usually", "always", "often", "sometimes", "until", "if")
         val PERFECT_AUXILIARIES = setOf("have", "has")
         val FINITE_TAGS = setOf("VBD", "VBP", "VBZ", "MD")
+        val PREDICATE_TAGS = setOf("VBN", "VBD", "JJ")
         val HYPOTHETICAL_FORMS = setOf("were", "weren't")
         val HYPOTHETICAL_CUES = setOf("if", "wish", "wished", "wishes", "though", "suppose", "supposing", "imagine", "rather", "unless")
         val OPENING_CLAUSES = setOf(

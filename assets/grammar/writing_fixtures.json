@@ -7419,6 +7419,66 @@
    "name": "a question word that starts a statement",
    "options": {"categories": ["correctness"]},
    "text": "What matters is that you tried."
+  },
+  {
+   "expected": "My friends book tickets online.",
+   "name": "a plural before a noun that is also a verb",
+   "options": {"categories": ["correctness"]},
+   "text": "My friends book tickets online."
+  },
+  {
+   "expected": "We spoke to John and I later called Mary.",
+   "name": "a time word that starts the next clause after “and I”",
+   "options": {"categories": ["correctness"]},
+   "text": "We spoke to John and I later called Mary."
+  },
+  {
+   "expected": "I called my sister and I later went home.",
+   "name": "a time word after “my sister and I” that starts a clause",
+   "options": {"categories": ["correctness"]},
+   "text": "I called my sister and I later went home."
+  },
+  {
+   "expected": "Are John and I going together?",
+   "name": "a joined subject before a verb in -ing",
+   "options": {"categories": ["correctness"]},
+   "text": "Are John and I going together?"
+  },
+  {
+   "expected": "What is left belongs to you.",
+   "name": "a question word before a statement's own verb",
+   "options": {"categories": ["correctness"]},
+   "text": "What is left belongs to you."
+  },
+  {
+   "expected": "I've realized now she's working.",
+   "name": "a verb that takes the next clause as its object",
+   "options": {"categories": ["correctness"]},
+   "text": "I've realized now she's working."
+  },
+  {
+   "expected": "She was born at 32 weeks.",
+   "name": "a number after “born at” that is not a year",
+   "options": {"categories": ["correctness"]},
+   "text": "She was born at 32 weeks."
+  },
+  {
+   "expected": "I am student teaching this year.",
+   "name": "a job word used before another noun",
+   "options": {"categories": ["correctness"]},
+   "text": "I am student teaching this year."
+  },
+  {
+   "expected": "She was born in 1990.",
+   "name": "a year after “born in”",
+   "options": {"categories": ["correctness"]},
+   "text": "She was born in 1990."
+  },
+  {
+   "expected": "He was born in 1985.",
+   "name": "“born at” before a year",
+   "options": {"categories": ["correctness"]},
+   "text": "He was born at 1985."
   }
  ]
 }

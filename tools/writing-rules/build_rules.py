@@ -821,7 +821,10 @@ praised praise thanked thank helped help met meet joined join sent send visited 
 show taught teach paid pay""".split()
 # What may follow "… and I" when it is an object: the end, or a word that
 # cannot start a clause. Not a verb: "We went to Paris and I loved it".
-OBJECT_NEXT = "to for at in on about with tonight today tomorrow yesterday now later too both again everything something anything".split()
+OBJECT_NEXT = "to for at in on about with everything something anything".split()
+# Words that may start a new clause after "… and I" ("We spoke to John and I
+# later called Mary"), so they mark an object only at the end.
+OBJECT_END = "tonight today tomorrow yesterday now later too both again".split()
 OWNED = """car house phone bag book idea job dog cat jacket keys coat seat money pen laptop umbrella room desk shoes
 birthday cooking bone toys name wedding party office mom dad wife husband food bike computer hair clothes number email
 address garden kitchen account dinner opinion voice team turn mother father sister brother parents kids son daughter""".split()
@@ -834,6 +837,14 @@ OWNERS = [("sisters","sister's"),("brothers","brother's"),("moms","mom's"),("mum
           ("friends","friend's"),("husbands","husband's"),("parents","parents'"),("neighbors","neighbor's"),
           ("neighbours","neighbour's"),("uncles","uncle's"),("aunts","aunt's"),("cousins","cousin's"),
           ("grandmas","grandma's"),("grandpas","grandpa's"),("bosses","boss's")]
+# What an owner's thing is when "my friends X" is a possessive: nouns that
+# are not also verbs ("My friends book tickets online" is right).
+OWNER_THING = """car idea job jacket coat keys laptop umbrella birthday wedding bike computer clothes kitchen garden
+dinner opinion mom dad wife husband mother father sister brother kids son daughter office""".split()
+# Owned things that are also verbs ("book", "house", "name"): a possessive
+# only when a verb or the end follows, which an object cannot be.
+OWNED_AMBIGUOUS = [w for w in OWNED if w not in OWNER_THING]
+OWNER_FOLLOW = "is was are were isn't wasn't has had will would can could looks seems".split()
 # Verbs that take two objects: "I gave my friends money" is right.
 TWO_OBJECTS = """gave give gives giving bought buy sent send lent lend owe owed paid pay showed show told tell brought bring
 get got made make cost costs taught teach offered offer""".split()
@@ -841,7 +852,7 @@ get got made make cost costs taught teach offered offer""".split()
 APOSTROPHE_PLURALS = """apple banana orange cat dog friend brother sister phone car book kid student teacher parent idea photo
 picture game ticket egg cookie computer laptop shoe key bag movie song thing customer user employee member girl boy guy""".split()
 PROFESSION_COMPOUND = """council president loan loans visa visas body union housing card id athlete assistant practitioner
-training friendly""".split()
+training friendly teaching nursing studying working driving""".split()
 NOT_BE = "am is are was were be been being isn't aren't wasn't weren't will would can could should did does do".split()
 CLASSES.update({
   "aux_verb": "am is are was were be been being have has had do does did get got gets said says say think thought know knew mean means meant".split(),
@@ -849,6 +860,8 @@ CLASSES.update({
   "mass": MASS,
   "object_lead": OBJECT_LEAD,
   "owned": OWNED,
+  "owner_thing": OWNER_THING,
+  "owned_ambiguous": OWNED_AMBIGUOUS,
   "owned_thing": OWNED_THING,
   "language": "english french spanish german italian chinese japanese korean hindi arabic russian portuguese dutch".split(),
   "enough_adj": "old young big tall strong good smart fast warm cold rich close safe brave mature experienced qualified long".split(),
@@ -913,9 +926,13 @@ PACK = [
   dict(r("^ my|his|her|our|their|your {word} and me", "$1 $2 and I", "pronoun", "pronoun.subject", rid="my-x-and-me"), notBefore=END_MARKS),
   r("{object_lead} {name} and|or i $", "$1 $2 $3 me", "pronoun", "pronoun.object", rid="name-and-i-object-end"),
   r("{object_lead} {name} and|or i " + "|".join(OBJECT_NEXT), "$1 $2 $3 me $5", "pronoun", "pronoun.object", rid="name-and-i-object"),
+  r("{object_lead} {name} and|or i " + "|".join(OBJECT_END) + " $", "$1 $2 $3 me $5", "pronoun", "pronoun.object",
+    rid="name-and-i-object-time"),
   r("{object_lead} my|his|her|our|their|your {word} and|or i $", "$1 $2 $3 $4 me", "pronoun", "pronoun.object", rid="my-x-and-i-object-end"),
   r("{object_lead} my|his|her|our|their|your {word} and|or i " + "|".join(OBJECT_NEXT), "$1 $2 $3 $4 me $6", "pronoun", "pronoun.object",
     rid="my-x-and-i-object"),
+  r("{object_lead} my|his|her|our|their|your {word} and|or i " + "|".join(OBJECT_END) + " $", "$1 $2 $3 $4 me $6", "pronoun",
+    "pronoun.object", rid="my-x-and-i-object-time"),
   r("^ us {group_noun}", "We $2", "pronoun", "pronoun.subject", rid="us-girls"),
   # Countable and uncountable.
   dict(r("too|so|how much {plural_count}", "$1 many $3", "word_choice", "“Many” is for things you can count, like “{3}”.", rid="much-many"),
@@ -961,8 +978,14 @@ PACK = [
   r("childrens {owned}", "children's $2", "apostrophe", rid="childrens-owned"),
   r("^ lets go|get|do|see|talk|meet|try|just|not|make|eat|play|have|find|start|keep|grab|hang|call|wait|chat|catch|move|take|say|think|focus|be|celebrate|check|order|watch|hope",
     "Let's $2", "apostrophe", rid="lets", bare_forms=False),
-  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owned}}", f"$1 {poss} $3", "apostrophe", rid=f"owner-{pl}", bare_forms=False),
+  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owner_thing}}", f"$1 {poss} $3", "apostrophe", rid=f"owner-{pl}", bare_forms=False),
          notAfter=TWO_OBJECTS, notBefore=CLASSES["object_any"])
+    for pl, poss in OWNERS],
+  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owned_ambiguous}} " + "|".join(OWNER_FOLLOW), f"$1 {poss} $3 $4", "apostrophe",
+           rid=f"owner-{pl}-verb", bare_forms=False), notAfter=TWO_OBJECTS)
+    for pl, poss in OWNERS],
+  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owned_ambiguous}} $", f"$1 {poss} $3", "apostrophe",
+           rid=f"owner-{pl}-end", bare_forms=False), notAfter=TWO_OBJECTS)
     for pl, poss in OWNERS],
   *[r(f"the|my|your|his|her|our|their|these|those|some|all|many {n}'s are|were|aren't|weren't", f"$1 {n}s $3", "apostrophe",
       "A plural takes no apostrophe: “{replacement}”.", rid=f"plural-apostrophe-{n}", bare_forms=False)
@@ -972,7 +995,7 @@ PACK = [
     for n in APOSTROPHE_PLURALS],
   # A missing "be" or "have".
   # As typed text writes them: "I'm going", "she's been" (typed_en.jsonl).
-  *[dict(r(f"{p} {{verb_ing&!be}}", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-going"), notAfter=NOT_BE + WH)
+  *[dict(r(f"{p} {{verb_ing&!be}}", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-going"), notAfter=NOT_BE + WH + JOINED)
     for p, c in (("i", "I'm"), ("he", "he's"), ("she", "she's"), ("we", "we're"), ("they", "they're"))],
   *[dict(r(f"{p} been", f"{c} been", "missing_word", "It looks like “has” is missing: “{replacement}”.", rid=f"{p}-has-been"),
          notAfter=JOINED + CLASSES["have_aux"] + CLASSES["modal"])
@@ -983,7 +1006,7 @@ PACK = [
   r("my|the|this|our|your {device} not {verb_ing}", "$1 $2 is not $4", "missing_word", "missing_word.verb", rid="phone-not-working"),
   *[r(f"^ {p} a|an", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-a") for p, c in (("he", "he's"), ("she", "she's"))],
   # Prepositions.
-  dict(r("born at {number}", "$1 in $3", "preposition", "Use “in” with a year.", rid="born-in"), notBefore=["am", "pm", "o'clock"]),
+  dict(r("born at {year}", "$1 in $3", "preposition", "Use “in” with a year.", rid="born-in"), notBefore=["am", "pm", "o'clock"]),
   r("angry|mad on me|him|her|us|them|you", "$1 with $3", "preposition", "You are angry “with” someone.", rid="angry-with"),
   r("congratulations|congrats for", "$1 on", "preposition", "It's congratulations “on” something.", rid="congratulations-on"),
   dict(r("wait|waiting|waited|waits {object_any}", "$1 for $2", "preposition", "You wait “for” someone.", rid="wait-for"),
@@ -1076,7 +1099,7 @@ def dump(d):
 ids=[x["id"] for x in RULES]
 dupes={i for i in ids if ids.count(i)>1}
 assert not dupes, dupes
-known=set(CLASSES)|{"verb_base","verb_inflected","verb_ing","simple_past","participle","name","word","same","number","clock_time","vowel_sound","consonant_sound"}
+known=set(CLASSES)|{"verb_base","verb_inflected","verb_ing","simple_past","participle","name","word","same","number","year","clock_time","vowel_sound","consonant_sound"}
 import re as _re
 for x in RULES:
     for c in _re.findall(r"\{(\w+)\}", x["match"]):

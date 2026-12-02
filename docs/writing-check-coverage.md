@@ -127,20 +127,30 @@ flagged:
   pronoun and a verb ("Do it now." is an order); "had" never ("Had we
   known…"); "should" not before a second verb ("Should you need anything let
   me know."); a question word only when its helper is not followed by another
-  ("What is done is done.") and the word it skips is no verb ("What matters
-  is…").
+  ("What is done is done."), the word it skips is no verb ("What matters
+  is…"), and no verb, adjective or participle after the helper starts a
+  statement ("What is left belongs to you.").
 - **Comma splice**: the sentence starts with its subject; the comma is its
   only one; not after a two-word lead-in ("I know, I know", "I mean, it's
   fine"), a verb of saying, or a short reply ("You're right, I was wrong",
   "That's fine, I'll go"); not when the second part is an aside ("…, I think").
 - **Run-on without a comma**: only after an adjective that takes no clause
   ("I'm sure I can" is right) and is not after "so" or "such" ("so cold I
-  left").
+  left"); never after a verb such as "realize" or "know" that takes the next
+  clause ("I've realized now she's working").
 - **Joined objects** ("to John and I"): only when "I" ends the sentence or a
   word that cannot start a clause follows ("We went to Paris and I loved it"
-  is right).
+  is right); a time word such as "later" counts only at the end ("We spoke
+  to John and I later called Mary" is right).
+- **Missing "be"** ("He going"): not after "and" or "or" ("Are John and I
+  going together?").
+- **"born at"**: only before a year ("born at 32 weeks" is right).
+- **Missing article before a job**: not before a word that makes it a
+  compound ("I am student teaching this year").
 - **Possessives** ("my sisters car"): not after a verb with two objects ("I
-  gave my friends money").
+  gave my friends money"); a thing that is also a verb ("book", "house",
+  "name") only before "is", "was" and the like, or at the end ("My friends
+  book tickets online" is right).
 
 ## What it still misses
 

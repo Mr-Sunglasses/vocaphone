@@ -104,8 +104,11 @@ struct WritingAgreement: Sendable {
             var h = first + 1
             // "What time is", not "What matters is": the word skipped is no verb.
             if !Self.allHelpers.contains(s.key(h)), Self.wideQuestionWords.contains(opener), !s.tag(h).hasPrefix("VB") { h += 1 }
+            // "What is left belongs to you": a verb of its own after the helper, or an
+            // adjective or participle with more words after it, makes a statement.
             question = h < last && Self.allHelpers.contains(s.key(h))
-                && !(h + 1..<last).contains { Self.allHelpers.contains(s.key($0)) }
+                && !(h + 1..<last).contains { Self.allHelpers.contains(s.key($0)) || Self.finiteTags.contains(s.tag($0)) }
+                && !(h + 2 < last && Self.predicateTags.contains(s.tag(h + 1)))
         } else {
             question = false
         }
@@ -148,6 +151,8 @@ struct WritingAgreement: Sendable {
                     && !Self.degreeWords.contains(s.key(p - 2))
                 return (adjective || Self.timeAdverbs.contains(before)) && secondClause(s, p)
             }) else { return nil }
+            // "I've realized now she's working": a verb that takes the next clause as its object.
+            if (first..<(p - 1)).contains(where: { clauseVerb(s.key($0)) }) { return nil }
             boundary = p - 1
         }
         let start = boundary + 1
@@ -178,6 +183,10 @@ struct WritingAgreement: Sendable {
     }
 
     /// Whether a clause of its own starts at `i`: a subject pronoun and then its verb.
+    private func clauseVerb(_ key: String) -> Bool {
+        Self.clauseVerbs.contains(key) || rules.verbs.lemma(key).map { Self.clauseVerbs.contains($0) } == true
+    }
+
     private func secondClause(_ s: Tagged, _ i: Int) -> Bool {
         let key = s.key(i)
         if Self.contractedClauses.contains(key) {
@@ -684,6 +693,7 @@ struct WritingAgreement: Sendable {
     ]
     private static let perfectAuxiliaries: Set<String> = ["have", "has"]
     private static let finiteTags: Set<String> = ["VBD", "VBP", "VBZ", "MD"]
+    private static let predicateTags: Set<String> = ["VBN", "VBD", "JJ"]
     private static let hypotheticalForms: Set<String> = ["were", "weren't"]
     private static let hypotheticalCues: Set<String> = [
         "if", "wish", "wished", "wishes", "though", "suppose", "supposing", "imagine", "rather", "unless",
