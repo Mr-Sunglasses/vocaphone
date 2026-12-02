@@ -104,6 +104,15 @@ internal object SherpaLongAudio {
     private const val SILENCE_RMS_RATIO = 0.18
     private const val SILENT_CHUNK_RMS = 0.006
 
+    /**
+     * [chunks], handed out only while [isCancelled] says no. Checked before
+     * each window, so a caller that went away (a closed shared-file screen)
+     * stops the decode within one window instead of holding the engine and the
+     * next recording for the rest of the file.
+     */
+    fun chunksUntilCancelled(samples: FloatArray, isCancelled: () -> Boolean): Sequence<SherpaAudioChunk> =
+        chunks(samples).asSequence().takeWhile { !isCancelled() }
+
     fun chunks(samples: FloatArray): List<SherpaAudioChunk> {
         if (samples.size <= LONG_AUDIO_THRESHOLD_SECONDS * SAMPLE_RATE) {
             return listOf(SherpaAudioChunk(0, samples.size, overlapsPrevious = false))

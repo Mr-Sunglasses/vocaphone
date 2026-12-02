@@ -4,6 +4,24 @@ import Foundation
 /// boundary search prefers a sustained quiet run around ten seconds and retains
 /// context on every boundary so low-energy phonemes are not lost.
 enum SherpaLongAudio {
+    /// Runs a decode off the caller's actor and carries the caller's
+    /// cancellation into it. A plain `Task.detached` does not: closing a
+    /// shared file's screen would leave the whole recording decoding, window
+    /// after window, and the next file would wait behind it. The decode loop
+    /// checks `Task.isCancelled` between windows and stops early; the result
+    /// of a cancelled decode is for the caller to discard.
+    static func decodeDetached<T: Sendable>(
+        priority: TaskPriority = .userInitiated,
+        _ operation: @escaping @Sendable () async -> T
+    ) async -> T {
+        let work = Task.detached(priority: priority, operation: operation)
+        return await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
     static let sampleRate = 16_000
     static let longAudioThresholdSeconds = 12
     static let targetChunkSeconds = 10

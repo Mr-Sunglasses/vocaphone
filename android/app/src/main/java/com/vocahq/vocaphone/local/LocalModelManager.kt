@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -1054,7 +1055,11 @@ class LocalModelManager(
         sherpaRecognizer?.let { recognizer ->
             val hotwords = sherpaHotwords(model, vocabulary, replacementTargets, contextTerms)
             return@withLock withContext(Dispatchers.Default) {
-                val result = recognizer.transcribe(samples, hotwords)
+                // Cancelled (the shared-file screen closed, the dictation was
+                // cancelled), the decode stops at the next window and the
+                // partial result is thrown away rather than returned.
+                val result = recognizer.transcribe(samples, hotwords) { !isActive }
+                ensureActive()
                 // No confidence: the prebuilt sherpa-onnx JNI's
                 // OfflineRecognizerResult carries no log probabilities, so
                 // this engine reports nothing (RecognitionConfidence.UNREPORTED).
