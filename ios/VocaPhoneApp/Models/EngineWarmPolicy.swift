@@ -48,8 +48,12 @@ enum EngineWarmPolicy {
     enum SessionEnd: CaseIterable {
         /// Its transcript was produced, or it failed, through the pipeline.
         case pipelineFinished
-        /// The user (or the keyboard) cancelled it.
+        /// The user cancelled it in the app.
         case canceled
+        /// The keyboard cancelled it, or expired it as a watchdog. That
+        /// teardown cancels the pipeline before the pipeline's own end can
+        /// schedule anything.
+        case endedByKeyboard
         /// It ended before recording properly began: expired, refused,
         /// or the request was withdrawn.
         case abandoned
@@ -62,9 +66,19 @@ enum EngineWarmPolicy {
     /// purpose: a new way to end a session has to choose.
     static func release(after end: SessionEnd) -> Duration {
         switch end {
-        case .pipelineFinished, .canceled, .abandoned:
+        case .pipelineFinished, .canceled, .endedByKeyboard, .abandoned:
             idleRelease
         }
+    }
+
+    /// Whether the loaded engines may be dropped now. Only work in flight
+    /// holds them: a recording, a start being set up, or a pipeline decoding.
+    /// A record merely waiting for the user (ready to insert, a recoverable
+    /// failure kept for Retry) does not: Retry starts a pipeline, which loads
+    /// the model again if it has to. Holding a model for such a record would
+    /// keep a standby-warmed one for as long as the record waits.
+    static func enginesIdle(pipelineRunning: Bool, recording: Bool, starting: Bool) -> Bool {
+        !pipelineRunning && !recording && !starting
     }
 
     /// The model to load when Quick Dictation arms, or nil for none: on-device

@@ -943,6 +943,10 @@ final class RecordingCoordinator {
 
     func cancel() {
         guard !isInert else { return }
+        // The pipeline cancelled below would have scheduled this on its way
+        // out; cancelled, it never gets there. Deferred so that every exit,
+        // including the one with no record, still schedules it.
+        defer { scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .canceled)) }
         pipelineTask?.cancel()
         pipelineTask = nil
         pipelineSessionID = nil
@@ -971,9 +975,6 @@ final class RecordingCoordinator {
             message = "Could not cancel the session."
         }
         pollingTask?.cancel()
-        // The pipeline cancelled above would have scheduled this on its way
-        // out; cancelled, it never gets there.
-        scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .canceled))
     }
 
     /// Housekeeping runs in the containing app rather than the extension, which
@@ -1488,8 +1489,12 @@ final class RecordingCoordinator {
         // Asked while a standby load is still building finds nothing to drop
         // yet; the load applies it when it lands.
         standbyWarmUp.noteReleaseRequest()
-        guard !isInert, pipelineTask == nil, !recorder.isRecording, startingSessionID == nil,
-              activeRecord.map(\.state.isTerminal) ?? true
+        guard !isInert,
+              EngineWarmPolicy.enginesIdle(
+                  pipelineRunning: pipelineTask != nil,
+                  recording: recorder.isRecording,
+                  starting: startingSessionID != nil
+              )
         else { return }
         grammar.release()
         // Only when something was actually let go: a line saying a release
@@ -2585,6 +2590,9 @@ final class RecordingCoordinator {
             pipelineTask?.cancel()
             pipelineTask = nil
             pipelineSessionID = nil
+            // As in `cancel()`: the pipeline stopped here never reaches the
+            // end that would schedule the release.
+            scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .endedByKeyboard))
             if cursorContext?.sessionID == shared.sessionID { cursorContext = nil }
             await streamingBridge.cancel()
             discardIncrementalSession()

@@ -169,4 +169,25 @@ struct EngineWarmPolicyTests {
                 == EngineWarmPolicy.release(after: .pipelineFinished)
         )
     }
+
+    @Test func aDictationTheKeyboardEndsKeepsTheModelNoLongerThanAFinishedOne() {
+        // A keyboard cancel or expiry cancels the pipeline before its end can
+        // schedule the release; the teardown schedules it instead.
+        #expect(
+            EngineWarmPolicy.release(after: .endedByKeyboard)
+                == EngineWarmPolicy.release(after: .pipelineFinished)
+        )
+    }
+
+    @Test func aWaitingRecordDoesNotHoldTheEngines() {
+        // Nothing running: a record left ready to insert or failed-recoverable
+        // after a relaunch is no reason to keep a standby-warmed model.
+        #expect(EngineWarmPolicy.enginesIdle(pipelineRunning: false, recording: false, starting: false))
+    }
+
+    @Test func workInFlightHoldsTheEngines() {
+        #expect(!EngineWarmPolicy.enginesIdle(pipelineRunning: true, recording: false, starting: false))
+        #expect(!EngineWarmPolicy.enginesIdle(pipelineRunning: false, recording: true, starting: false))
+        #expect(!EngineWarmPolicy.enginesIdle(pipelineRunning: false, recording: false, starting: true))
+    }
 }
