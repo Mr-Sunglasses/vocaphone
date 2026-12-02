@@ -1040,6 +1040,13 @@ final class RecordingCoordinator {
     func recoverRecentSession() async {
         guard !isInert else { return }
         pruneSharedStorage()
+        // A shared recording whose transcription iOS ended with the app is
+        // still in the inbox, and nothing would ever open it again. One
+        // delivered with this launch is minutes old at most and is kept.
+        SharedAudioFile.sweepIncomingCopies(
+            keeping: sharedAudioRequest?.url,
+            minimumAge: SharedAudioFile.abandonedIncomingAge
+        )
         let recovered = try? store.mostRecent()
         // A Live Activity belongs to the system and outlives its app, so a
         // jetsam kill or a crash mid-recording strands one in the Dynamic

@@ -214,6 +214,9 @@ final class SherpaRecognizer: @unchecked Sendable {
         // Whether the cut that ended the previous window was made in speech.
         var previousCutInSpeech = false
         for chunk in SherpaLongAudio.chunks(samples) {
+            // A caller that went away (a closed shared-file screen) gets what
+            // was decoded so far and discards it; see `decodeDetached`.
+            if Task.isCancelled { break }
             let bounded = Array(samples[chunk.start..<chunk.endExclusive])
             // Whether a short empty answer is ordinary is a question about the
             // audio this window did not inherit from the one before it. A final

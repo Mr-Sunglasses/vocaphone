@@ -2457,9 +2457,10 @@ final class LocalModelManager {
                 throw error
             }
             let hotwords = Self.sherpaHotwords(for: descriptor, contextTerms: contextTerms)
-            let outcome = await Task.detached(priority: .userInitiated) {
+            let outcome = await SherpaLongAudio.decodeDetached {
                 sherpaRecognizer.transcribe(samples, hotwords: hotwords)
-            }.value
+            }
+            try Task.checkCancellation()
             // Told apart deliberately. A recognizer that would not open a stream
             // and a model that heard no speech both arrive here with no text,
             // and reporting them as one thing is what made a device report

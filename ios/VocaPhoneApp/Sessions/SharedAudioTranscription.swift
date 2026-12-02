@@ -58,6 +58,9 @@ final class SharedAudioTranscription {
         let url = request.url
         task = Task { [weak self] in
             await previous?.value
+            // Copies an earlier run never deleted (iOS ended the app while it
+            // transcribed) go now; this one is the only file in use.
+            SharedAudioFile.sweepIncomingCopies(keeping: url, minimumAge: 0)
             guard let self else {
                 SharedAudioFile.removeIncomingCopy(url)
                 return

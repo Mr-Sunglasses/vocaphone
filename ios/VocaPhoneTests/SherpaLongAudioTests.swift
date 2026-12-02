@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 /// The iOS half of the chunking and empty-result contract.
@@ -487,4 +488,36 @@ struct SherpaLongAudioTests {
         }
         #expect(transcript.text == "We should move the meeting to Friday afternoon.")
     }
+
+    @Test func aCancelledCallerStopsTheDetachedDecode() async {
+        // A plain detached task would keep decoding after the shared-file
+        // screen closed, and the next file would wait for it.
+        let windows = WindowCounter()
+        let caller = Task {
+            await SherpaLongAudio.decodeDetached {
+                for _ in 0..<10_000 {
+                    if Task.isCancelled { break }
+                    windows.increment()
+                    try? await Task.sleep(for: .milliseconds(1))
+                }
+                return windows.value
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(20))
+        caller.cancel()
+        let decoded = await caller.value
+        #expect(decoded < 10_000)
+    }
+
+    @Test func anUncancelledDecodeRunsToTheEnd() async {
+        let result = await SherpaLongAudio.decodeDetached { 42 }
+        #expect(result == 42)
+    }
+}
+
+private final class WindowCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.lock(); count += 1; lock.unlock() }
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
 }

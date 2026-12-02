@@ -297,4 +297,52 @@ struct SharedAudioFileTests {
             ) { .verifying }
         }
     }
+
+    @Test func abandonedIncomingCopiesAreFoundInBothInboxes() throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        let temporary = root.appendingPathComponent("tmp", isDirectory: true)
+        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+        let tmpInbox = temporary.appendingPathComponent("com.vocahq.vocaphone-Inbox", isDirectory: true)
+        for directory in [inbox, tmpInbox, temporary.appendingPathComponent("shared-audio")] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        let stale = inbox.appendingPathComponent("old.opus")
+        let staleTmp = tmpInbox.appendingPathComponent("old.m4a")
+        let current = inbox.appendingPathComponent("current.m4a")
+        let unrelated = documents.appendingPathComponent("notes.txt")
+        for file in [stale, staleTmp, current, unrelated] { try Data([1]).write(to: file) }
+
+        let found = SharedAudioFile.abandonedIncomingCopies(
+            documents: documents, temporary: temporary, keeping: current, minimumAge: 0
+        ).map(\.lastPathComponent).sorted()
+        #expect(found == ["old.m4a", "old.opus"])
+    }
+
+    @Test func aCopyDeliveredWithThisLaunchIsLeftForItsOpenURL() throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let fresh = inbox.appendingPathComponent("fresh.opus")
+        let old = inbox.appendingPathComponent("old.opus")
+        try Data([1]).write(to: fresh)
+        try Data([1]).write(to: old)
+        let now = Date()
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-2 * SharedAudioFile.abandonedIncomingAge)],
+            ofItemAtPath: old.path
+        )
+
+        let found = SharedAudioFile.abandonedIncomingCopies(
+            documents: documents,
+            temporary: root.appendingPathComponent("tmp"),
+            keeping: nil,
+            minimumAge: SharedAudioFile.abandonedIncomingAge,
+            now: now
+        ).map(\.lastPathComponent)
+        #expect(found == ["old.opus"])
+    }
 }

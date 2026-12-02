@@ -407,7 +407,9 @@ in the app's cache directory (Android `cache/shared-audio`, iOS
 transcription ends, whether it succeeded, failed or the screen was closed; any
 upload copy made beside it goes with it, and anything a killed process left
 behind is swept before the next file starts. On iPhone the copy iOS hands the
-app (`Documents/Inbox`) is deleted at the same time; a file opened in place
+app (`Documents/Inbox`, or `tmp/…-Inbox`) is deleted at the same time. If iOS
+ended the app first, that copy is deleted when the next file starts, or at the
+next launch once it is ten minutes old. A file opened in place
 from Files is the user's and is left alone. The original in WhatsApp,
 Telegram or Files is untouched.
 

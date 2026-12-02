@@ -234,6 +234,66 @@ enum SharedAudioFile {
         return owned.contains { path.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }
     }
 
+    /// How old an incoming copy must be before a launch-time sweep treats it as
+    /// abandoned. Longer than a launch takes to deliver its file, shorter than
+    /// any reason to keep a private recording.
+    static let abandonedIncomingAge: TimeInterval = 10 * 60
+
+    /// The folders iOS copies an "Open in" file into for this app:
+    /// `Documents/Inbox`, and `tmp/<bundle id>-Inbox` on newer systems.
+    static func incomingDirectories(documents: URL?, temporary: URL) -> [URL] {
+        var directories: [URL] = []
+        if let documents { directories.append(documents.appendingPathComponent("Inbox", isDirectory: true)) }
+        let temporaryEntries = (try? FileManager.default.contentsOfDirectory(
+            at: temporary, includingPropertiesForKeys: [.isDirectoryKey]
+        )) ?? []
+        directories += temporaryEntries.filter {
+            $0.lastPathComponent.hasSuffix("-Inbox")
+                && (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+        }
+        return directories
+    }
+
+    /// Incoming copies a transcription never got to delete: iOS ended the app
+    /// mid-transcription, or it never opened the file. Everything in the
+    /// inboxes except [keeping], and only what is older than [minimumAge]
+    /// (zero for all), so a file iOS has just delivered at launch, whose
+    /// `onOpenURL` has not arrived yet, is left for it.
+    static func abandonedIncomingCopies(
+        documents: URL?,
+        temporary: URL,
+        keeping: URL?,
+        minimumAge: TimeInterval,
+        now: Date = Date()
+    ) -> [URL] {
+        let kept = keeping?.standardizedFileURL.resolvingSymlinksInPath().path
+        return incomingDirectories(documents: documents, temporary: temporary).flatMap { directory in
+            (try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
+            )) ?? []
+        }.filter { file in
+            guard file.standardizedFileURL.resolvingSymlinksInPath().path != kept else { return false }
+            guard minimumAge > 0 else { return true }
+            let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            return now.timeIntervalSince(modified) >= minimumAge
+        }
+    }
+
+    /// Deletes ``abandonedIncomingCopies``. Files opened in place from Files
+    /// are never in these folders, so they are never touched.
+    static func sweepIncomingCopies(keeping: URL?, minimumAge: TimeInterval) {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        for file in abandonedIncomingCopies(
+            documents: documents,
+            temporary: FileManager.default.temporaryDirectory,
+            keeping: keeping,
+            minimumAge: minimumAge
+        ) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     /// Removes the incoming file if it is a copy iOS made for this app.
     static func removeIncomingCopy(_ url: URL) {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
