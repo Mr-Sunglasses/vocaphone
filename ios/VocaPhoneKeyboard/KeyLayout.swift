@@ -43,28 +43,46 @@ enum KeyboardChrome {
     /// it. Measured in the iPhone 17 simulator (iOS 26.5) over the same field:
     /// Apple's keyboard is 335 pt, and this one was 369 pt while it asked for
     /// 277. So the room above the keys is budgeted against Apple's 51 pt from
-    /// panel top to first row, not against what looks airy in isolation.
+    /// panel top to first row, not against what looks airy in isolation: the
+    /// system's 17 pt plus this keyboard's 35 pt strip and gap is Apple's 51,
+    /// and the keyboard is Apple's 335 pt.
     static let systemDrawsPanel: Bool = {
         if #available(iOS 26, *) { true } else { false }
     }()
 
-    /// Between the strip and the top row. Apple's is 8 pt under a 44 pt bar
-    /// (6 pt in landscape); with the system's band above, 6 keeps this
-    /// keyboard within 9 pt of Apple's height whether or not iOS adds it.
-    static let gapAboveKeys: CGFloat = systemDrawsPanel ? 6 : 8
+    /// Between the strip and the top row. Apple's is 8 pt under a 44 pt bar;
+    /// under iOS's band, 5.
+    static let gapAboveKeys: CGFloat = systemDrawsPanel ? 5 : 8
     /// The one-row strip above the keys on an iPhone: Apple's 44 pt bar where
-    /// this view is the whole panel, and 38 pt where iOS adds its band.
-    static let phoneStripHeight: CGFloat = systemDrawsPanel ? 38 : 44
+    /// this view is the whole panel, and 30 pt where iOS adds its band, which
+    /// is the rest of Apple's bar. Its controls are 28 pt glass circles, as
+    /// small as Apple's own bar glyphs, with their tap area widened.
+    static let phoneStripHeight: CGFloat = systemDrawsPanel ? 30 : 44
     /// Above the strip. None: the strip's own controls carry their margin,
     /// and on iOS 26 the system's band is already air above them.
     static let topInset: CGFloat = 0
     /// Under the last row of keys. The system draws its globe band below this
     /// view; Apple's bottom row ends 3 pt above it.
     static let bottomInset: CGFloat = 3
-    /// What the keyboard asks for on an upright iPhone with `gridHeight` of
-    /// keys: the strip, the gap and the bottom inset around them.
-    static func phoneHeight(gridHeight: CGFloat, stripHeight: CGFloat = phoneStripHeight) -> CGFloat {
-        topInset + stripHeight + gapAboveKeys + gridHeight + bottomInset
+    /// A landscape iPhone's strip. iOS adds no band above the keyboard there
+    /// (measured: Apple's frame is 208 pt, its first row 50 pt below the top),
+    /// so the strip is Apple's whole 44 pt bar.
+    static let landscapeStripHeight: CGFloat = 44
+
+    /// The gap for these traits: Apple's 6 pt in landscape on iOS 26, where
+    /// there is no band, and ``gapAboveKeys`` everywhere else.
+    static func gapAboveKeys(for traits: UITraitCollection) -> CGFloat {
+        systemDrawsPanel && traits.verticalSizeClass == .compact ? 6 : gapAboveKeys
+    }
+
+    /// What the keyboard asks for with `gridHeight` of keys: the strip, the
+    /// gap and the bottom inset around them.
+    static func phoneHeight(
+        gridHeight: CGFloat,
+        stripHeight: CGFloat = phoneStripHeight,
+        gap: CGFloat = gapAboveKeys
+    ) -> CGFloat {
+        topInset + stripHeight + gap + gridHeight + bottomInset
     }
     /// Beyond the grid's left and right edges, out into the keyboard's own
     /// margin — wider than that margin, so a thumb landing on the bezel side
@@ -652,13 +670,16 @@ struct KeyboardMetrics: Equatable {
             )
         }
         if traits.verticalSizeClass == .compact {
-            // Landscape phones have very little height to spare; the system
-            // keyboard shrinks aggressively here rather than covering the field.
+            // Apple's landscape keyboard, measured in the iPhone 17 simulator
+            // (iOS 26.5) over the same field: keys 82 px (27.33 pt) tall,
+            // 24 px (8 pt) apart, 18 px (6 pt) between columns, and the first
+            // column at 79 pt, which with the 3 pt chrome inset and the safe
+            // area leaves one point here. Ours were 30 pt keys 6 pt apart.
             return KeyboardMetrics(
-                keyHeight: 30,
-                rowGap: 6,
-                columnGap: 5,
-                sideInset: 3,
+                keyHeight: 82.0 / 3,
+                rowGap: 8,
+                columnGap: 6,
+                sideInset: 1,
                 letterFontSize: 18,
                 functionFontSize: 14,
                 cornerRadius: 7

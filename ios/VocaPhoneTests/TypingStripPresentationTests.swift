@@ -45,29 +45,34 @@ struct TypingStripPresentationTests {
         #expect(Self.model(.idle, candidates: Self.candidates).body == .candidates(Self.candidates))
     }
 
-    /// A finished insertion keeps its headline and its Undo button: "Text
-    /// inserted" with an undo still available is not the moment to start
-    /// offering candidates for the next word.
-    @Test func aFinishedInsertionKeepsItsHeadlineRatherThanChips() {
+    /// A finished insertion keeps its Undo button and offers no candidates
+    /// for the next word yet, but it says so in the strip: a card for every
+    /// dictation would cover the top row of keys somebody is about to type on.
+    @Test func aFinishedInsertionStaysInTheStripWithItsUndo() {
         let model = Self.model(.completed, candidates: Self.candidates, canUndo: true)
-        #expect(model.layout == .status)
+        #expect(model.layout == .strip)
         #expect(model.body == .controls)
+        #expect(model.announcement == "Text inserted")
         #expect(model.secondaries.contains { $0.action == .undo })
     }
 
-    /// Without Full Access the bar has one job — explaining how to turn it on —
-    /// and the strip must not take that row.
-    @Test func theLockedBarIsNeverAStrip() {
+    /// Without Full Access the bar explains how to turn it on, but in the
+    /// strip: the state lasts until the user changes a setting, and a card
+    /// over the top row for that long would take the keys away. The strip
+    /// shows no candidates and its Dictate button becomes "Full Access".
+    @Test func theLockedBarStaysInTheStripWithoutCandidates() {
         let model = Self.model(.idle, candidates: Self.candidates, hasFullAccess: false)
-        #expect(model.layout == .status)
+        #expect(model.layout == .strip)
         #expect(model.body != .candidates(Self.candidates))
     }
 
-    @Test func onlyTheIdleBarUsesTheStripLayout() {
+    /// The resting states, a just-finished dictation among them, use the
+    /// strip; everything with something to say still gets its card.
+    @Test func onlyTheRestingBarUsesTheStripLayout() {
+        let resting: Set<SessionState> = [.idle, .completed, .canceled, .expired]
         for state in SessionState.allCases {
             let model = Self.model(state, candidates: Self.candidates)
-            let isStrip = model.layout == .strip
-            #expect(isStrip == (state == .idle || state == .canceled || state == .expired))
+            #expect((model.layout == .strip) == resting.contains(state), "\(state.rawValue)")
         }
     }
 

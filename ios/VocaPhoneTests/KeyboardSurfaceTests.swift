@@ -45,6 +45,36 @@ struct KeyboardSurfaceTests {
         #expect(surface.hasTypedThisSession)
     }
 
+    /// "Text inserted" and its Undo arrive with the move to `.completed`,
+    /// which clears the last state's notice, and the keyboard goes back to
+    /// idle a moment later: the notice must survive both.
+    @Test func theInsertionNoticeSurvivesCompletingAndGoingIdle() {
+        let surface = DictationSurfaceState()
+        surface.state = .readyToInsert
+        surface.enter(.completed, endingWith: "Text inserted", action: .init(title: "Undo") {})
+        #expect(surface.state == .completed)
+        #expect(surface.notice == "Text inserted")
+        #expect(surface.noticeAction?.title == "Undo")
+
+        surface.state = .idle
+        #expect(surface.notice == "Text inserted")
+        #expect(surface.noticeAction?.title == "Undo")
+
+        // The next dictation starting does clear it.
+        surface.state = .recording
+        #expect(surface.notice == nil)
+        #expect(surface.noticeAction == nil)
+    }
+
+    /// Any other notice is about its moment, and a state change clears it.
+    @Test func anOrdinaryNoticeClearsOnAStateChange() {
+        let surface = DictationSurfaceState()
+        surface.state = .recording
+        surface.showNotice("Starting with Quick Dictation")
+        surface.state = .idle
+        #expect(surface.notice == nil)
+    }
+
     @Test func panelsReportOnlyRealVisibilityChanges() {
         let surface = DictationSurfaceState()
         var changes: [Bool] = []

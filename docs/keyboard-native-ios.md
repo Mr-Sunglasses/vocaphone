@@ -7,29 +7,55 @@ match it, and what is still different and why.
 
 Everything here was measured on an iPhone 17 simulator, iOS 26.5, portrait,
 with both keyboards driven by the same UI test in the same text field and
-compared pixel for pixel. Nothing here has been checked on a physical phone
-yet.
+compared pixel for pixel, in portrait and landscape. Nothing here has been
+checked on a physical phone yet.
 
 ## Height
 
 | | Apple | vocaphone before | vocaphone now |
 | --- | --- | --- | --- |
-| Keyboard frame, with the globe band under it | 335 pt | 369 pt | 344 pt |
-| Top of the keyboard to the top of the first key row | 50.7 pt | 86 pt | 61 pt |
+| Keyboard frame, with the globe band under it | 335 pt | 369 pt | 335 pt |
+| Top of the keyboard to the top of the first key row | 51 pt | 86 pt | 51 pt |
 | Key rows (43 pt keys, 11 pt apart) | same | same | same |
+| Landscape frame | 208 pt | 206 pt | 207.3 pt |
+| Landscape keys | 27.3 pt tall, 8 pt apart, 6 pt columns, x 79–795 | 30 pt, 6 pt apart, 5 pt columns, x 81–793 | Apple's, to within 0.7 pt |
 
 The keys were already on Apple's rows. All of the extra height was above them:
 a 54 pt strip, a 12 pt gap and 3 pt of padding, under a 17 pt band iOS 26 adds
 above every third-party keyboard.
 
-- The strip is now 38 pt on iOS 26 and 44 pt before it, and the gap under it 6
-  or 8 pt (`KeyboardChrome` in `KeyLayout.swift` is the one place these live).
+- On iOS 26 the strip is 30 pt and the gap under it 5 pt: with the system's
+  17 pt band that is Apple's 51 pt to the first row, and Apple's 335 pt
+  keyboard. Before iOS 26 there is no band and the strip is 44 pt over an 8 pt
+  gap, Apple's own numbers then (`KeyboardChrome` in `KeyLayout.swift` is the
+  one place these live).
+- The glass buttons in the strip are 28 pt. Their tap area is 40 pt wide and
+  the strip's full height; the gap under the strip still belongs to the keys.
 - The strip no longer grows with the "keyboard height" preference. That
   preference sizes keys; the room above them is fixed, as Apple's is.
-- The remaining 9 pt is the system's 17 pt band. An extension cannot draw in
-  it, and cannot tell whether it is there: its window is only its own size.
-  The 44 pt we now use (38 + 6) is the budget that is right in both cases: 9 pt
-  taller than Apple with the band, 8 pt shorter without.
+- Landscape has no band. The strip stays 44 pt there with a 6 pt gap, which is
+  Apple's 50 pt to the first row, and the keys are Apple's landscape keys:
+  27.3 pt tall, 8 pt apart, 6 pt between columns. The 0.7 pt left over is the
+  frame (207.3 against 208).
+
+## Status cards
+
+A failure, a waiting transcript or a changed field shows a card with a line of
+text and a button. The card was 72 or 84 pt and replaced the strip, so the
+keyboard grew by up to 49 pt and the keys jumped down.
+
+- The keyboard now keeps the strip's height. The card hangs over the first key
+  row, covering it completely, and draws opaque with a shadow.
+- Touches on the card go to the card; the keys under it do not type. Every
+  other row works as usual. (Checked in the simulator: two taps on the card
+  over the top row typed nothing, a tap on the second row typed.)
+- Two states that used to be cards are now in the strip, because a card over
+  the top row would get in the way of typing:
+  - **Full Access off** lasts until the user changes a setting. The strip's
+    Dictate button becomes a "Full Access" button with a lock, which opens the
+    same Settings route the card's button did.
+  - **Text inserted** follows every dictation. It is now a notice in the strip
+    with its Undo.
 
 ## The bar above the keys
 
@@ -70,10 +96,8 @@ above every third-party keyboard.
 
 | | Why |
 | --- | --- |
-| Exact height parity | Needs a 35 pt zone above the keys. That only fits plain glyph buttons, not the glass Dictate button, or Dictate moved into the key row. A product decision |
-| Status cards (72 and 84 pt) replace the strip and grow the keyboard | They carry text the strip cannot. Now that the strip is shorter the jump is larger; overlaying the card on the top key row instead is the follow-up worth trying |
-| The "Full Access is off" card (84 pt) | Same |
-| Landscape | Apple's landscape keys are 27.3 pt tall, 8 pt apart, with 79 pt side margins. Ours only got the shorter strip here |
+| Height before iOS 26 is not measured | No older simulator runtime here; the numbers there are Apple's published ones |
+| Landscape frame 0.7 pt short | Three 27.3 pt keys round down; not visible |
 | Key popup has no minimum time on screen | An earlier decision made on a phone; not revisited without one |
 | Delete repeat, accent hold time (0.45 s) | Apple publishes no numbers for them, and timing cannot be judged in a simulator |
 | Key click per key type (delete and space have their own sounds) | `UIDevice.playInputClick` only plays the letter click from an extension |
@@ -84,9 +108,10 @@ above every third-party keyboard.
 The measurements came from a scratch app with one text field and a UI test
 that adds the keyboard in Settings, switches to it, types, holds a key and
 takes screenshots; pixel runs were read off those. `KeyboardGeometryTests`
-pins the numbers that came out of it: the room above the keys, the popup's
-size, the equal suggestion cells.
+pins the numbers that came out of it: the room above the keys, the landscape
+keys, the card's overhang, the popup's size, the equal suggestion cells.
 
 A physical phone is still needed for the parts a simulator cannot show:
-haptics, rollover at real typing speed, the edge delay, and how the 44 pt zone
-looks under a real iOS 26 band.
+haptics, rollover at real typing speed, the edge delay, how the 30 pt strip
+looks under a real iOS 26 band, and whether the card over the top row reads as
+the keyboard's own.

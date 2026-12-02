@@ -188,6 +188,11 @@ final class DictationBarView: UIView, TypingStripViewDelegate {
     /// `render` runs on every poll tick, so an unchanged model must cost
     /// nothing: rebuilding button configurations four times a second churned
     /// allocations and re-laid out the whole bar for state that had not moved.
+    /// Whether the bar is a status card laid over the first row of keys.
+    var overlaysKeys = false {
+        didSet { if overlaysKeys != oldValue { applyPalette() } }
+    }
+
     func apply(_ model: DictationBarModel, animated: Bool) {
         defer { renderedModel = model }
         updatePreferenceControls()
@@ -700,9 +705,12 @@ final class DictationBarView: UIView, TypingStripViewDelegate {
         // keyboard itself is the system's: the controls belong directly on it,
         // the way the system's own keyboard chrome sits on it.
         let onSystemSurface = palette.usesSystemKeyboardBackdrop
-        backgroundColor = onSystemSurface ? .clear : palette.barBackground
-        layer.borderWidth = onSystemSurface ? 0 : 0.5
-        layer.shadowOpacity = onSystemSurface ? 0 : 0.07
+        // Over the keys, though, it is a card again: something has to hide
+        // the row it covers, and say that it sits above it.
+        let drawsCard = !onSystemSurface || overlaysKeys
+        backgroundColor = drawsCard ? palette.barBackground : .clear
+        layer.borderWidth = drawsCard ? 0.5 : 0
+        layer.shadowOpacity = drawsCard ? (overlaysKeys ? 0.16 : 0.07) : 0
         chipCircleWidths.forEach { $0.isActive = onSystemSurface }
         layer.borderColor = palette.cardBorder.cgColor
         titleLabel.textColor = palette.label

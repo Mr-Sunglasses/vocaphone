@@ -139,6 +139,18 @@ struct DictationBarMetrics: Equatable {
     /// comfortable touch target while doing it.
     var chipHeight: CGFloat { min(stripHeight, max(36, stripHeight - 2 * verticalInset)) }
 
+    /// How tall a status card stands when it is laid over the keys: its own
+    /// height, and at least the strip, the gap and the whole first row, so it
+    /// never leaves a sliver of a key showing that cannot be pressed.
+    func overlayHeight(
+        expanded: Bool,
+        gap: CGFloat,
+        firstRow keyHeight: CGFloat,
+        rowGap: CGFloat
+    ) -> CGFloat {
+        max(height(expanded: expanded), stripHeight + gap + keyHeight + rowGap / 2)
+    }
+
     /// Scales the portrait bar with the chosen key height, so the bar and the
     /// grid stay one composition rather than a fixed strip above keys that
     /// changed size underneath it.
@@ -202,7 +214,7 @@ struct DictationBarMetrics: Equatable {
             // Landscape phones have almost no height to spare, so the bar gives
             // up its breathing room before the keys give up theirs.
             return DictationBarMetrics(
-                stripHeight: KeyboardChrome.phoneStripHeight,
+                stripHeight: KeyboardChrome.landscapeStripHeight,
                 collapsedHeight: 58,
                 expandedHeight: 58,
                 horizontalInset: 11,

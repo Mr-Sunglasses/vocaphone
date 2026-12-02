@@ -175,9 +175,10 @@ struct KeyboardGeometryTests {
     /// a 335 pt frame with 75 pt of globe band under the keys).
     ///
     /// On iOS 26 the system adds about 17 pt above a third-party keyboard in
-    /// portrait, so the strip and its gap come to 44 pt there: 9 pt over
-    /// Apple's with the band and 8 pt under without it. Before iOS 26 there is
-    /// no band and the numbers are Apple's own, 44 pt of bar over an 8 pt gap.
+    /// portrait, so the strip and its gap come to 35 pt there, and with the
+    /// band that is Apple's 51 and Apple's 335 pt keyboard. Before iOS 26
+    /// there is no band and the numbers are Apple's own, 44 pt of bar over an
+    /// 8 pt gap.
     @Test func theRoomAboveTheKeysIsBudgetedAgainstTheSystemKeyboard() {
         let grid = KeyboardMetrics.resolved(for: Self.portrait, preference: .standard)
         let bar = DictationBarMetrics.resolved(for: Self.portrait, preference: .standard)
@@ -185,8 +186,10 @@ struct KeyboardGeometryTests {
         let total = KeyboardChrome.phoneHeight(gridHeight: grid.gridHeight, stripHeight: bar.stripHeight)
         #expect(grid.gridHeight == 205)
         if KeyboardChrome.systemDrawsPanel {
-            #expect(aboveKeys == 44)
-            #expect(total == 252)
+            #expect(aboveKeys == 35)
+            #expect(total == 243)
+            // Plus the band above and the 75 pt globe band below.
+            #expect(total + 17 + 75 == 335)
         } else {
             #expect(aboveKeys == 52)
             #expect(total == 260)
@@ -204,8 +207,8 @@ struct KeyboardGeometryTests {
     /// room the strip and the gap leave, and never collapses to nothing.
     @Test func theKeyPreviewRisesAsFarAsTheSystemsWhereThereIsRoom() {
         #expect(abs(KeyGridView.previewRise(keyHeight: 43, roomAbove: 200) - 66) < 0.01)
-        // Top row under a 38 pt strip and a 6 pt gap.
-        #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 44) == 43)
+        // Top row under a 30 pt strip and a 5 pt gap.
+        #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 35) == 34)
         // No room at all still leaves a head tall enough to read.
         #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 0) == 43 * 0.6)
     }
@@ -229,12 +232,74 @@ struct KeyboardGeometryTests {
                 let bar = DictationBarMetrics.resolved(for: traits, preference: preference)
                 #expect(bar.height(for: .strip, expanded: false) <= bar.collapsedHeight)
                 #expect(bar.height(for: .status, expanded: true) == bar.expandedHeight)
-                // And a chip stays a target a thumb can actually hit, inside
-                // a strip that is now as short as the system's bar allows.
-                #expect(bar.chipHeight >= 36)
+                // And a chip fills the strip, or 36 pt where the strip is
+                // taller than that.
+                #expect(bar.chipHeight >= min(36, bar.stripHeight))
                 #expect(bar.chipHeight <= bar.stripHeight)
             }
         }
+    }
+
+    /// Apple's landscape keyboard (iPhone 17, iOS 26.5): 27.33 pt keys 8 pt
+    /// apart, 6 pt between columns, and its first row 50 pt below the top of
+    /// a panel iOS adds no band above. Ours were 30 pt keys 6 pt apart.
+    @Test func landscapeKeysAreApplesSize() {
+        let grid = KeyboardMetrics.resolved(for: Self.landscape, preference: .standard)
+        #expect(abs(grid.keyHeight - 27.333) < 0.01)
+        #expect(grid.rowGap == 8)
+        #expect(grid.columnGap == 6)
+        let bar = DictationBarMetrics.resolved(for: Self.landscape, preference: .standard)
+        if KeyboardChrome.systemDrawsPanel {
+            #expect(bar.stripHeight + KeyboardChrome.gapAboveKeys(for: Self.landscape) == 50)
+        }
+    }
+
+    /// A status card no longer makes the keyboard taller: it hangs over the
+    /// first row, and covers all of it, so no sliver of a key shows that a
+    /// touch could not reach.
+    @Test func aStatusCardCoversTheFirstRowInsteadOfGrowingTheKeyboard() {
+        let grid = KeyboardMetrics.resolved(for: Self.portrait, preference: .standard)
+        let bar = DictationBarMetrics.resolved(for: Self.portrait, preference: .standard)
+        let gap = KeyboardChrome.gapAboveKeys(for: Self.portrait)
+        for expanded in [false, true] {
+            let card = bar.overlayHeight(expanded: expanded, gap: gap, firstRow: grid.keyHeight, rowGap: grid.rowGap)
+            #expect(card >= bar.height(expanded: expanded))
+            #expect(card >= bar.stripHeight + gap + grid.keyHeight)
+            // And never reaches the second row.
+            #expect(card <= bar.stripHeight + gap + grid.keyHeight + grid.rowGap + 1)
+        }
+    }
+
+    /// With the number row on, 123 stretches four rows into the five-row
+    /// grid, so its first row is taller than `keyHeight` (56.5 pt against
+    /// 43 at the standard size). The card is sized to the row on screen and
+    /// covers it all, and the grid says when that row changes.
+    @Test func aStatusCardCoversAStretchedFirstRow() {
+        let metrics = KeyboardMetrics.resolved(for: Self.portrait, preference: .standard)
+            .withNumberRow(true)
+        let grid = KeyGridView(metrics: metrics, palette: KeyboardPalette(isDark: false))
+        grid.showsNumberRow = true
+        grid.frame = CGRect(x: 0, y: 0, width: 402, height: metrics.gridHeight)
+        var changes = 0
+        grid.onRowCountChanged = { changes += 1 }
+        #expect(grid.firstRowHeight == metrics.keyHeight)
+
+        grid.plane = .numbers
+        #expect(changes == 1)
+        let stretched = grid.firstRowHeight
+        #expect(stretched == metrics.keyHeight(forRows: 4))
+        #expect(stretched > metrics.keyHeight + 10)
+
+        let bar = DictationBarMetrics.resolved(for: Self.portrait, preference: .standard)
+        let gap = KeyboardChrome.gapAboveKeys(for: Self.portrait)
+        for expanded in [false, true] {
+            let card = bar.overlayHeight(expanded: expanded, gap: gap, firstRow: stretched, rowGap: metrics.rowGap)
+            #expect(card >= bar.stripHeight + gap + stretched)
+        }
+
+        grid.plane = .letters
+        #expect(changes == 2)
+        #expect(grid.firstRowHeight == metrics.keyHeight)
     }
 
     // MARK: - Bottom row

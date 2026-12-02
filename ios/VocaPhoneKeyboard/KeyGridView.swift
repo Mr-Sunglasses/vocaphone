@@ -312,7 +312,18 @@ final class KeyGridView: UIView {
         }
     }
 
-    private(set) var rows: [KeyRow] = []
+    private(set) var rows: [KeyRow] = [] {
+        didSet { if rows.count != oldValue.count { onRowCountChanged?() } }
+    }
+
+    /// How tall the first row of keys on screen is. A plane with fewer rows
+    /// than the keyboard has room for (the numbers under a number row)
+    /// stretches its keys, so this is not always ``KeyboardMetrics/keyHeight``.
+    var firstRowHeight: CGFloat { metrics.keyHeight(forRows: rows.count) }
+
+    /// Called when the plane on screen has a different number of rows, and so
+    /// a different ``firstRowHeight``.
+    var onRowCountChanged: (() -> Void)?
     private(set) var keyViews: [KeyView] = []
     /// Switching to digits and back is frequent, and rebuilding thirty-odd key
     /// views each time means re-resolving fonts and symbol images. Built planes

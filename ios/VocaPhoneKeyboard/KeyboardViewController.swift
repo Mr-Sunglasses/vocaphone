@@ -171,6 +171,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var keyboardHeightConstraint: NSLayoutConstraint?
     private var barHeightConstraint: NSLayoutConstraint?
     private var gridHeightConstraint: NSLayoutConstraint?
+    /// How far the status card reaches below its strip, over the keys.
+    private var cardOverhangConstraint: NSLayoutConstraint?
+    private weak var keyboardStack: KeyboardStack?
+    /// The session state the last render drew, to tell arriving at a state
+    /// from staying in it.
+    private var renderedSessionState: SessionState?
 
     var enableInputClicksWhenVisible: Bool { true }
 
@@ -2775,6 +2781,15 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         lastRecord = record
         updatePolling(for: record)
         let state = record?.state ?? .idle
+        // A dictation that just went in says so in the strip, with its Undo,
+        // where it used to stand a card over the keys. Shown by `enter` below,
+        // after the state change that would otherwise clear it.
+        let justInserted = state == .completed && renderedSessionState != .completed
+            && lastInsertedText != nil
+        renderedSessionState = state
+        if dictationSurfaceState.needsFullAccess != !hasFullAccess {
+            dictationSurfaceState.needsFullAccess = !hasFullAccess
+        }
         let model = DictationBarModel.make(
             DictationContext(
                 state: state,
@@ -2816,7 +2831,15 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
 
         dictationSurfaceState.sessionID = record?.sessionID
-        dictationSurfaceState.state = state
+        if justInserted {
+            dictationSurfaceState.enter(
+                state,
+                endingWith: "Text inserted",
+                action: .init(title: "Undo") { [weak self] in self?.perform(.undo) }
+            )
+        } else {
+            dictationSurfaceState.state = state
+        }
         dictationSurfaceState.liveTranscript = state == .recording && KeyboardPreferences.liveWords
             ? record.flatMap { store.liveTranscript(for: $0.sessionID) }
             : nil
@@ -3201,6 +3224,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         configureDictationSurface()
         dictationBar.delegate = self
         keyGrid.delegate = self
+        // A card over the first row is sized to it, and 123 under a number row
+        // stretches that row.
+        keyGrid.onRowCountChanged = { [weak self] in self?.applyCardOverhang() }
         keyGrid.onRestoreFullWidth = { [weak self] in
             KeyboardHaptics.shared.action()
             self?.setOneHanded(.off)
@@ -3210,17 +3236,24 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         topBarContainer.clipsToBounds = false
         topBarContainer.addSubview(dictationBar)
         dictationBar.translatesAutoresizingMaskIntoConstraints = false
+        // A status card is taller than the strip, and it no longer makes the
+        // keyboard taller: it hangs below the strip, over the first row of
+        // keys, and the keyboard keeps Apple's height in every state.
+        let cardOverhang = dictationBar.bottomAnchor.constraint(equalTo: topBarContainer.bottomAnchor)
+        cardOverhangConstraint = cardOverhang
         NSLayoutConstraint.activate([
             dictationBar.leadingAnchor.constraint(equalTo: topBarContainer.leadingAnchor),
             dictationBar.trailingAnchor.constraint(equalTo: topBarContainer.trailingAnchor),
             dictationBar.topAnchor.constraint(equalTo: topBarContainer.topAnchor),
-            dictationBar.bottomAnchor.constraint(equalTo: topBarContainer.bottomAnchor),
+            cardOverhang,
         ])
 
         let stack = KeyboardStack(arrangedSubviews: [topBarContainer, keyGrid])
         stack.backgroundColor = KeyboardStack.touchableClear
         stack.keyGrid = keyGrid
         stack.topBarContainer = topBarContainer
+        stack.statusCard = dictationBar
+        keyboardStack = stack
         stack.isMultipleTouchEnabled = true
         view.isMultipleTouchEnabled = true
 #if DEBUG
@@ -3324,6 +3357,47 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     /// every point of touch target they had.
     private static let chromeInset: CGFloat = 3
 
+    /// Hangs a status card over the first row of keys, or takes it back to
+    /// the strip. The keyboard keeps the strip's height either way; the card
+    /// covers the whole first row of the plane on screen, which is taller
+    /// than ``KeyboardMetrics/keyHeight`` when 123 stretches four rows into a
+    /// number row's five, so no sliver of a key shows under it.
+    private func applyCardOverhang(
+        barMetrics: DictationBarMetrics? = nil,
+        surfaceFillsKeyboard: Bool? = nil
+    ) {
+        let barMetrics = barMetrics ?? dictationBar.metrics
+        let fills = surfaceFillsKeyboard
+            ?? (Self.surfaceOwnsKeyboard(dictationSurfaceState.state, hasFullAccess: hasFullAccess)
+                || panelOwnsKeyboard)
+        let showsCard = !fills && barLayout == .status
+        let cardOverhang: CGFloat
+        if showsCard {
+            let card = barMetrics.overlayHeight(
+                expanded: isBarExpanded,
+                gap: KeyboardChrome.gapAboveKeys(for: traitCollection),
+                firstRow: keyGrid.firstRowHeight,
+                rowGap: keyGrid.metrics.rowGap
+            )
+            cardOverhang = card - barMetrics.height(for: .strip, expanded: false)
+        } else {
+            cardOverhang = 0
+        }
+        guard cardOverhangConstraint?.constant != cardOverhang else { return }
+        cardOverhangConstraint?.constant = cardOverhang
+        dictationBar.overlaysKeys = showsCard
+        keyboardStack?.cardCoversKeys = showsCard
+        if showsCard {
+            // Over the keys, and nothing under it is half pressed.
+            keyGrid.endActiveInteractions()
+            keyboardStack?.bringSubviewToFront(topBarContainer)
+        } else {
+            // Behind the grid again, so a top-row key's preview, which
+            // rises into the strip, is drawn over the suggestions.
+            keyboardStack?.sendSubviewToBack(topBarContainer)
+        }
+    }
+
     /// Sizes everything from the current traits instead of a single portrait
     /// iPhone constant, and gives the dictation bar only as much room as the
     /// current state actually needs.
@@ -3345,16 +3419,15 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             dictationSurfaceState.state,
             hasFullAccess: hasFullAccess
         ) || panelOwnsKeyboard
-        // Recording's own bar model is the *expanded status* layout — the tall
-        // card the old bar used to draw — and asking it for a height is what
-        // still made the keyboard grow, by about forty points, after the two
-        // sums were merged into one. The surface does not use that layout at
-        // all: it stands in the strip and then takes the keys' room from the
-        // inside, so the height is the strip's, in every state.
-        let barHeight = barMetrics.height(
-            for: surfaceFillsKeyboard ? .strip : barLayout,
-            expanded: surfaceFillsKeyboard ? false : isBarExpanded
-        )
+        // The strip's height, in every state. Recording's surface stands in
+        // the strip and takes the keys' room from the inside; a status card
+        // hangs over the first row of keys (below). Asking the card for its
+        // height here is what made the keyboard grow by 30 to 40 points
+        // whenever one was up, pushing the app's field up with it.
+        let barHeight = barMetrics.height(for: .strip, expanded: false)
+        let gap = KeyboardChrome.gapAboveKeys(for: traitCollection)
+        keyboardStack?.spacing = gap
+        applyCardOverhang(barMetrics: barMetrics, surfaceFillsKeyboard: surfaceFillsKeyboard)
 
         // One height, and recording does not get a say in it: whatever the
         // typing layout needs is what the keyboard is, in every state. The
@@ -3367,7 +3440,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // screen. There is one sum now.
         let keyboardHeight = KeyboardChrome.phoneHeight(
             gridHeight: metrics.gridHeight,
-            stripHeight: barHeight
+            stripHeight: barHeight,
+            gap: gap
         )
 
         let wantedBarHeight = surfaceFillsKeyboard
@@ -3870,8 +3944,19 @@ final class KeyboardStack: UIStackView {
 
     weak var keyGrid: UIView?
     weak var topBarContainer: UIView?
+    /// The status card, which hangs over the first row of keys while it is up.
+    weak var statusCard: UIView?
+    var cardCoversKeys = false
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        // 0. A status card over the keys takes every touch on it: the keys
+        //    it covers must not type through it.
+        if cardCoversKeys, let card = statusCard, !card.isHidden {
+            let local = card.convert(point, from: self)
+            if card.bounds.contains(local) {
+                return card.hitTest(local, with: event) ?? card
+            }
+        }
         guard let keyGrid, !keyGrid.isHidden, keyGrid.alpha > 0 else {
             return super.hitTest(point, with: event)
         }

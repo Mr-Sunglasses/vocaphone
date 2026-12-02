@@ -430,8 +430,13 @@ extension DictationBarModel {
         ),
         secondaries: [],
         showsElapsedTime: false,
-        isExpanded: true,
-        announcement: nil
+        isExpanded: false,
+        announcement: nil,
+        // In the strip, as the button that unlocks dictation. It was an 84 pt
+        // card above the keys for as long as Full Access stayed off: the
+        // keyboard a third taller than Apple's, permanently, for typing that
+        // works without it.
+        layout: .strip
     )
 
     /// Why Dictate is off, said as the button's label and when anything else
@@ -469,7 +474,9 @@ extension DictationBarModel {
             showsElapsedTime: false,
             isExpanded: false,
             announcement: justInserted ? "Text inserted" : nil,
-            layout: justInserted ? .status : .strip
+            // "Text inserted" and its Undo are a notice in the strip now
+            // (`KeyboardViewController.render`), not a card over the keys.
+            layout: .strip
         )
     }
 
