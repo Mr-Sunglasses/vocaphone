@@ -52,6 +52,7 @@ struct SettingsBackup: Equatable, Sendable {
         case newerVersion
         case tooLarge
         case tooLargeToExport
+        case couldNotSave
 
         var errorDescription: String? {
             switch self {
@@ -61,6 +62,9 @@ struct SettingsBackup: Equatable, Sendable {
             case .tooLarge: "This file is too large to be a vocaphone settings file."
             case .tooLargeToExport:
                 "Your words and snippets are too large for one settings file. Nothing was saved."
+            case .couldNotSave:
+                "Your learned words could not be saved, so the import did not finish. "
+                    + "Free up some space on this iPhone, then import the file again."
             }
         }
     }

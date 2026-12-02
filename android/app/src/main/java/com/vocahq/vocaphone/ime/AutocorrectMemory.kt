@@ -59,6 +59,9 @@ internal data class AutocorrectMemory(
     /** How many more typos the memory holds before it drops the oldest. */
     val room: Int get() = (CAPACITY - picks.size).coerceAtLeast(0)
 
+    /** Every typo with a history here, learned or not: [withLearnedFix] leaves each alone. */
+    val typos: Set<String> get() = picks.keys
+
     /** Every fix space makes today, typed → fix, for a settings backup. */
     fun learnedFixes(): List<Pair<String, String>> =
         picks.keys.mapNotNull { typed -> learnedFix(typed)?.let { typed to it } }

@@ -380,13 +380,17 @@ final class LearnedWordStore: @unchecked Sendable {
 
     /// Merges an imported settings file (`SettingsRestore`) the same way as
     /// the resets: starting from the file, on disk before it returns.
-    func restore(_ change: (inout LearnedWords) -> Void) {
+    ///
+    /// Returns whether the file was written. Import tells the user what it
+    /// added, so a full disk or a missing App Group must not read as success.
+    func restore(_ change: (inout LearnedWords) -> Void) -> Bool {
         rewrite(change)
     }
 
     /// Applies `change` to the file as it is now and writes the result,
     /// behind any write already queued so an older list cannot land after.
-    private func rewrite(_ change: (inout LearnedWords) -> Void) {
+    @discardableResult
+    private func rewrite(_ change: (inout LearnedWords) -> Void) -> Bool {
         writer.sync {
             let onDisk = Self.read(from: fileURL)
             let remaining = queue.sync { () -> LearnedWords in
@@ -396,7 +400,7 @@ final class LearnedWordStore: @unchecked Sendable {
                 pending = nil
                 return words
             }
-            write(remaining)
+            return write(remaining)
         }
     }
 
@@ -421,10 +425,17 @@ final class LearnedWordStore: @unchecked Sendable {
         }
     }
 
-    private func write(_ words: LearnedWords) {
-        guard let fileURL else { return }
-        guard let data = try? JSONEncoder().encode(words) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+    /// Whether `words` reached the file. Without one (no Full Access) there
+    /// is nothing to write to, which counts as not written.
+    @discardableResult
+    private func write(_ words: LearnedWords) -> Bool {
+        guard let fileURL, let data = try? JSONEncoder().encode(words) else { return false }
+        do {
+            try data.write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func read(from fileURL: URL?) -> LearnedWords? {

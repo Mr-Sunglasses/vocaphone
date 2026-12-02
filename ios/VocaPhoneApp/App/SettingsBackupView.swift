@@ -164,9 +164,12 @@ struct SettingsBackupView: View {
             let backup = try SettingsBackup.decode(Data(contentsOf: url))
             guard let defaults = KeyboardPreferences.defaults else { throw SettingsBackup.Failure.notSettingsFile }
             var report = SettingsRestore.Report()
-            LearnedWordStore().restore { learned in
+            let saved = LearnedWordStore().restore { learned in
                 report = SettingsRestore.restore(backup, defaults: defaults, learned: &learned)
             }
+            // The settings are already written by then; importing the same
+            // file again merges, so a retry after freeing space is safe.
+            guard saved else { throw SettingsBackup.Failure.couldNotSave }
             return .success(report)
         } catch {
             return .failure(error)

@@ -1,6 +1,7 @@
 package com.vocahq.vocaphone.settings
 
 import com.vocahq.vocaphone.core.SettingsBackup
+import com.vocahq.vocaphone.ime.AutocorrectMemory
 import com.vocahq.vocaphone.ime.PersonalDictionary
 import com.vocahq.vocaphone.local.LocalModelCatalog
 import java.util.Locale
@@ -91,7 +92,8 @@ object SettingsRestore {
     fun restore(
         backup: SettingsBackup,
         state: RestorableSettings,
-        existingFixes: List<Pair<String, String>> = emptyList(),
+        /** Every typo this phone has a fix history for, learned or not ([AutocorrectMemory.typos]). */
+        knownTypos: Set<String> = emptySet(),
         /** How many typos the typing-fix memory can still take without dropping one. */
         fixRoom: Int = Int.MAX_VALUE,
         newId: () -> String = { UUID.randomUUID().toString() },
@@ -143,9 +145,15 @@ object SettingsRestore {
             }
         }
 
-        val knownTypos = existingFixes.map { it.first.lowercase(Locale.ROOT) }.toSet()
+        // Everything the store would turn away goes before the room limit, so
+        // a refused row never takes the place of one that fits.
         val fixes = backup.typingFixes
-            .filter { it.typed.lowercase(Locale.ROOT) !in knownTypos }
+            .filter { fix ->
+                val typed = AutocorrectMemory.key(fix.typed)
+                val written = AutocorrectMemory.key(fix.fix)
+                typed.isNotEmpty() && written.isNotEmpty() && typed != written && typed !in knownTypos
+            }
+            .distinctBy { AutocorrectMemory.key(it.typed) }
             .map { it.typed to it.fix }
             .take(fixRoom)
 

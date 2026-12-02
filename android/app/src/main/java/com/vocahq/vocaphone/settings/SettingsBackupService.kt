@@ -31,11 +31,11 @@ internal class SettingsBackupService(
     suspend fun import(text: String): SettingsRestore.Report {
         val backup = SettingsBackup.decode(text)
         val learning = correctionLearning.current().enabled
-        val existingFixes = typingFixes.learnedFixes()
+        val knownTypos = typingFixes.typos()
         val fixRoom = typingFixes.room()
         var outcome: SettingsRestore.Outcome? = null
         settings.restoreBackup { current ->
-            SettingsRestore.restore(backup, RestorableSettings(current, learning), existingFixes, fixRoom = fixRoom)
+            SettingsRestore.restore(backup, RestorableSettings(current, learning), knownTypos, fixRoom = fixRoom)
                 .also { outcome = it }
                 .state.settings
         }

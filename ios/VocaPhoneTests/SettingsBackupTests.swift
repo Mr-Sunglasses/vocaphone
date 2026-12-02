@@ -269,6 +269,27 @@ struct SettingsBackupTests {
         #expect(defaults.object(forKey: KeyboardPreferences.quickDictationKey) as? Bool == false)
     }
 
+    @Test func importSaysWhenTheLearnedWordsCouldNotBeSaved() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("settings-backup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let backup = try Self.backup(words: #""keyboard":["Parakeet"]"#)
+
+        #expect(LearnedWordStore(containerURL: directory).restore { learned in
+            _ = SettingsRestore.restore(backup, defaults: Self.freshDefaults(), learned: &learned)
+        })
+        #expect(LearnedWordStore(containerURL: directory).snapshot().contains("Parakeet"))
+
+        // A folder that is not there stands in for a full disk: the write throws.
+        let missing = directory.appendingPathComponent("gone")
+        #expect(!LearnedWordStore(containerURL: missing).restore { learned in
+            _ = SettingsRestore.restore(backup, defaults: Self.freshDefaults(), learned: &learned)
+        })
+        #expect(!LearnedWordStore(containerURL: nil).restore { _ in })
+        #expect(SettingsBackup.Failure.couldNotSave.errorDescription?.contains("import the file again") == true)
+    }
+
     @Test func aFullBlockedListKeepsEveryWordItHad() throws {
         var learned = LearnedWords()
         let start = Date(timeIntervalSince1970: 0)

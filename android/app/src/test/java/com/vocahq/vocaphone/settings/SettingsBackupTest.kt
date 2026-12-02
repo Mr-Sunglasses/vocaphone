@@ -248,6 +248,30 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun `typos the store would refuse never use up the last free slot`() {
+        // One slot left, and a typo this phone is still learning (one pick,
+        // not yet a fix) listed first: it is not the one that takes the slot.
+        val oneFree = (1 until AutocorrectMemory.CAPACITY - 1).fold(AutocorrectMemory.EMPTY) { memory, n ->
+            memory.withPick("typo$n", "fix$n")
+        }.withPick("wierd", "weird")
+        assertEquals(1, oneFree.room)
+        assertEquals(null, oneFree.learnedFix("wierd"))
+        val outcome = SettingsRestore.restore(
+            backupWith(
+                """"typingFixes":[{"typed":"Wierd","fix":"weird"},{"typed":"teh","fix":"the"},""" +
+                    """{"typed":"TEH","fix":"then"},{"typed":"same","fix":"same"},{"typed":"adn","fix":"and"}]""",
+            ),
+            fresh,
+            knownTypos = oneFree.typos,
+            fixRoom = oneFree.room,
+        )
+        assertEquals(listOf("teh" to "the"), outcome.typingFixes)
+        val imported = outcome.typingFixes.fold(oneFree) { memory, (typed, fix) -> memory.withLearnedFix(typed, fix) }
+        assertEquals("the", imported.learnedFix("teh"))
+        assertEquals(0, imported.room)
+    }
+
+    @Test
     fun `long saved text comes back whole`() {
         val long = "x".repeat(50_000)
         val phone = fresh.copy(

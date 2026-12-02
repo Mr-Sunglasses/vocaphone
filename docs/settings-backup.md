@@ -70,6 +70,9 @@ languages.
   cannot take (an unknown enum value, a recording length it does not offer) or
   an unknown key is skipped; the rest still imports. The page says how many
   settings were skipped.
+- **No false success.** If the iPhone cannot write its learned words (storage
+  full), the page says the import did not finish instead of reporting what it
+  added. Importing the same file again after freeing space is safe: it merges.
 - **Voice model.** A known id is selected, and the page offers its download.
   An unknown id (Whisper ids differ between platforms) leaves the selection
   alone. A gateway file leaves the route alone.
