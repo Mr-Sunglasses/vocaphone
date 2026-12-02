@@ -694,6 +694,13 @@ class VocaPhoneViewModel @JvmOverloads constructor(
             SettingsBackupResult.Exported
         } catch (error: CancellationException) {
             throw error
+        } catch (error: com.vocahq.vocaphone.core.SettingsBackup.InvalidBackup) {
+            // The picker already made an empty file; do not leave it behind
+            // looking like a backup.
+            withContext(Dispatchers.IO) {
+                runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, uri) }
+            }
+            SettingsBackupResult.Failed(error.failure.message)
         } catch (_: Exception) {
             SettingsBackupResult.Failed("The settings file could not be saved there. Try another place.")
         }

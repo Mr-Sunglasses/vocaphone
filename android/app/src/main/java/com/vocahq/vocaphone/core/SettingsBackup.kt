@@ -9,7 +9,7 @@ import org.json.JSONObject
  * words, replacements, snippets and settings, in one versioned JSON document.
  * Mirrors `SettingsBackup.swift`, and the format is the same on both
  * platforms, so a file saved on an Android phone imports on an iPhone and the
- * other way round (`assets/backup/settings_backup.json` holds both to it).
+ * other way round (`assets/dictation/settings_backup.json` holds both to it).
  *
  * What it never holds: the gateway address or token, transcripts and their
  * history, audio, or the voice models themselves. Only the model's id goes in;
@@ -51,6 +51,7 @@ data class SettingsBackup(
         NOT_SETTINGS_FILE("This file is not a VocaPhone settings file."),
         NEWER_VERSION("This file was saved by a newer version of VocaPhone. Update the app, then import it again."),
         TOO_LARGE("This file is too large to be a VocaPhone settings file."),
+        TOO_LARGE_TO_EXPORT("Your words and snippets are too large for one settings file. Nothing was saved."),
     }
 
     class InvalidBackup(val failure: Failure) : Exception(failure.message)
@@ -93,17 +94,25 @@ data class SettingsBackup(
         return root.toString(2)
     }
 
+    /** [encode], or [InvalidBackup] when the file would be too large to import again. */
+    fun encodeForExport(): String {
+        val text = encode()
+        if (text.toByteArray(Charsets.UTF_8).size > MAX_BYTES) throw InvalidBackup(Failure.TOO_LARGE_TO_EXPORT)
+        return text
+    }
+
     companion object {
         const val FORMAT = "vocaphone-settings"
         const val SCHEMA_VERSION = 1
         const val MIME_TYPE = "application/json"
 
-        /** A real file is a few kilobytes; this is far past any honest one. */
+        /**
+         * A real file is a few kilobytes; this is far past any honest one. The
+         * only limit: entries are never shortened or dropped for length, so
+         * what is saved is what comes back. Export refuses a file past it
+         * ([encodeForExport]) rather than save one that will not import.
+         */
         const val MAX_BYTES = 2 * 1024 * 1024
-        private const val MAX_WORDS = 5_000
-        private const val MAX_ROWS = 2_000
-        private const val MAX_TERM = 200
-        private const val MAX_TEXT = 20_000
 
         fun suggestedFileName(date: String): String = "vocaphone-settings-$date.json"
 
@@ -133,21 +142,21 @@ data class SettingsBackup(
                 keyboardWords = terms(words?.optJSONArray("keyboard")),
                 blockedWords = terms(words?.optJSONArray("blocked")).map { it.lowercase(Locale.ROOT) }.distinct(),
                 typingFixes = objects(words?.optJSONArray("typingFixes")).mapNotNull { entry ->
-                    val typed = entry.stringOrNull("typed")?.trim()?.take(MAX_TERM).orEmpty()
-                    val fix = entry.stringOrNull("fix")?.trim()?.take(MAX_TERM).orEmpty()
+                    val typed = entry.stringOrNull("typed")?.trim().orEmpty()
+                    val fix = entry.stringOrNull("fix")?.trim().orEmpty()
                     if (typed.isEmpty() || fix.isEmpty() || typed.equals(fix, ignoreCase = true)) null
                     else TypingFix(typed, fix)
-                }.take(MAX_ROWS),
+                },
                 replacements = objects(root.optJSONArray("replacements")).mapNotNull { entry ->
-                    val heard = entry.stringOrNull("heard")?.trim()?.take(MAX_TEXT).orEmpty()
-                    val written = entry.stringOrNull("written")?.trim()?.take(MAX_TEXT).orEmpty()
+                    val heard = entry.stringOrNull("heard")?.trim().orEmpty()
+                    val written = entry.stringOrNull("written")?.trim().orEmpty()
                     if (heard.isEmpty() || written.isEmpty()) null else Replacement(heard, written)
-                }.take(MAX_ROWS),
+                },
                 snippets = objects(root.optJSONArray("snippets")).mapNotNull { entry ->
-                    val trigger = entry.stringOrNull("trigger")?.trim()?.take(MAX_TERM).orEmpty()
-                    val expansion = entry.stringOrNull("expansion")?.take(MAX_TEXT).orEmpty()
+                    val trigger = entry.stringOrNull("trigger")?.trim().orEmpty()
+                    val expansion = entry.stringOrNull("expansion").orEmpty()
                     if (trigger.isEmpty() || expansion.isBlank()) null else SnippetEntry(trigger, expansion)
-                }.take(MAX_ROWS),
+                },
                 voiceModel = root.optJSONObject("voiceModel")?.let { model ->
                     val onDevice = model.opt("onDevice") as? Boolean ?: return@let null
                     VoiceModel(onDevice, model.stringOrNull("id")?.trim().orEmpty())
@@ -162,9 +171,8 @@ data class SettingsBackup(
             val seen = mutableSetOf<String>()
             val result = mutableListOf<String>()
             for (index in 0 until array.length()) {
-                val term = (array.opt(index) as? String)?.trim()?.take(MAX_TERM) ?: continue
+                val term = (array.opt(index) as? String)?.trim() ?: continue
                 if (term.isNotEmpty() && seen.add(term.lowercase(Locale.ROOT))) result += term
-                if (result.size >= MAX_WORDS) break
             }
             return result
         }
@@ -185,10 +193,9 @@ data class SettingsBackup(
                     is Boolean -> result[name] = value
                     is Int -> result[name] = value
                     is Long -> if (value in Int.MIN_VALUE..Int.MAX_VALUE) result[name] = value.toInt()
-                    is String -> result[name] = value.take(MAX_TEXT)
+                    is String -> result[name] = value
                     is JSONArray -> result[name] = (0 until value.length())
                         .mapNotNull { value.opt(it) as? String }
-                        .take(MAX_WORDS)
                 }
             }
             return result

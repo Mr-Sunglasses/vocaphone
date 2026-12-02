@@ -1,12 +1,12 @@
 import Foundation
 import Testing
 
-/// `assets/backup/settings_backup.json`, which SettingsBackupTest.kt reads
+/// `assets/dictation/settings_backup.json`, which SettingsBackupTest.kt reads
 /// too, so a settings file saved on either platform imports on the other.
 struct SettingsBackupTests {
     static let root = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("assets/backup")
+        .appendingPathComponent("assets/dictation")
 
     nonisolated(unsafe) static let fixture: [String: Any] = try! JSONSerialization.jsonObject(
         with: Data(contentsOf: root.appendingPathComponent("settings_backup.json"))
@@ -205,5 +205,82 @@ struct SettingsBackupTests {
         learned.noteFix(typo: "wierd", fix: "weird")
         #expect(learned.learnedFixes.map { "\($0.typed)>\($0.fix)" } == ["teh>the"])
         #expect(learned.hasFixHistory(for: "Wierd"))
+    }
+
+    static func backup(words: String = "", snippets: String = "[]") throws -> SettingsBackup {
+        try SettingsBackup.decode(Data(
+            #"{"format":"vocaphone-settings","schemaVersion":1,"words":{\#(words)},"snippets":\#(snippets)}"#.utf8
+        ))
+    }
+
+    @Test func thisPhonesBlocksAndLearnedWordsWinOverTheFile() throws {
+        var learned = LearnedWords()
+        learned.block("kanishk")
+        learned.learn("darn")
+        _ = SettingsRestore.restore(
+            try Self.backup(words: #""keyboard":["Kanishk","Parakeet"],"blocked":["darn","heck"]"#),
+            defaults: Self.freshDefaults(),
+            learned: &learned
+        )
+        #expect(learned.isBlocked("kanishk"))
+        #expect(!learned.contains("kanishk"))
+        #expect(learned.contains("darn"))
+        #expect(!learned.isBlocked("darn"))
+        #expect(learned.contains("Parakeet"))
+        #expect(learned.isBlocked("heck"))
+    }
+
+    @Test func aFullBlockedListKeepsEveryWordItHad() throws {
+        var learned = LearnedWords()
+        let start = Date(timeIntervalSince1970: 0)
+        for n in 0..<LearnedWords.blockedCapacity {
+            learned.block("word\(n)", now: start.addingTimeInterval(Double(n)))
+        }
+        let before = learned.blockedWords
+        _ = SettingsRestore.restore(
+            try Self.backup(words: #""blocked":["brandnew"]"#),
+            defaults: Self.freshDefaults(),
+            learned: &learned
+        )
+        #expect(learned.blockedWords == before)
+    }
+
+    @Test func aFullFixMemoryTakesNothingMore() throws {
+        var learned = LearnedWords()
+        for n in 0..<LearnedWords.fixCapacity { learned.noteFix(typo: "typo\(n)", fix: "fix\(n)") }
+        _ = SettingsRestore.restore(
+            try Self.backup(words: #""typingFixes":[{"typed":"teh","fix":"the"}]"#),
+            defaults: Self.freshDefaults(),
+            learned: &learned
+        )
+        #expect(!learned.hasFixHistory(for: "teh"))
+        #expect(learned.fixHistoryCount == LearnedWords.fixCapacity)
+    }
+
+    @Test func longSavedTextComesBackWhole() throws {
+        let long = String(repeating: "x", count: 50_000)
+        let source = Self.freshDefaults()
+        source.set(try JSONEncoder().encode([Snippet(trigger: "long one", expansion: long)]), forKey: SnippetStore.key)
+        let data = try SettingsRestore.export(defaults: source, learned: LearnedWords(), appVersion: "test")
+            .encodedForExport()
+        let destination = Self.freshDefaults()
+        var learned = LearnedWords()
+        _ = SettingsRestore.restore(try SettingsBackup.decode(data), defaults: destination, learned: &learned)
+        let snippets = try JSONDecoder().decode([Snippet].self, from: destination.data(forKey: SnippetStore.key)!)
+        #expect(snippets.map(\.expansion) == [long])
+    }
+
+    @Test func exportRefusesAFileTooLargeToImportAgain() {
+        let source = Self.freshDefaults()
+        let huge = String(repeating: "x", count: SettingsBackup.maximumBytes)
+        source.set(try? JSONEncoder().encode([Snippet(trigger: "huge", expansion: huge)]), forKey: SnippetStore.key)
+        let backup = SettingsRestore.export(defaults: source, learned: LearnedWords(), appVersion: "test")
+        #expect(throws: SettingsBackup.Failure.tooLargeToExport) { try backup.encodedForExport() }
+    }
+
+    @Test func layoutsNeverChosenExportAsTheOnesTheKeyboardShows() {
+        let exported = BackupSettings.export(from: Self.freshDefaults())["typingLayouts"]
+        #expect(exported == .strings(TypingLayout.forPreferredLanguages().map(\.id)))
+        #expect(exported != .strings([]))
     }
 }

@@ -53,8 +53,19 @@ object SettingsRestore {
         typingFixes: List<Pair<String, String>>,
         exportedAt: String,
         appVersion: String,
+        /**
+         * The layouts the keyboard shows when none were ever chosen (it
+         * follows the phone's languages). Exported in their place, so a phone
+         * left on its defaults still carries its languages across.
+         */
+        defaultLayouts: List<String> = emptyList(),
     ): SettingsBackup {
         val settings = state.settings
+        val exported = if (settings.keyboardLayouts.isEmpty() && defaultLayouts.isNotEmpty()) {
+            state.copy(settings = settings.copy(keyboardLayouts = defaultLayouts))
+        } else {
+            state
+        }
         return SettingsBackup(
             exportedAt = exportedAt,
             exportedFrom = "android",
@@ -73,7 +84,7 @@ object SettingsRestore {
             } else {
                 null
             },
-            settings = BackupSettings.export(state),
+            settings = BackupSettings.export(exported),
         )
     }
 
@@ -81,6 +92,8 @@ object SettingsRestore {
         backup: SettingsBackup,
         state: RestorableSettings,
         existingFixes: List<Pair<String, String>> = emptyList(),
+        /** How many typos the typing-fix memory can still take without dropping one. */
+        fixRoom: Int = Int.MAX_VALUE,
         newId: () -> String = { UUID.randomUUID().toString() },
     ): Outcome {
         val applied = BackupSettings.apply(backup.settings, state)
@@ -95,20 +108,24 @@ object SettingsRestore {
             )
         }
 
+        // This phone's own choices win: a word it blocks is not taught back
+        // from the file, a word it keeps is not blocked by the file, and a
+        // full list takes nothing more rather than dropping what it has.
+        val blocked = BlockedSuggestions.words(settings.blockedSuggestions)
         val dictionary = PersonalDictionary.terms(settings.personalDictionary)
+        val kept = dictionary.map { it.lowercase(Locale.ROOT) }.toSet()
         val mergedDictionary = SettingsBackup.mergeTerms(
             dictionary,
-            backup.keyboardWords.filter(PersonalDictionary::isSavable),
-        ).take(PersonalDictionary.CAPACITY)
+            backup.keyboardWords.filter { PersonalDictionary.isSavable(it) && it.lowercase(Locale.ROOT) !in blocked },
+        ).take(maxOf(dictionary.size, PersonalDictionary.CAPACITY))
         settings = settings.copy(personalDictionary = mergedDictionary.joinToString(", "))
 
-        val blocked = BlockedSuggestions.words(settings.blockedSuggestions)
         val newBlocked = backup.blockedWords.map { it.lowercase(Locale.ROOT) }
-            .filter { it !in blocked && !it.contains(',') }
+            .filter { it !in blocked && it !in kept && !it.contains(',') }
+            .distinct()
+            .take((BlockedSuggestions.CAPACITY - blocked.size).coerceAtLeast(0))
         if (newBlocked.isNotEmpty()) {
-            settings = settings.copy(
-                blockedSuggestions = (newBlocked + blocked).distinct().take(BlockedSuggestions.CAPACITY).joinToString(", "),
-            )
+            settings = settings.copy(blockedSuggestions = (blocked.toList() + newBlocked).joinToString(", "))
         }
 
         val replacements = SettingsBackup.mergeReplacements(settings.replacements, backup.replacements)
@@ -130,6 +147,7 @@ object SettingsRestore {
         val fixes = backup.typingFixes
             .filter { it.typed.lowercase(Locale.ROOT) !in knownTypos }
             .map { it.typed to it.fix }
+            .take(fixRoom)
 
         val wordsAdded = newTerms.size + (mergedDictionary.size - dictionary.size) + newBlocked.size
         return Outcome(

@@ -10,7 +10,6 @@ on:
       - 'assets/keyboard/**'
       # Dictation fixtures both apps' transcript tests read.
       - 'assets/dictation/**'
-      - 'assets/backup/**'
       # Prose next to the code it documents cannot break the build, and macOS
       # minutes bill at ten times the Linux rate.
       - '!ios/**.md'

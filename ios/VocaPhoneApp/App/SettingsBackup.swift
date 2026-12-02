@@ -5,7 +5,7 @@ import Foundation
 /// words, replacements, snippets and settings, in one versioned JSON document.
 /// Mirrors `SettingsBackup.kt`, and the format is the same on both platforms,
 /// so a file saved on an iPhone imports on an Android phone and the other way
-/// round (`assets/backup/settings_backup.json` holds both to it).
+/// round (`assets/dictation/settings_backup.json` holds both to it).
 ///
 /// What it never holds: the gateway address or token, transcripts and their
 /// history, audio, or the voice models themselves. Only the model's id goes
@@ -18,12 +18,11 @@ import Foundation
 struct SettingsBackup: Equatable, Sendable {
     static let format = "vocaphone-settings"
     static let schemaVersion = 1
-    /// A real file is a few kilobytes; this is far past any honest one.
+    /// A real file is a few kilobytes; this is far past any honest one. The
+    /// only limit: entries are never shortened or dropped for length, so what
+    /// is saved is what comes back. Export refuses a file past it
+    /// (``encodedForExport()``) rather than save one that will not import.
     static let maximumBytes = 2 * 1024 * 1024
-    private static let maximumWords = 5_000
-    private static let maximumRows = 2_000
-    private static let maximumTerm = 200
-    private static let maximumText = 20_000
 
     struct TypingFix: Equatable, Sendable { var typed: String; var fix: String }
     struct Replacement: Equatable, Sendable { var heard: String; var written: String }
@@ -52,6 +51,7 @@ struct SettingsBackup: Equatable, Sendable {
         case notSettingsFile
         case newerVersion
         case tooLarge
+        case tooLargeToExport
 
         var errorDescription: String? {
             switch self {
@@ -59,6 +59,8 @@ struct SettingsBackup: Equatable, Sendable {
             case .newerVersion:
                 "This file was saved by a newer version of vocaphone. Update the app, then import it again."
             case .tooLarge: "This file is too large to be a vocaphone settings file."
+            case .tooLargeToExport:
+                "Your words and snippets are too large for one settings file. Nothing was saved."
             }
         }
     }
@@ -104,6 +106,14 @@ struct SettingsBackup: Equatable, Sendable {
         )) ?? Data()
     }
 
+    /// ``encoded()``, or ``Failure/tooLargeToExport`` when the file would be
+    /// too large to import again.
+    func encodedForExport() throws -> Data {
+        let data = encoded()
+        guard data.count <= Self.maximumBytes else { throw Failure.tooLargeToExport }
+        return data
+    }
+
     /// Reads `data`, or throws a ``Failure``. Strict about what makes it a
     /// VocaPhone file (format, and an integer schema version no newer than
     /// this app's); lenient about the contents, where an entry of the wrong
@@ -125,24 +135,24 @@ struct SettingsBackup: Equatable, Sendable {
         backup.customWords = terms(words?["custom"])
         backup.keyboardWords = terms(words?["keyboard"])
         backup.blockedWords = unique(terms(words?["blocked"]).map { $0.lowercased() })
-        backup.typingFixes = Array(objects(words?["typingFixes"]).compactMap { entry -> TypingFix? in
-            let typed = String((entry["typed"] as? String ?? "").trimmed.prefix(maximumTerm))
-            let fix = String((entry["fix"] as? String ?? "").trimmed.prefix(maximumTerm))
+        backup.typingFixes = objects(words?["typingFixes"]).compactMap { entry -> TypingFix? in
+            let typed = (entry["typed"] as? String ?? "").trimmed
+            let fix = (entry["fix"] as? String ?? "").trimmed
             guard !typed.isEmpty, !fix.isEmpty, typed.lowercased() != fix.lowercased() else { return nil }
             return TypingFix(typed: typed, fix: fix)
-        }.prefix(maximumRows))
-        backup.replacements = Array(objects(root["replacements"]).compactMap { entry -> Replacement? in
-            let heard = String((entry["heard"] as? String ?? "").trimmed.prefix(maximumText))
-            let written = String((entry["written"] as? String ?? "").trimmed.prefix(maximumText))
+        }
+        backup.replacements = objects(root["replacements"]).compactMap { entry -> Replacement? in
+            let heard = (entry["heard"] as? String ?? "").trimmed
+            let written = (entry["written"] as? String ?? "").trimmed
             guard !heard.isEmpty, !written.isEmpty else { return nil }
             return Replacement(heard: heard, written: written)
-        }.prefix(maximumRows))
-        backup.snippets = Array(objects(root["snippets"]).compactMap { entry -> SnippetEntry? in
-            let trigger = String((entry["trigger"] as? String ?? "").trimmed.prefix(maximumTerm))
-            let expansion = String((entry["expansion"] as? String ?? "").prefix(maximumText))
+        }
+        backup.snippets = objects(root["snippets"]).compactMap { entry -> SnippetEntry? in
+            let trigger = (entry["trigger"] as? String ?? "").trimmed
+            let expansion = entry["expansion"] as? String ?? ""
             guard !trigger.isEmpty, !expansion.trimmed.isEmpty else { return nil }
             return SnippetEntry(trigger: trigger, expansion: expansion)
-        }.prefix(maximumRows))
+        }
         if let model = root["voiceModel"] as? [String: Any], let onDevice = boolean(model["onDevice"]) {
             backup.voiceModel = VoiceModel(onDevice: onDevice, id: (model["id"] as? String ?? "").trimmed)
         }
@@ -206,9 +216,8 @@ struct SettingsBackup: Equatable, Sendable {
         var seen = Set<String>()
         var result: [String] = []
         for case let raw as String in array {
-            let term = String(raw.trimmed.prefix(maximumTerm))
+            let term = raw.trimmed
             if !term.isEmpty, seen.insert(term.lowercased()).inserted { result.append(term) }
-            if result.count >= maximumWords { break }
         }
         return result
     }
@@ -231,9 +240,9 @@ struct SettingsBackup: Equatable, Sendable {
             } else if let value = integer(raw) {
                 result[name] = .int(value)
             } else if let value = raw as? String {
-                result[name] = .string(String(value.prefix(maximumText)))
+                result[name] = .string(value)
             } else if let array = raw as? [Any] {
-                result[name] = .strings(Array(array.compactMap { $0 as? String }.prefix(maximumWords)))
+                result[name] = .strings(array.compactMap { $0 as? String })
             }
         }
         return result
@@ -302,7 +311,7 @@ enum BackupSettings {
     private typealias Local = LocalTranscriptionPreferences
     private typealias Fallback = KeyboardDefaults
 
-    /// Read and written by both apps; `assets/backup/settings_backup.json` lists the same names.
+    /// Read and written by both apps; `assets/dictation/settings_backup.json` lists the same names.
     fileprivate static let shared: [Entry] = [
         choice("language", Keys.transcriptionLanguageKey, TranscriptionLanguage.automatic),
         choice("translateTo", Keys.translateToKey, ModelTranslationSupport.off),
@@ -351,8 +360,11 @@ enum BackupSettings {
         Entry(
             name: "typingLayouts",
             read: { defaults in
-                .strings((defaults.stringArray(forKey: Keys.enabledTypingLayoutsKey) ?? [])
-                    .filter { TypingLayout.layout(id: $0) != nil })
+                // Never chosen: the keyboard follows the iPhone's languages,
+                // so those are what a new phone should get.
+                let stored = (defaults.stringArray(forKey: Keys.enabledTypingLayoutsKey) ?? [])
+                    .filter { TypingLayout.layout(id: $0) != nil }
+                return .strings(stored.isEmpty ? TypingLayout.forPreferredLanguages().map(\.id) : stored)
             },
             write: { defaults, value in
                 // Unknown layouts are dropped, not the list: a file from a
@@ -513,13 +525,28 @@ enum SettingsRestore {
             defaults.set((kept.isEmpty ? "" : kept + "\n") + newTerms.joined(separator: "\n"), forKey: vocabularyKey)
         }
 
+        // This iPhone's own choices win: a word it blocks is not taught back
+        // from the file (learning one unblocks it), a word it learned is not
+        // blocked by the file (blocking one forgets it), and a full list takes
+        // nothing more rather than evicting what it has.
         let knownWords = Set(learned.words.map { $0.lowercased() })
-        let newWords = backup.keyboardWords.filter { !knownWords.contains($0.lowercased()) }
-        for word in newWords { learned.learn(word, now: now) }
-        let newBlocked = backup.blockedWords.filter { !learned.isBlocked($0) }
-        for word in newBlocked { learned.block(word, now: now) }
+        var newWords: [String] = []
+        for word in backup.keyboardWords
+        where !knownWords.contains(word.lowercased()) && !learned.isBlocked(word) {
+            guard learned.count < LearnedWords.capacity else { break }
+            learned.learn(word, now: now)
+            newWords.append(word)
+        }
+        let learnedNow = Set(learned.words.map { $0.lowercased() })
+        var newBlocked: [String] = []
+        for word in backup.blockedWords where !learned.isBlocked(word) && !learnedNow.contains(word.lowercased()) {
+            guard learned.blockedCount < LearnedWords.blockedCapacity else { break }
+            learned.block(word, now: now)
+            newBlocked.append(word)
+        }
         var fixesAdded = 0
         for fix in backup.typingFixes where !learned.hasFixHistory(for: fix.typed) {
+            guard learned.fixHistoryCount < LearnedWords.fixCapacity else { break }
             for _ in 0..<LearnedWords.fixesBeforeLearning { learned.noteFix(typo: fix.typed, fix: fix.fix, now: now) }
             fixesAdded += 1
         }

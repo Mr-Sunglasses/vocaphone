@@ -68,7 +68,7 @@ internal object BackupSettings {
 
     private val languages = TranscriptionLanguage.entries
 
-    /** Read and written by both apps; `assets/backup/settings_backup.json` lists the same names. */
+    /** Read and written by both apps; `assets/dictation/settings_backup.json` lists the same names. */
     private val shared: List<Entry> = listOf(
         choice("language", languages, { it.wireValue }, { it.language }) { copy(language = it) },
         choice("translateTo", languages, { it.wireValue }, { it.translateTo }) { copy(translateTo = it) },

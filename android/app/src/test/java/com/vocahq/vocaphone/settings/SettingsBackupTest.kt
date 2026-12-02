@@ -16,7 +16,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * `assets/backup/settings_backup.json`, which `SettingsBackupTests.swift`
+ * `assets/dictation/settings_backup.json`, which `SettingsBackupTests.swift`
  * reads too, so a settings file saved on either platform imports on the other.
  */
 class SettingsBackupTest {
@@ -205,9 +205,88 @@ class SettingsBackupTest {
         assertEquals(memory, memory.withLearnedFix("wierd", "wired"))
     }
 
+    private fun backupWith(words: String = "", snippets: String = "[]"): SettingsBackup = SettingsBackup.decode(
+        """{"format":"vocaphone-settings","schemaVersion":1,"words":{$words},"snippets":$snippets}""",
+    )
+
+    @Test
+    fun `a full blocked list keeps every word it had`() {
+        val full = (1..BlockedSuggestions.CAPACITY).joinToString(", ") { "word$it" }
+        val phone = fresh.copy(settings = VocaPhoneSettings(blockedSuggestions = full))
+        val outcome = SettingsRestore.restore(backupWith(""""blocked":["brandnew"]"""), phone)
+        assertEquals(BlockedSuggestions.words(full), BlockedSuggestions.words(outcome.state.settings.blockedSuggestions))
+        assertEquals(0, outcome.report.wordsAdded)
+    }
+
+    @Test
+    fun `this phone's blocks and kept words win over the file`() {
+        val phone = fresh.copy(
+            settings = VocaPhoneSettings(blockedSuggestions = "kanishk", personalDictionary = "darn"),
+        )
+        val outcome = SettingsRestore.restore(
+            backupWith(""""keyboard":["Kanishk","Parakeet"],"blocked":["darn","heck"]"""),
+            phone,
+        )
+        val settings = outcome.state.settings
+        assertEquals(setOf("kanishk", "heck"), BlockedSuggestions.words(settings.blockedSuggestions))
+        assertEquals(listOf("darn", "Parakeet"), com.vocahq.vocaphone.ime.PersonalDictionary.terms(settings.personalDictionary))
+    }
+
+    @Test
+    fun `a full typing-fix memory takes nothing more`() {
+        val full = (1..AutocorrectMemory.CAPACITY).fold(AutocorrectMemory.EMPTY) { memory, n ->
+            memory.withPick("typo$n", "fix$n")
+        }
+        assertEquals(0, full.room)
+        assertEquals(full, full.withLearnedFix("teh", "the"))
+        val outcome = SettingsRestore.restore(
+            backupWith(""""typingFixes":[{"typed":"teh","fix":"the"},{"typed":"adn","fix":"and"}]"""),
+            fresh,
+            fixRoom = 1,
+        )
+        assertEquals(listOf("teh" to "the"), outcome.typingFixes)
+    }
+
+    @Test
+    fun `long saved text comes back whole`() {
+        val long = "x".repeat(50_000)
+        val phone = fresh.copy(
+            settings = VocaPhoneSettings(snippets = listOf(Snippet(id = "a", trigger = "long one", expansion = long))),
+        )
+        val text = SettingsRestore.export(phone, emptyList(), "2026-12-02T10:00:00Z", "test").encodeForExport()
+        val restored = SettingsRestore.restore(SettingsBackup.decode(text), fresh).state.settings
+        assertEquals(long, restored.snippets.single().expansion)
+    }
+
+    @Test
+    fun `export refuses a file too large to import again`() {
+        val huge = "x".repeat(SettingsBackup.MAX_BYTES)
+        val phone = fresh.copy(
+            settings = VocaPhoneSettings(snippets = listOf(Snippet(id = "a", trigger = "huge", expansion = huge))),
+        )
+        val backup = SettingsRestore.export(phone, emptyList(), "2026-12-02T10:00:00Z", "test")
+        try {
+            backup.encodeForExport()
+            fail("exported a file import would refuse")
+        } catch (error: SettingsBackup.InvalidBackup) {
+            assertEquals(SettingsBackup.Failure.TOO_LARGE_TO_EXPORT, error.failure)
+        }
+    }
+
+    @Test
+    fun `layouts never chosen export as the ones the keyboard shows`() {
+        val backup = SettingsRestore.export(fresh, emptyList(), "2026-12-02T10:00:00Z", "test", defaultLayouts = listOf("en", "ru"))
+        assertEquals(listOf("en", "ru"), backup.settings["typingLayouts"])
+        val chosen = fresh.copy(settings = VocaPhoneSettings(keyboardLayouts = listOf("de")))
+        assertEquals(
+            listOf("de"),
+            SettingsRestore.export(chosen, emptyList(), "t", "test", defaultLayouts = listOf("en")).settings["typingLayouts"],
+        )
+    }
+
     private companion object {
         val root: File = generateSequence(File("").absoluteFile) { it.parentFile }
-            .map { File(it, "assets/backup") }
+            .map { File(it, "assets/dictation") }
             .first { File(it, "settings_backup.json").isFile }
     }
 }

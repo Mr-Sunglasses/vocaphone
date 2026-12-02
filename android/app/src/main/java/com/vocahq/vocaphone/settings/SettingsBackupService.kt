@@ -1,6 +1,7 @@
 package com.vocahq.vocaphone.settings
 
 import com.vocahq.vocaphone.core.SettingsBackup
+import com.vocahq.vocaphone.ime.KeyboardLanguages
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -22,7 +23,8 @@ internal class SettingsBackupService(
             typingFixes = typingFixes.learnedFixes(),
             exportedAt = now.truncatedTo(ChronoUnit.SECONDS).toString(),
             appVersion = appVersion,
-        ).encode()
+            defaultLayouts = KeyboardLanguages.enabled(emptyList(), KeyboardLanguages.deviceLanguageTags()).map { it.id },
+        ).encodeForExport()
     }
 
     /** Throws [SettingsBackup.InvalidBackup] before changing anything when [text] is not a usable file. */
@@ -30,9 +32,10 @@ internal class SettingsBackupService(
         val backup = SettingsBackup.decode(text)
         val learning = correctionLearning.current().enabled
         val existingFixes = typingFixes.learnedFixes()
+        val fixRoom = typingFixes.room()
         var outcome: SettingsRestore.Outcome? = null
         settings.restoreBackup { current ->
-            SettingsRestore.restore(backup, RestorableSettings(current, learning), existingFixes)
+            SettingsRestore.restore(backup, RestorableSettings(current, learning), existingFixes, fixRoom = fixRoom)
                 .also { outcome = it }
                 .state.settings
         }

@@ -6,7 +6,7 @@ on Android and iPhone. Privacy rules: [privacy.md](privacy.md#exporting-and-impo
 
 Code: `SettingsBackup.kt`, `BackupSettings.kt`, `SettingsRestore.kt` (Android);
 `SettingsBackup.swift` (iOS). Shared fixture, read by both ports' tests:
-`assets/backup/settings_backup.json`.
+`assets/dictation/settings_backup.json`.
 
 ## Format
 
@@ -42,13 +42,24 @@ Code: `SettingsBackup.kt`, `BackupSettings.kt`, `SettingsRestore.kt` (Android);
 
 Shared setting names are listed in the fixture's `sharedSettings`, and each
 port's test checks its own list against it. A name only one app has starts
-with `android.` or `ios.`; the other app ignores it.
+with `android.` or `ios.`; the other app ignores it. `typingLayouts` is always the list the keyboard
+shows: a phone that never chose layouts exports the ones it picked from its
+languages.
 
 ## Import rules
 
 - **Merge, not replace.** List entries are added; an entry the phone already
   has (compared ignoring case) is kept as it is, and nothing is deleted.
   Settings the file names overwrite the phone's.
+- **The phone's own choices win.** A word this phone blocks is not learned from
+  the file, and a word it learned or keeps in its dictionary is not blocked by
+  the file. A typo it already has a fix history for keeps it.
+- **Full lists take nothing more.** The learned-word, blocked-word and
+  typing-fix stores are capped; when one is full, the imported entries that do
+  not fit are skipped rather than pushing out what the phone has.
+- **Nothing is shortened.** Entries are never cut to a length. The only limit
+  is the 2 MB file size, and export refuses (and says so) rather than save a
+  file that import would turn away.
 - **Lenient inside.** An entry of the wrong shape, a setting value the app
   cannot take (an unknown enum value, a recording length it does not offer) or
   an unknown key is skipped; the rest still imports. The page says how many

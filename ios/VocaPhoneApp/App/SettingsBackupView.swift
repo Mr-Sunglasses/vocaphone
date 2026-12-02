@@ -11,6 +11,7 @@ struct SettingsBackupView: View {
     @State private var isExporting = false
     @State private var isImporting = false
     @State private var outcome: Outcome?
+    @State private var isWorking = false
 
     private enum Outcome {
         case exported
@@ -22,7 +23,9 @@ struct SettingsBackupView: View {
         List {
             Section {
                 Button("Export Settings") { export() }
+                    .disabled(isWorking)
                 Button("Import Settings") { isImporting = true }
+                    .disabled(isWorking)
             } footer: {
                 Text(
                     "One file with your custom words, learned words, replacements, snippets and "
@@ -107,11 +110,38 @@ struct SettingsBackupView: View {
             learned: LearnedWordStore().snapshot(),
             appVersion: version
         )
-        exportDocument = SettingsBackupDocument(data: backup.encoded())
-        isExporting = true
+        do {
+            exportDocument = SettingsBackupDocument(data: try backup.encodedForExport())
+            isExporting = true
+        } catch {
+            outcome = .failed(SettingsBackup.Failure.tooLargeToExport.errorDescription ?? "")
+        }
     }
 
+    /// Reading the file (a cloud provider may download it first), decoding it
+    /// and merging the learned words all happen off the main thread; only the
+    /// result comes back to the page.
     private func importFile(at url: URL) {
+        isWorking = true
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                Self.restore(from: url)
+            }.value
+            isWorking = false
+            switch result {
+            case .success(let report):
+                NotificationCenter.default.post(name: CorrectionLearningPreferences.didChange, object: nil)
+                coordinator.refreshSetupStatus()
+                outcome = .imported(report)
+            case .failure(let failure as SettingsBackup.Failure):
+                outcome = .failed(failure.errorDescription ?? "That file could not be read.")
+            case .failure:
+                outcome = .failed("That file could not be read.")
+            }
+        }
+    }
+
+    private nonisolated static func restore(from url: URL) -> Result<SettingsRestore.Report, Error> {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
@@ -123,13 +153,9 @@ struct SettingsBackupView: View {
             LearnedWordStore().restore { learned in
                 report = SettingsRestore.restore(backup, defaults: defaults, learned: &learned)
             }
-            NotificationCenter.default.post(name: CorrectionLearningPreferences.didChange, object: nil)
-            coordinator.refreshSetupStatus()
-            outcome = .imported(report)
-        } catch let failure as SettingsBackup.Failure {
-            outcome = .failed(failure.errorDescription ?? "That file could not be read.")
+            return .success(report)
         } catch {
-            outcome = .failed("That file could not be read.")
+            return .failure(error)
         }
     }
 

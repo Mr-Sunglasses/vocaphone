@@ -27,6 +27,8 @@ internal class TypingFixStore(private val context: Context) {
 
     suspend fun learnedFixes(): List<Pair<String, String>> = memory.first().learnedFixes()
 
+    suspend fun room(): Int = memory.first().room
+
     /** Imported fixes, each learned unless this phone already has a history for the typo. */
     suspend fun importFixes(fixes: List<Pair<String, String>>) = update { memory ->
         fixes.fold(memory) { next, (typed, fix) -> next.withLearnedFix(typed, fix) }

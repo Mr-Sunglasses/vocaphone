@@ -257,6 +257,9 @@ struct LearnedWords: Codable, Equatable, Sendable {
         fixes?[Self.key(typo)] != nil
     }
 
+    /// Typos with a fix history, learned or not: what ``fixCapacity`` bounds.
+    var fixHistoryCount: Int { fixes?.count ?? 0 }
+
     var learnedFixCount: Int {
         fixes?.values.count { !$0.conflicted && $0.count >= Self.fixesBeforeLearning } ?? 0
     }
