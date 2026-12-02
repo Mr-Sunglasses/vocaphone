@@ -192,12 +192,14 @@ class DictationController(
     private var cancelRequested = false
 
     /**
-     * Whether the running pipeline was launched by [start] to record, as
-     * opposed to a [retry] that only re-sends stored audio. Only a recording
-     * pipeline can be "still starting" ([startStillPending]).
+     * True from the moment [start] claims the pipeline until the microphone
+     * is open and Listening is on screen (or the attempt ends without it).
+     * Only then is a second start a repeat of the first ([startStillPending]).
+     * Tracked on its own rather than read from the job: a pipeline lives on
+     * through transcription and History, and a start then is a new dictation.
      */
     @Volatile
-    private var pipelineRecords = false
+    private var microphoneStarting = false
 
     /**
      * What the keyboard offered to read around the cursor for the dictation it
@@ -384,7 +386,7 @@ class DictationController(
     fun start(source: DictationSource) {
         val inFlight = pipeline
         if (inFlight?.isActive == true && startStillPending(
-                pipelineRecords = pipelineRecords,
+                microphoneStarting = microphoneStarting,
                 finishRequested = finishSignal.isCompleted,
                 repairSettled = startupRepairSignal?.isCompleted == true,
             )
@@ -417,7 +419,7 @@ class DictationController(
                 val cursorText = takeCursorText(source)
                 finishSignal = CompletableDeferred()
                 cancelRequested = false
-                pipelineRecords = true
+                microphoneStarting = true
                 val repairSignal = CompletableDeferred<Unit>()
                 startupRepairSignal = repairSignal
                 generation = nextGeneration()
@@ -429,6 +431,7 @@ class DictationController(
             val blocked = startupBlocker(configuration, source)
             if (blocked != null) {
                 diagnostics.recordError("setup", source.name)
+                microphoneStarting = false
                 _state.value = blocked
                 // No recording will start in this attempt. Model progress
                 // keeps the pipeline alive, but needs no microphone service.
@@ -751,7 +754,7 @@ class DictationController(
                 lostSlot = true
             } else {
                 startupRepairSignal = null
-                pipelineRecords = false
+                microphoneStarting = false
                 activeSource = source
                 retryingSessionId = sessionId
                 // Nothing is recorded on this path, so the previous capture's
@@ -1147,6 +1150,7 @@ class DictationController(
         cuePlayed.set(cueQuietAt.get() > cueStartedAt)
         if (!recorder.start()) {
             // This session is over; a tap on the mic from here is a new one.
+            microphoneStarting = false
             sessionFinishSignal.complete(Unit)
             announceStopped(configuration.dictationTone)
             incrementalReference.getAndSet(null)?.cancel()
@@ -1182,6 +1186,7 @@ class DictationController(
         )
 
         val captureStartedAt = SystemClock.elapsedRealtime()
+        microphoneStarting = false
         _state.value = DictationState(
             sessionId = sessionId,
             phase = DictationPhase.LISTENING,
@@ -1290,6 +1295,9 @@ class DictationController(
                 gatewayReportedSeconds = configuration.gatewayMaximumDurationSeconds,
             ),
         )
+        // Capture is over however it ended, the length limit included, which
+        // returns without anyone having asked to finish.
+        sessionFinishSignal.complete(Unit)
         recorder.stop()
         announceStopped(configuration.dictationTone)
         diagnostics.recordTiming("capture_stopped", source.name)
@@ -1537,6 +1545,7 @@ class DictationController(
             contextTermsRead.await(),
         )
         } finally {
+            microphoneStarting = false
             // Every exit stops the microphone, not only the ones that reach
             // Finish: a pipeline cancelled while listening (a settings change,
             // a cancel whose generation was already retired) used to leave
@@ -2215,16 +2224,17 @@ internal fun afterLinger(current: DictationState, sessionId: UUID, from: Dictati
 internal enum class DownloadOutcome { WAITING, PREPARING, LANDED, DIED }
 
 /**
- * A recording pipeline is running but has not been asked to finish, cancel or
- * wait on a repair: it is still opening the microphone, before anything on
- * screen says so. A start arriving now is a repeat of the one that launched
- * it, not a request for another dictation after this one.
+ * The running pipeline is still opening the microphone, before anything on
+ * screen says so, and has not been asked to finish, cancel or wait on a
+ * repair. A start arriving now is a repeat of the one that launched it, not a
+ * request for another dictation after this one. Once capture has ended
+ * (Finish, cancel, the length limit, a failed start), a start is queued.
  */
 internal fun startStillPending(
-    pipelineRecords: Boolean,
+    microphoneStarting: Boolean,
     finishRequested: Boolean,
     repairSettled: Boolean,
-): Boolean = pipelineRecords && !finishRequested && !repairSettled
+): Boolean = microphoneStarting && !finishRequested && !repairSettled
 
 internal enum class TransientClear {
     /** A busy dictation is never dismissed. */

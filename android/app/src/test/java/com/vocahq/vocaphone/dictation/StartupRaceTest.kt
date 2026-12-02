@@ -58,19 +58,27 @@ class StartupRaceTest {
 
     @Test
     fun aRepeatedStartWhileTheMicrophoneOpensIsTheSameRequest() {
-        assertTrue(startStillPending(pipelineRecords = true, finishRequested = false, repairSettled = false))
+        assertTrue(startStillPending(microphoneStarting = true, finishRequested = false, repairSettled = false))
     }
 
     @Test
     fun aStartAfterFinishOrCancelQueuesTheNextDictation() {
         // Finish and cancel both complete the finish signal: the pipeline is
         // unwinding, and a tap now is a new dictation to run after it.
-        assertFalse(startStillPending(pipelineRecords = true, finishRequested = true, repairSettled = false))
+        assertFalse(startStillPending(microphoneStarting = true, finishRequested = true, repairSettled = false))
+    }
+
+    @Test
+    fun aStartAfterTheRecordingLimitQueues() {
+        // The length limit ends capture without a Finish. While that
+        // dictation is transcribed and saved, a new start (the voice shortcut
+        // calls the controller directly) must queue, not be dropped.
+        assertFalse(startStillPending(microphoneStarting = false, finishRequested = false, repairSettled = false))
     }
 
     @Test
     fun aStartBehindARepairOrARetryStillQueues() {
-        assertFalse(startStillPending(pipelineRecords = true, finishRequested = false, repairSettled = true))
-        assertFalse(startStillPending(pipelineRecords = false, finishRequested = false, repairSettled = false))
+        assertFalse(startStillPending(microphoneStarting = true, finishRequested = false, repairSettled = true))
+        assertFalse(startStillPending(microphoneStarting = false, finishRequested = false, repairSettled = false))
     }
 }
