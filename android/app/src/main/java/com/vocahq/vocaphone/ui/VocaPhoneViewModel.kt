@@ -502,6 +502,9 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun setSpokenPunctuation(enabled: Boolean) =
         viewModelScope.launch { container.settings.setSpokenPunctuation(enabled) }
 
+    fun setSpokenLists(enabled: Boolean) =
+        viewModelScope.launch { container.settings.setSpokenLists(enabled) }
+
     fun setChineseScript(script: ChineseScript) =
         viewModelScope.launch {
             container.settings.setChineseScript(script)

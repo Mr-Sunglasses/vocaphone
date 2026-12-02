@@ -317,6 +317,12 @@ data class VocaPhoneSettings(
      * Off by default: each name is also an ordinary word (`SpokenPunctuation`).
      */
     val spokenPunctuation: Boolean = false,
+    /**
+     * Whether "first … second …" and "bullet point …" become a list and
+     * "scratch that" removes the sentence before it. English only. Off by
+     * default: each is also an ordinary word (`SpokenLists`).
+     */
+    val spokenLists: Boolean = false,
     /** Which characters Chinese dictation is written in. See [ChineseScript]. */
     val chineseScript: ChineseScript = ChineseScript.DEFAULT,
     val dictationTone: DictationTone = DictationTone.DEFAULT,
@@ -875,6 +881,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSpokenPunctuation(enabled: Boolean) = put(Keys.SPOKEN_PUNCTUATION, enabled)
 
+    suspend fun setSpokenLists(enabled: Boolean) = put(Keys.SPOKEN_LISTS, enabled)
+
     suspend fun setNumberRowEnabled(enabled: Boolean) = put(Keys.NUMBER_ROW, enabled)
 
     suspend fun setKeyboardHeight(height: KeyboardHeight) = put(Keys.KEYBOARD_HEIGHT, height.storedValue)
@@ -1296,6 +1304,7 @@ class SettingsRepository(private val context: Context) {
         maximumRecordingLength = MaximumRecordingLength.fromMinutes(this[Keys.MAXIMUM_RECORDING_MINUTES]),
         spokenEmoji = this[Keys.SPOKEN_EMOJI] ?: false,
         spokenPunctuation = this[Keys.SPOKEN_PUNCTUATION] ?: false,
+        spokenLists = this[Keys.SPOKEN_LISTS] ?: false,
         chineseScript = ChineseScript.fromStored(this[Keys.CHINESE_SCRIPT]),
         numberRowEnabled = this[Keys.NUMBER_ROW] ?: true,
         keyboardHeight = KeyboardHeight.fromStored(this[Keys.KEYBOARD_HEIGHT]),
@@ -1406,6 +1415,7 @@ class SettingsRepository(private val context: Context) {
         val MAXIMUM_RECORDING_MINUTES = intPreferencesKey("maximum_recording_minutes")
         val SPOKEN_EMOJI = booleanPreferencesKey("spoken_emoji")
         val SPOKEN_PUNCTUATION = booleanPreferencesKey("spoken_punctuation")
+        val SPOKEN_LISTS = booleanPreferencesKey("spoken_lists")
         val NUMBER_ROW = booleanPreferencesKey("keyboard_number_row")
         val KEYBOARD_HEIGHT = stringPreferencesKey("keyboard_height")
         val SPLIT_KEYBOARD = stringPreferencesKey("keyboard_split")

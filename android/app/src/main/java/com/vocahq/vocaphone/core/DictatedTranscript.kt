@@ -40,6 +40,13 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    only, never for `RAW`. A dictated break splits the text into lines, and
  *    repair, grammar and style each finish every line on its own, since all
  *    three read a dictation as one line of sentences.
+ * 3c. Spoken lists and "scratch that", when "Format spoken lists and
+ *    commands" is on ([SpokenLists]): a "scratch that" removes the sentence
+ *    before it, and "first … second …", "number one …", "bullet point …"
+ *    split into one line per item, which repair, grammar and style then
+ *    finish line by line. After spoken punctuation, so a dictated mark can
+ *    set a command or a marker off; English only, never for `RAW`. The
+ *    lines are numbered or bulleted last, just before snippets expand.
  * 4. Grammar — the optional "Fix grammar (English)" model, after repair
  *    because it reads the sentences repair has finished and its model was
  *    trained on punctuated text, and before style so the styler capitalizes
@@ -87,6 +94,7 @@ object DictatedTranscript {
         speech: HallucinationGuard.Speech = HallucinationGuard.Speech.UNCHECKED,
         repairSpeech: Boolean,
         spokenPunctuation: Boolean = false,
+        spokenLists: Boolean = false,
         numbersAsDigits: Boolean = false,
         smallNumbersAsWords: Boolean = false,
         spokenEmoji: Boolean = false,
@@ -125,12 +133,24 @@ object DictatedTranscript {
         } else {
             SpokenPunctuation.Dictation(cleaned, emptyList())
         }
-        val dictated = dictation.text
+        val shaped = if (
+            spokenLists && style != WritingStyle.RAW &&
+            TranscriptRepair.isEnglish(cleaned, language, isDictionaryWord)
+        ) {
+            SpokenLists.shape(dictation.text)
+        } else {
+            SpokenLists.Shaped(dictation.text, null)
+        }
+        val dictated = shaped.text
+        val layout = shaped.layout
+        // A dictated break or a list item is a line of its own for repair,
+        // grammar and style, which each read a dictation as one line.
+        val byLine = spokenPunctuation || layout != null
         fun repair(line: String): String =
             TranscriptRepair.apply(SpokenCorrections.resolve(line, language, isDictionaryWord), language, pauseStops)
         val repaired = when {
             !repairSpeech || style == WritingStyle.RAW -> dictated
-            spokenPunctuation -> SpokenPunctuation.eachLine(dictated, ::repair)
+            byLine -> SpokenPunctuation.eachLine(dictated, ::repair)
             else -> repair(dictated)
         }
         fun correctAndStyle(line: String): String {
@@ -154,7 +174,7 @@ object DictatedTranscript {
                 else -> corrected
             }
         }
-        val lines = if (spokenPunctuation) {
+        val lines = if (byLine) {
             SpokenPunctuation.eachLine(repaired, ::correctAndStyle)
         } else {
             correctAndStyle(repaired)
@@ -191,22 +211,28 @@ object DictatedTranscript {
         } else {
             contextSpelled
         }
-        if (!numbersAsDigits) return SnippetExpander.expand(emojified, snippets)
+        // Last before the snippets expand, so no stage reads "1." as a
+        // sentence or a figure, and a snippet's own lines are not items.
+        fun listed(text: String): String =
+            if (layout == null) text else SpokenLists.mark(text, layout, capitalizing = style != WritingStyle.VERY_CASUAL)
+        if (!numbersAsDigits) return SnippetExpander.expand(listed(emojified), snippets)
 
         val protected = SnippetExpander.protect(emojified, snippets)
         val digited = SpokenNumbers.digitsIn(protected.text, smallNumbersAsWords)
         val newspaper = smallNumbersAsWords && style != WritingStyle.RAW &&
             TranscriptRepair.isEnglish(digited, language, isDictionaryWord)
         return protected.restore(
-            if (newspaper) {
-                // Read before styling: which words after a figure were lowercase.
-                val lowercase = NumberWriting.lowercaseAfterFigures(cleaned)
-                NumberWriting.wordsForFigures(digited, style != WritingStyle.VERY_CASUAL) { word ->
-                    word in lowercase && vocabulary.none { it.equals(word, ignoreCase = true) }
-                }
-            } else {
-                digited
-            },
+            listed(
+                if (newspaper) {
+                    // Read before styling: which words after a figure were lowercase.
+                    val lowercase = NumberWriting.lowercaseAfterFigures(cleaned)
+                    NumberWriting.wordsForFigures(digited, style != WritingStyle.VERY_CASUAL) { word ->
+                        word in lowercase && vocabulary.none { it.equals(word, ignoreCase = true) }
+                    }
+                } else {
+                    digited
+                },
+            ),
         )
     }
 

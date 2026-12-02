@@ -656,6 +656,10 @@ struct DictationSettingsView: View {
         store: KeyboardPreferences.defaults
     ) private var spokenPunctuation = KeyboardDefaults.spokenPunctuation
     @AppStorage(
+        KeyboardPreferences.spokenListsKey,
+        store: KeyboardPreferences.defaults
+    ) private var spokenLists = KeyboardDefaults.spokenLists
+    @AppStorage(
         KeyboardPreferences.transcriptionLanguageKey,
         store: KeyboardPreferences.defaults
     ) private var transcriptionLanguageRawValue = TranscriptionLanguage.automatic.rawValue
@@ -771,6 +775,12 @@ struct DictationSettingsView: View {
             }
             Toggle(isOn: $spokenPunctuation) {
                 SettingLabel("Spoken punctuation", detail: "Say “comma”, “period” or “new line”. English only.")
+            }
+            Toggle(isOn: $spokenLists) {
+                SettingLabel(
+                    "Format spoken lists and commands",
+                    detail: "“first … second …” becomes a numbered list; “scratch that” removes the last sentence. English only."
+                )
             }
             FixGrammarToggle(
                 store: coordinator.grammarModel, grammar: coordinator.grammar, style: selectedWritingStyle
