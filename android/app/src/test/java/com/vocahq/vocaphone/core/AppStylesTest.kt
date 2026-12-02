@@ -84,6 +84,19 @@ class AppStylesTest {
     }
 
     @Test
+    fun aRetryKeepsTheStyleItWasRecordedIn() {
+        val settings = VocaPhoneSettings(style = WritingStyle.CASUAL, appStyles = listOf(gmail))
+        // History retries as the companion app (no package): the recorded
+        // style still wins over the global one.
+        assertEquals(WritingStyle.RAW, settings.forRetry("raw", null).style)
+        assertEquals(WritingStyle.RAW, settings.forRetry("raw", "com.google.android.gm").style)
+        assertSame(settings, settings.forRetry("casual", "com.google.android.gm"))
+        // An unknown or missing style falls back to the app's own, then global.
+        assertEquals(WritingStyle.FORMAL, settings.forRetry("shouty", "com.google.android.gm").style)
+        assertEquals(WritingStyle.CASUAL, settings.forRetry(null, null).style)
+    }
+
+    @Test
     fun defaultSettingsHaveNoOverrides() {
         val settings = VocaPhoneSettings()
         assertTrue(settings.appStyles.isEmpty())

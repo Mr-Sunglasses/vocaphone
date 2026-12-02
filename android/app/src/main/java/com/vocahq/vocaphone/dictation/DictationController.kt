@@ -757,7 +757,10 @@ class DictationController(
             // retry against a model that is not on the phone fails again every
             // time -- recoverably, so it could be retried forever.
             awaitSettingsMigration()
-            val configuration = settings.current().forApp(targetPackage(source))
+            // The style the dictation was recorded in, for the gateway request
+            // and every step after it alike: History retries as the companion
+            // app, which would otherwise mean the global style.
+            val configuration = settings.current().forRetry(record.style, targetPackage(source))
             // A recording the gateway refused for its language is retried
             // because the user has since picked another one; replaying the
             // language it was recorded with would fail the same way forever.

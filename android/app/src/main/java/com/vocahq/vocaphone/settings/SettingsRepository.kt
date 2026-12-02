@@ -497,6 +497,18 @@ data class VocaPhoneSettings(
         return if (resolved == style) this else copy(style = resolved)
     }
 
+    /**
+     * These settings for retrying a dictation recorded in [recordedStyle], so
+     * the retry finishes exactly as the first attempt would have, gateway and
+     * phone alike. A record with no style this version knows falls back to
+     * [forApp] for [packageName].
+     */
+    fun forRetry(recordedStyle: String?, packageName: String?): VocaPhoneSettings {
+        val recorded = WritingStyle.entries.firstOrNull { it.wireValue == recordedStyle }
+            ?: return forApp(packageName)
+        return if (recorded == style) this else copy(style = recorded)
+    }
+
     val effectiveLanguage: TranscriptionLanguage
         get() = ModelLanguageSupport.resolve(language, activeModelLanguages)
 
