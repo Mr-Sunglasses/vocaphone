@@ -115,11 +115,13 @@ internal object KeyboardLayouts {
 
     /**
      * Shift and delete share what the bottom row's letters leave of the top
-     * row's width, so letters stay one width across rows: 1.35 on QWERTY (as
-     * before), wider beside AZERTY's six, never under one key.
+     * row's width, so letters stay one width across rows: a key and a half on
+     * QWERTY, which puts `z` under `s` as Gboard has it, wider beside
+     * AZERTY's six, never under one key. (It was 0.15 less while keys were
+     * laid out with gaps between them rather than in cells: see KeyCell.)
      */
     fun sideKeyWeight(columns: Int, bottomLetters: Int): Float =
-        ((columns - bottomLetters) / 2f - 0.15f).coerceAtLeast(1f)
+        ((columns - bottomLetters) / 2f).coerceAtLeast(1f)
 
     private fun numberRows(editor: KeyboardEditorConfig, extraRow: Boolean) = buildList {
         add(characters("1234567890"))

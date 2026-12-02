@@ -226,8 +226,8 @@ class KeyboardLanguagesTest {
 
     @Test
     fun lettersKeepOneWidthAcrossRows() {
-        assertEquals(1.35f, KeyboardLayouts.sideKeyWeight(10, 7), 0.001f)
-        assertEquals(1.85f, KeyboardLayouts.sideKeyWeight(10, 6), 0.001f)
+        assertEquals(1.5f, KeyboardLayouts.sideKeyWeight(10, 7), 0.001f)
+        assertEquals(2f, KeyboardLayouts.sideKeyWeight(10, 6), 0.001f)
         assertEquals(1f, KeyboardLayouts.sideKeyWeight(11, 9), 0.001f)
         val azerty = KeyboardLayouts.rows(KeyboardLayer.LETTERS, KeyboardEditorConfig.empty(), layout = KeyboardLanguages.layout("fr")!!)
         assertEquals(0f, azerty[1].leadingSpace, 0.001f)

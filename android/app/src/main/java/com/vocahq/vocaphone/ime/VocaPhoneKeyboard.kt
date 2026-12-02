@@ -91,10 +91,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -120,8 +122,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.positionInWindow
@@ -290,6 +294,9 @@ internal fun VocaPhoneKeyboard(
     // Shift before the letter that went out on pointer down, so a swipe can
     // restore one-shot caps after undoing that letter.
     var swipeSeedShift by remember { mutableStateOf<ShiftState?>(null) }
+    // The shift the letter a swipe took back had been typed with, kept until
+    // the swipe is handed over: a swipe that matches no word puts it back.
+    val undoneSeedShift = remember { arrayOfNulls<ShiftState>(1) }
     // Text-before-cursor for the current delete hold. Editor reads are
     // coalesced at 50 ms and skipped while composing, so measuring the word
     // off `editorText` on the 1 s tick often saw an empty or stale string and
@@ -861,6 +868,7 @@ internal fun VocaPhoneKeyboard(
             composeWords = composeWords,
             restoreShift = swipeSeedShift,
         )
+        undoneSeedShift[0] = swipeSeedShift
         swipeSeedShift = null
         if (reduction.command == null && reduction.state == keyboardState) return
         keyboardState = reduction.state
@@ -889,8 +897,23 @@ internal fun VocaPhoneKeyboard(
         onKeyPreview(null)
     }
 
-    fun applySwipe(matches: List<String>, similar: List<String>) {
-        if (matches.isEmpty()) return
+    fun applySwipe(matches: List<String>, similar: List<String>, trace: SwipeInput) {
+        if (matches.isEmpty()) {
+            // The letter the glide began on was taken back when it became a
+            // glide. A path that matched no word must not leave nothing at
+            // all: put that letter back, as the tap it began as, capital
+            // included.
+            val seed = trace.keys.take(1)
+            val key = keyBounds.values
+                .firstOrNull { (key, _) -> isLetterKey(key) && key.output.equals(seed, ignoreCase = true) }
+                ?.first
+                ?: return
+            keyboardState = keyboardState.copy(
+                shift = SwipeLayout.restoredShift(typedWith = trace.seedShift, now = keyboardState.shift),
+            )
+            handleKey(key)
+            return
+        }
         corrector.forget()
         tapTrace.clear()
         KeyboardChrome.swipePrefixCommand(keyboardState.composing)?.let(onCommand)
@@ -924,7 +947,8 @@ internal fun VocaPhoneKeyboard(
 
     fun handleSwipe(input: SwipeInput) {
         val previous = SuggestionEngine.lastWord(currentEditorText.value.before).orEmpty()
-        swipePaths.trySend(input.copy(previousWord = previous))
+        swipePaths.trySend(input.copy(previousWord = previous, seedShift = undoneSeedShift[0]))
+        undoneSeedShift[0] = null
     }
 
     // Swiped words are held back like typed ones; read on the main thread
@@ -934,7 +958,7 @@ internal fun VocaPhoneKeyboard(
     // The consumer below outlives the composition that started it, so it has to
     // reach the current `applySwipe` rather than the one it closed over: that
     // one still holds the `onCommand` and `onSuggestionPicked` it was handed.
-    val latestApplySwipe by rememberUpdatedState<(List<String>, List<String>) -> Unit>(::applySwipe)
+    val latestApplySwipe by rememberUpdatedState<(List<String>, List<String>, SwipeInput) -> Unit>(::applySwipe)
 
     LaunchedEffect(suggestions) {
         val dictionary = suggestions ?: return@LaunchedEffect
@@ -954,7 +978,7 @@ internal fun VocaPhoneKeyboard(
                 // how a four-key "what" grew a nine-letter neighbour.
                 Pair(matches, emptyList<String>())
             }
-            latestApplySwipe(resolved.first, resolved.second)
+            latestApplySwipe(resolved.first, resolved.second, trace)
         }
     }
 
@@ -1050,7 +1074,7 @@ internal fun VocaPhoneKeyboard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 6.dp),
+                    .padding(top = 4.dp, bottom = KeyAreaBottom),
             ) {
                 DictationBar(
                     state = dictationState,
@@ -1194,7 +1218,7 @@ internal fun VocaPhoneKeyboard(
                         }
                     },
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(KeyAreaTop))
                 OneHandedFrame(
                     mode = oneHandedShown,
                     height = keyAreaHeight,
@@ -1384,6 +1408,10 @@ internal fun VocaPhoneKeyboard(
                             quickAccents = settings.quickAccentsEnabled,
                             numberRow = settings.numberRowEnabled,
                             keyBounds = keyBounds,
+                            // The strip under the bar and the margin under
+                            // the bottom row type the row beside them.
+                            touchAbove = KeyAreaTop,
+                            touchBelow = KeyAreaBottom,
                             touchClock = keyTouch,
                             tapSink = tapSink,
                             feedback = keyFeedback,
@@ -1416,9 +1444,16 @@ internal fun VocaPhoneKeyboard(
     }
 }
 
-private val RowGap = 5.dp
+private val RowGap = KeyCell.ROW_GAP_DP.dp
 private val KeyCorner = RoundedCornerShape(7.dp)
+
+/** Between the bar and the top row, and under the bottom row. */
+private val KeyAreaTop = 4.dp
+private val KeyAreaBottom = 6.dp
 private val PreviewCorner = RoundedCornerShape(9.dp)
+
+/** How far a pressed key goes toward its label's colour. */
+private const val PRESSED_TINT = 0.14f
 
 private data class KeyPreview(
     val label: String,
@@ -3692,6 +3727,8 @@ private fun KeyboardRows(
     longPressSymbols: Boolean = false,
     quickAccents: Boolean = false,
     numberRow: Boolean = false,
+    touchAbove: Dp = 0.dp,
+    touchBelow: Dp = 0.dp,
     touchClock: KeyTouchClock? = null,
     tapSink: FloatArray? = null,
     feedback: KeyFeedback? = null,
@@ -3712,6 +3749,9 @@ private fun KeyboardRows(
 ) {
     val swipeConsumed = remember { mutableStateOf(false) }
     val parentCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // Each key's touch rectangle in root pixels (KeyCell), beside the drawn
+    // rectangle in keyBounds: a swipe starts on the key the touch typed.
+    val keyCells = remember { mutableMapOf<String, Rect>() }
     val trail = remember { mutableStateListOf<Offset>() }
     val trailColor = MaterialTheme.colorScheme.primary
     val currentOnSwipe = rememberUpdatedState(onSwipe)
@@ -3734,6 +3774,7 @@ private fun KeyboardRows(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .touchReach(above = touchAbove, below = touchBelow)
             .onGloballyPositioned { parentCoords[0] = it }
             .then(
                 // One observer for the whole key area, never consuming: when a
@@ -3758,6 +3799,7 @@ private fun KeyboardRows(
                 if (swipeEnabled) {
                     Modifier.swipeTypingGesture(
                         keyBounds = keyBounds,
+                        keyCells = keyCells,
                         parentCoords = { parentCoords[0] },
                         swipeConsumed = swipeConsumed,
                         trail = trail,
@@ -3770,26 +3812,31 @@ private fun KeyboardRows(
                 },
             ),
     ) {
+        // Cells, not keys with gaps between them: each key's touch rectangle
+        // runs to its neighbours' (KeyCell), and the key is drawn inside it.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(RowGap),
+                .padding(horizontal = KeyCell.EDGE_DP.dp),
         ) {
-            rows.forEach { row ->
+            rows.forEachIndexed { rowIndex, row ->
+                val firstRow = rowIndex == 0
+                val lastRow = rowIndex == rows.lastIndex
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(keyHeight),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .height(
+                            keyHeight +
+                                (if (firstRow) touchAbove else RowGap / 2) +
+                                (if (lastRow) touchBelow else RowGap / 2),
+                        ),
                 ) {
-                    if (row.leadingSpace > 0f) Spacer(Modifier.weight(row.leadingSpace))
                     val items = if (split) {
                         SplitKeyboardLayout.splitRow(row, spacerFraction).items
                     } else {
                         row.keys.map { SplitItem.Key(it) }
                     }
-                    items.forEach { item ->
+                    items.forEachIndexed { itemIndex, item ->
                         when (item) {
                             is SplitItem.Gap -> Spacer(Modifier.weight(item.weight))
                             is SplitItem.Key -> {
@@ -3804,12 +3851,36 @@ private fun KeyboardRows(
                                 val onCommitText = remember(key.id) {
                                     { text: String -> currentOnLongPressVariant.value(text) }
                                 }
+                                val firstKey = itemIndex == 0
+                                val lastKey = itemIndex == items.lastIndex
+                                val cell = remember(
+                                    firstRow, lastRow, firstKey, lastKey, key.weight,
+                                    row.leadingSpace, row.trailingSpace, touchAbove, touchBelow,
+                                ) {
+                                    KeyCell.of(
+                                        firstRow = firstRow,
+                                        lastRow = lastRow,
+                                        firstKey = firstKey,
+                                        lastKey = lastKey,
+                                        weight = key.weight,
+                                        leadingSpace = row.leadingSpace,
+                                        trailingSpace = row.trailingSpace,
+                                        aboveDp = touchAbove.value,
+                                        belowDp = touchBelow.value,
+                                    )
+                                }
+                                val onPlaced = remember(key) {
+                                    { drawn: Rect, touch: Rect ->
+                                        keyBounds[key.id] = key to drawn
+                                        keyCells[key.id] = touch
+                                    }
+                                }
                                 KeyButton(
                                     key = key,
                                     shift = shift,
                                     layer = layer,
                                     returnKey = returnKey,
-                                    keyHeight = keyHeight,
+                                    cell = cell,
                                     numberKeyHints = numberKeyHints,
                                     longPressSymbols = longPressSymbols,
                                     quickAccents = quickAccents,
@@ -3836,23 +3907,21 @@ private fun KeyboardRows(
                                     onPreview = onPreviewStable,
                                     onCursorMove = onCursorMove,
                                     onSpaceLongPress = onSpaceLongPress,
-                                    modifier = Modifier
-                                        .weight(key.weight)
-                                        .onGloballyPositioned { coords ->
-                                            val origin = coords.positionInRoot()
-                                            keyBounds[key.id] = key to Rect(
-                                                origin.x,
-                                                origin.y,
-                                                origin.x + coords.size.width,
-                                                origin.y + coords.size.height,
-                                            )
-                                        },
+                                    onPlaced = onPlaced,
+                                    modifier = Modifier.weight(
+                                        KeyCell.weight(
+                                            firstKey = firstKey,
+                                            lastKey = lastKey,
+                                            weight = key.weight,
+                                            leadingSpace = row.leadingSpace,
+                                            trailingSpace = row.trailingSpace,
+                                        ),
+                                    ),
                                 )
                                 }
                             }
                         }
                     }
-                    if (row.trailingSpace > 0f) Spacer(Modifier.weight(row.trailingSpace))
                 }
             }
         }
@@ -3866,6 +3935,7 @@ private fun KeyboardRows(
 
 private fun Modifier.swipeTypingGesture(
     keyBounds: Map<String, Pair<KeyboardKey, Rect>>,
+    keyCells: Map<String, Rect>,
     parentCoords: () -> LayoutCoordinates?,
     swipeConsumed: MutableState<Boolean>,
     trail: SnapshotStateList<Offset>,
@@ -3879,10 +3949,11 @@ private fun Modifier.swipeTypingGesture(
         trail.clear()
         val downAt = SystemClock.uptimeMillis()
         val downRoot = parentCoords()?.localToRoot(down.position) ?: return@awaitEachGesture
-        // Start only on a letter's rectangle. Nearest-key here stole taps on
-        // period / space / the edge of a letter: the seed went out on down
-        // with one-shot shift, then the gesture undid it and shift died.
-        val start = hitLetter(keyBounds, downRoot) ?: return@awaitEachGesture
+        // Start only on a letter's touch rectangle, the same one that typed
+        // the seed. Nearest-key here stole taps on period / space / the edge
+        // of a letter: the seed went out on down with one-shot shift, then the
+        // gesture undid it and shift died.
+        val start = hitLetter(keyBounds, keyCells, downRoot) ?: return@awaitEachGesture
         val startHit = keyBounds[start.id] ?: return@awaitEachGesture
         val startGrid = gridPoint(startHit, downRoot) ?: return@awaitEachGesture
         val path = StringBuilder(start.output.lowercase())
@@ -3894,8 +3965,15 @@ private fun Modifier.swipeTypingGesture(
             val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             val root = parentCoords()?.localToRoot(change.position)
-            val contained = if (root != null) hitLetter(keyBounds, root) else null
-            if (contained != null && SwipeLayout.enteredAnotherLetter(lastId, contained.id)) {
+            val contained = if (root != null) hitLetter(keyBounds, keyCells, root) else null
+            // Entering the next letter is not enough to begin: a tap on the
+            // edge of a key rolls over it within a few pixels.
+            val far = swipeConsumed.value || SwipeLayout.travelledEnough(
+                dx = change.position.x - down.position.x,
+                dy = change.position.y - down.position.y,
+                keyWidth = startHit.second.width,
+            )
+            if (far && contained != null && SwipeLayout.enteredAnotherLetter(lastId, contained.id)) {
                 if (SystemClock.uptimeMillis() - downAt >= AccentPicker.HOLD_MS) {
                     // Finger stayed long enough for the accent row. Sliding
                     // now picks a variant; it is not a swipe.
@@ -3940,12 +4018,69 @@ private fun isLetterKey(key: KeyboardKey): Boolean =
  */
 private fun hitLetter(
     keyBounds: Map<String, Pair<KeyboardKey, Rect>>,
+    keyCells: Map<String, Rect>,
     root: Offset?,
 ): KeyboardKey? {
     if (root == null) return null
-    val hit = keyBounds.values.firstOrNull { (_, rect) -> rect.contains(root) }?.first ?: return null
+    val hit = keyBounds.values.firstOrNull { (key, rect) ->
+        (keyCells[key.id] ?: rect).contains(root)
+    }?.first ?: return null
     return hit.takeIf(::isLetterKey)
 }
+
+/**
+ * Lets the key area take touches [above] and [below] the space it is laid out
+ * in: the content is measured that much taller and placed that much higher,
+ * and the area still reports its own height, so nothing around it moves.
+ * Nothing above clips, so a touch in the strip between the bar and the top
+ * row, or under the bottom row, reaches the row beside it.
+ */
+private fun Modifier.touchReach(above: Dp, below: Dp): Modifier =
+    if (above == 0.dp && below == 0.dp) {
+        this
+    } else {
+        layout { measurable, constraints ->
+            val top = above.roundToPx()
+            val bottom = below.roundToPx()
+            val placeable = measurable.measure(
+                constraints.copy(
+                    minHeight = 0,
+                    maxHeight = if (constraints.hasBoundedHeight) {
+                        constraints.maxHeight + top + bottom
+                    } else {
+                        Constraints.Infinity
+                    },
+                ),
+            )
+            layout(placeable.width, (placeable.height - top - bottom).coerceAtLeast(0)) {
+                placeable.place(0, -top)
+            }
+        }
+    }
+
+/**
+ * Draws the key inside its touch rectangle. Pointer modifiers placed before
+ * this one see the whole [cell]; [insetPx] is how far in the key sits (left,
+ * top, right, bottom), for the gestures that measure against the key itself.
+ */
+private fun Modifier.keyInset(cell: KeyCell, insetPx: IntArray): Modifier =
+    layout { measurable, constraints ->
+        cell.insets(constraints.maxWidth, density, insetPx)
+        if (layoutDirection == LayoutDirection.Rtl) {
+            val left = insetPx[0]
+            insetPx[0] = insetPx[2]
+            insetPx[2] = left
+        }
+        val placeable = measurable.measure(
+            Constraints.fixed(
+                (constraints.maxWidth - insetPx[0] - insetPx[2]).coerceAtLeast(0),
+                (constraints.maxHeight - insetPx[1] - insetPx[3]).coerceAtLeast(0),
+            ),
+        )
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeable.place(insetPx[0], insetPx[1])
+        }
+    }
 
 /**
  * Nearest letter key, used only *after* a swipe has started so a finger in
@@ -3995,7 +4130,7 @@ private fun RowScope.KeyButton(
     shift: ShiftState,
     layer: KeyboardLayer,
     returnKey: ReturnKeyKind,
-    keyHeight: Dp,
+    cell: KeyCell,
     numberKeyHints: Boolean = false,
     longPressSymbols: Boolean = false,
     quickAccents: Boolean = false,
@@ -4012,6 +4147,7 @@ private fun RowScope.KeyButton(
     onPreview: (KeyPreview?) -> Unit,
     onCursorMove: (Int, Int) -> Unit,
     onSpaceLongPress: () -> Unit = {},
+    onPlaced: (drawn: Rect, touch: Rect) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -4024,6 +4160,8 @@ private fun RowScope.KeyButton(
     var pressed by remember(key.id) { mutableStateOf(false) }
     var accentIndex by remember(key.id) { mutableStateOf(-1) }
     val layout = remember(key.id) { arrayOfNulls<LayoutCoordinates>(1) }
+    // How far the drawn key sits inside its touch rectangle (keyInset).
+    val inset = remember(key.id) { IntArray(4) }
     val accents = remember(key.id, shift, longPressSymbols, numberRow, typingLayout.id) {
         KeyAccents.forKey(key, shift, longPressSymbols, numberRow, typingLayout)
     }
@@ -4040,12 +4178,15 @@ private fun RowScope.KeyButton(
             MaterialTheme.colorScheme.surfaceContainerHighest
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val pressedBackground = remember(background) { background.copy(alpha = 0.72f) }
     val foreground = when {
         isReturnAction -> MaterialTheme.colorScheme.onPrimary
         activeShift -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
+    // A step toward the label's colour: darker in the light theme, lighter in
+    // the dark one, as the system keyboard's keys go. This was the key at 72%
+    // alpha, which on a light keyboard made a pressed key paler than the rest.
+    val pressedBackground = remember(background, foreground) { lerp(background, foreground, PRESSED_TINT) }
     val previewLabel = if (
         key.type == KeyboardKeyType.CHARACTER &&
         layer == KeyboardLayer.LETTERS &&
@@ -4096,6 +4237,7 @@ private fun RowScope.KeyButton(
     val gesture = when {
         key.type == KeyboardKeyType.SPACE -> Modifier.spacebarGesture(
             pointerKey = key.id,
+            inset = inset,
             onTap = { currentOnPress.value() },
             onCursorMove = { positions, lines -> currentOnCursorMove.value(positions, lines) },
             cursorEnabled = { feedback?.spaceCursorOn != false },
@@ -4114,6 +4256,7 @@ private fun RowScope.KeyButton(
         )
         key.type == KeyboardKeyType.CHARACTER && accents.isNotEmpty() -> Modifier.accentGesture(
             pointerKey = key.id,
+            inset = inset,
             variantCount = accents.size,
             swipeConsumed = swipeConsumed,
             keyLayout = layout,
@@ -4142,6 +4285,7 @@ private fun RowScope.KeyButton(
         )
         else -> Modifier.keyGesture(
             pointerKey = key.id,
+            inset = inset,
             repeat = key.type == KeyboardKeyType.DELETE,
             onPress = { currentOnPress.value() },
             onHold = { currentOnHold.value(it) },
@@ -4160,8 +4304,29 @@ private fun RowScope.KeyButton(
 
     Box(
         modifier = modifier
-            .height(keyHeight)
-            .onGloballyPositioned { layout[0] = it }
+            .fillMaxHeight()
+            // Before the inset, so the gesture has the whole touch rectangle.
+            .then(gesture)
+            .keyInset(cell, inset)
+            .onGloballyPositioned { coords ->
+                layout[0] = coords
+                val origin = coords.positionInRoot()
+                val drawn = Rect(
+                    origin.x,
+                    origin.y,
+                    origin.x + coords.size.width,
+                    origin.y + coords.size.height,
+                )
+                onPlaced(
+                    drawn,
+                    Rect(
+                        drawn.left - inset[0],
+                        drawn.top - inset[1],
+                        drawn.right + inset[2],
+                        drawn.bottom + inset[3],
+                    ),
+                )
+            }
             .clip(KeyCorner)
             .background(if (pressed) pressedBackground else background)
             .semantics {
@@ -4177,8 +4342,7 @@ private fun RowScope.KeyButton(
                         true
                     }
                 }
-            }
-            .then(gesture),
+            },
         contentAlignment = Alignment.Center,
     ) {
         KeyContent(
@@ -4205,14 +4369,20 @@ private fun RowScope.KeyButton(
 private fun androidx.compose.ui.input.pointer.PointerInputScope.recordTap(
     tapSink: FloatArray?,
     position: Offset,
+    inset: IntArray,
 ) {
-    if (tapSink == null || size.width <= 0 || size.height <= 0) return
-    tapSink[0] = (position.x - size.width / 2f) / size.width
-    tapSink[1] = (position.y - size.height / 2f) / size.height
+    // Against the drawn key, not the touch rectangle around it: beside a
+    // short row that rectangle is half a key wider on one side.
+    val width = size.width - inset[0] - inset[2]
+    val height = size.height - inset[1] - inset[3]
+    if (tapSink == null || width <= 0 || height <= 0) return
+    tapSink[0] = (position.x - inset[0] - width / 2f) / width
+    tapSink[1] = (position.y - inset[1] - height / 2f) / height
 }
 
 private fun Modifier.keyGesture(
     pointerKey: String,
+    inset: IntArray,
     repeat: Boolean,
     onPress: () -> Unit,
     onHold: (Long) -> Unit = {},
@@ -4230,7 +4400,7 @@ private fun Modifier.keyGesture(
             var repeatJob: Job? = null
             try {
                 onPressedChange(true)
-                recordTap(tapSink, down.position)
+                recordTap(tapSink, down.position, inset)
                 onPress()
                 if (repeat) {
                     repeatJob = launch {
@@ -4255,7 +4425,10 @@ private fun Modifier.keyGesture(
                             change.consume()
                             break
                         }
-                        val steps = DeleteSlide.stepsFor(down.position.x - change.position.x, size.width.toFloat())
+                        val steps = DeleteSlide.stepsFor(
+                            down.position.x - change.position.x,
+                            (size.width - inset[0] - inset[2]).toFloat(),
+                        )
                         if (!sliding && steps >= 1) {
                             sliding = true
                             repeatJob?.cancel()
@@ -4282,6 +4455,7 @@ private fun Modifier.keyGesture(
  */
 private fun Modifier.spacebarGesture(
     pointerKey: String,
+    inset: IntArray,
     onTap: () -> Unit,
     onCursorMove: (Int, Int) -> Unit,
     cursorEnabled: () -> Boolean = { true },
@@ -4311,7 +4485,7 @@ private fun Modifier.spacebarGesture(
                 downTimeMs = down.uptimeMillis,
                 cursorEnabled = cursorEnabled(),
                 layoutSwipePx = if (layoutSwipeEnabled()) {
-                    SpacebarGesture.layoutSwipePx(size.width.toFloat(), density)
+                    SpacebarGesture.layoutSwipePx((size.width - inset[0] - inset[2]).toFloat(), density)
                 } else {
                     0f
                 },
@@ -4358,6 +4532,7 @@ private fun Modifier.spacebarGesture(
 
 private fun Modifier.accentGesture(
     pointerKey: String,
+    inset: IntArray,
     variantCount: Int,
     onTap: () -> Unit,
     onVariant: (Int) -> Unit,
@@ -4403,7 +4578,11 @@ private fun Modifier.accentGesture(
                     count = variantCount,
                 )
                 val origin = windowOriginX()
-                val fingerX = coords.localToWindow(position).x - origin
+                // [keyLayout] is the drawn key; the finger is in the touch
+                // rectangle around it.
+                val fingerX = coords.localToWindow(
+                    Offset(position.x - inset[0], position.y - inset[1]),
+                ).x - origin
                 val centerX = coords.localToWindow(
                     Offset(coords.size.width / 2f, 0f),
                 ).x - origin
@@ -4417,7 +4596,7 @@ private fun Modifier.accentGesture(
             }
             try {
                 onPressedChange(true)
-                recordTap(tapSink, down.position)
+                recordTap(tapSink, down.position, inset)
                 onTap()
                 hold = launch {
                     delay(AccentPicker.HOLD_MS)

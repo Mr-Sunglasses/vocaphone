@@ -22,6 +22,8 @@ internal data class SwipeInput(
     val keys: String,
     val points: FloatArray = FloatArray(0),
     val previousWord: String = "",
+    /** Shift as it stood before the letter the swipe began on was typed. */
+    val seedShift: ShiftState? = null,
 )
 
 internal object SwipeLayout {
@@ -88,6 +90,28 @@ internal object SwipeLayout {
      */
     fun enteredAnotherLetter(startId: String, hitId: String?): Boolean =
         hitId != null && hitId != startId
+
+    /**
+     * How far, in key widths, the finger must have gone before a touch can be
+     * a swipe: AOSP LatinIME's floor (`gestureDynamicDistanceThresholdTo`).
+     * A tap that lands on the edge of a key and rolls onto the next one moves
+     * a few pixels; it is a tap, and must stay the letter it typed.
+     */
+    const val MIN_TRAVEL_KEYS = 0.35f
+
+    /**
+     * The shift to put a swipe's first letter back under when the swipe
+     * matched no word: the one it was typed with. Taking the letter back only
+     * restores shift when it empties the word, so a capital typed mid-word
+     * (`i`, Shift, `P`) would otherwise come back lowercase.
+     */
+    fun restoredShift(typedWith: ShiftState?, now: ShiftState): ShiftState =
+        if (now == ShiftState.OFF && typedWith != null) typedWith else now
+
+    fun travelledEnough(dx: Float, dy: Float, keyWidth: Float): Boolean {
+        val needed = MIN_TRAVEL_KEYS * keyWidth
+        return dx * dx + dy * dy >= needed * needed
+    }
 
     val QWERTY: Map<Char, XY> = buildMap {
         fun row(y: Float, startX: Float, letters: String) {

@@ -58,6 +58,25 @@ class SwipeLayoutTest {
     }
 
     @Test
+    fun `a swipe that matched no word puts its first letter back with the shift it was typed under`() {
+        // `i`, Shift, then a swipe from `p`: the capital was typed mid-word.
+        assertEquals(ShiftState.ONCE, SwipeLayout.restoredShift(typedWith = ShiftState.ONCE, now = ShiftState.OFF))
+        assertEquals(ShiftState.OFF, SwipeLayout.restoredShift(typedWith = ShiftState.OFF, now = ShiftState.OFF))
+        // Whatever shift is on now is the user's, or already restored.
+        assertEquals(ShiftState.LOCKED, SwipeLayout.restoredShift(typedWith = ShiftState.OFF, now = ShiftState.LOCKED))
+        assertEquals(ShiftState.ONCE, SwipeLayout.restoredShift(typedWith = null, now = ShiftState.ONCE))
+    }
+
+    @Test
+    fun `a tap that rolls a few pixels onto the next key has not travelled far enough to swipe`() {
+        // A 96 px key: the finger must cover 0.35 of it.
+        assertFalse(SwipeLayout.travelledEnough(dx = 20f, dy = 10f, keyWidth = 96f))
+        assertFalse(SwipeLayout.travelledEnough(dx = 0f, dy = 33f, keyWidth = 96f))
+        assertTrue(SwipeLayout.travelledEnough(dx = 34f, dy = 0f, keyWidth = 96f))
+        assertTrue(SwipeLayout.travelledEnough(dx = -30f, dy = -20f, keyWidth = 96f))
+    }
+
+    @Test
     fun `simplifying a what-shaped path keeps the four turns`() {
         val waypoints = SwipeLayout.simplify(SwipeLayout.interpolate("what"))
         assertEquals(4, waypoints.size)

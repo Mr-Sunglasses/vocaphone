@@ -23,6 +23,11 @@ A press must dirty **one key** and send **one write** to the editor.
   `removeView` on the down frame (often 5–20 ms) before the letter is sent.
 - Do not put `Modifier.shadow` on idle keys. Pressed state is a local color
   change on that key.
+- A key is a **cell** (`KeyCell`): cells tile the key area with no gaps, and
+  the key is drawn inset inside its cell (`keyInset`). The gesture modifier
+  goes *before* `keyInset` so it has the whole cell; anything that measures
+  against the drawn key subtracts the inset. Do not put spacing back between
+  keys or rows: a touch that lands there would type nothing.
 - Swipe trail is a sibling `Canvas` over a `SnapshotStateList`. Never store
   trail points as `var` on the composable that builds the ~40 `KeyButton`s.
 - `KeyboardLayouts.rows()` allocates a new list. Remember it by

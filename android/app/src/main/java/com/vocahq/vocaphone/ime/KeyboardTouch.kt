@@ -53,6 +53,92 @@ internal object StripDeadZone {
     }
 }
 
+/**
+ * Where a key is drawn inside the rectangle that takes its touches.
+ *
+ * The rectangles tile the key area, so the gap between two keys or two rows,
+ * the margin at the screen edge and the half-key space beside a short row all
+ * type the nearest key, as they do on Gboard. Before this each key took
+ * touches only where it was drawn, and a finger that came down between two
+ * rows typed nothing. Tiling also puts every letter on one column grid: a
+ * row's keys no longer drift with how many gaps that row happens to have.
+ *
+ * Sides are dp. [leadShare] and [trailShare] are the space beside a short row
+ * (the home row's `a` and `l`), as a share of the rectangle's width.
+ */
+internal data class KeyCell(
+    val leftDp: Float,
+    val topDp: Float,
+    val rightDp: Float,
+    val bottomDp: Float,
+    val leadShare: Float = 0f,
+    val trailShare: Float = 0f,
+) {
+    /** Left, top, right and bottom of the drawn key inside a rectangle [widthPx] wide, into [out]. */
+    fun insets(widthPx: Int, density: Float, out: IntArray) {
+        out[0] = (widthPx * leadShare).toInt() + Math.round(leftDp * density)
+        out[1] = Math.round(topDp * density)
+        out[2] = (widthPx * trailShare).toInt() + Math.round(rightDp * density)
+        out[3] = Math.round(bottomDp * density)
+    }
+
+    companion object {
+        /** Between two keys in a row. */
+        const val KEY_GAP_DP = 4f
+
+        /** Between two rows. */
+        const val ROW_GAP_DP = 5f
+
+        /** Left of the first key and right of the last, on top of half a key gap. */
+        const val EDGE_DP = 2f
+
+        /**
+         * The cell of a key of [weight]. [leadingSpace] and [trailingSpace] are
+         * the row's, in key weights, and belong to its first and last key.
+         * [aboveDp] and [belowDp] are what the first and last row take of the
+         * space outside the key area.
+         */
+        fun of(
+            firstRow: Boolean,
+            lastRow: Boolean,
+            firstKey: Boolean,
+            lastKey: Boolean,
+            weight: Float,
+            leadingSpace: Float = 0f,
+            trailingSpace: Float = 0f,
+            aboveDp: Float = 0f,
+            belowDp: Float = 0f,
+        ): KeyCell {
+            val lead = if (firstKey) leadingSpace else 0f
+            val trail = if (lastKey) trailingSpace else 0f
+            val total = lead + weight + trail
+            return KeyCell(
+                leftDp = KEY_GAP_DP / 2,
+                topDp = if (firstRow) aboveDp else ROW_GAP_DP / 2,
+                rightDp = KEY_GAP_DP / 2,
+                bottomDp = if (lastRow) belowDp else ROW_GAP_DP / 2,
+                leadShare = if (total > 0f) lead / total else 0f,
+                trailShare = if (total > 0f) trail / total else 0f,
+            )
+        }
+
+        /** How much row weight the cell takes: the key's, and its row's space if it is at an end. */
+        fun weight(firstKey: Boolean, lastKey: Boolean, weight: Float, leadingSpace: Float, trailingSpace: Float): Float =
+            weight + (if (firstKey) leadingSpace else 0f) + (if (lastKey) trailingSpace else 0f)
+
+        /** The height of a row of cells around keys [keyHeightDp] tall. */
+        fun rowHeightDp(
+            keyHeightDp: Float,
+            firstRow: Boolean,
+            lastRow: Boolean,
+            aboveDp: Float = 0f,
+            belowDp: Float = 0f,
+        ): Float = keyHeightDp +
+            (if (firstRow) aboveDp else ROW_GAP_DP / 2) +
+            (if (lastRow) belowDp else ROW_GAP_DP / 2)
+    }
+}
+
 /** "Sound on keypress": the system's own key clicks. */
 internal object KeyClick {
     fun effectFor(type: KeyboardKeyType): Int = when (type) {
