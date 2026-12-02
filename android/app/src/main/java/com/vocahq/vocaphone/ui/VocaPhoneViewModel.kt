@@ -490,6 +490,9 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun setStopAfterPause(enabled: Boolean) =
         viewModelScope.launch { container.settings.setStopAfterPause(enabled) }
 
+    fun setTranscribeWhileRecording(enabled: Boolean) =
+        viewModelScope.launch { container.settings.setTranscribeWhileRecording(enabled) }
+
     fun setMaximumRecordingLength(length: MaximumRecordingLength) =
         viewModelScope.launch { container.settings.setMaximumRecordingLength(length) }
 

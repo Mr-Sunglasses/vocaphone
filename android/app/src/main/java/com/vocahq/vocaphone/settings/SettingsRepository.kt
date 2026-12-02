@@ -290,6 +290,14 @@ data class VocaPhoneSettings(
      */
     val stopAfterPause: Boolean = false,
     /**
+     * Whether an on-device dictation listens for pauses with a speech detector
+     * (Silero VAD) and decodes what was said so far before Stop, leaving the
+     * trailing pause out. Off by default until it has been measured on phones;
+     * see [com.vocahq.vocaphone.local.WhisperIncrementalSession]. Builds
+     * without sherpa-onnx have no detector and ignore it.
+     */
+    val transcribeWhileRecording: Boolean = false,
+    /**
      * The longest one dictation records before it stops by itself. A gateway
      * route is also held to [gatewayMaximumDurationSeconds]; see
      * [com.vocahq.vocaphone.core.RecordingLimit].
@@ -858,6 +866,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setStopAfterPause(enabled: Boolean) = put(Keys.STOP_AFTER_PAUSE, enabled)
 
+    suspend fun setTranscribeWhileRecording(enabled: Boolean) = put(Keys.TRANSCRIBE_WHILE_RECORDING, enabled)
+
     suspend fun setMaximumRecordingLength(length: MaximumRecordingLength) =
         put(Keys.MAXIMUM_RECORDING_MINUTES, length.minutes)
 
@@ -1282,6 +1292,7 @@ class SettingsRepository(private val context: Context) {
         numbersAsDigits = this[Keys.NUMBERS_AS_DIGITS] ?: false,
         smallNumbersAsWords = this[Keys.SMALL_NUMBERS_AS_WORDS] ?: false,
         stopAfterPause = this[Keys.STOP_AFTER_PAUSE] ?: false,
+        transcribeWhileRecording = this[Keys.TRANSCRIBE_WHILE_RECORDING] ?: false,
         maximumRecordingLength = MaximumRecordingLength.fromMinutes(this[Keys.MAXIMUM_RECORDING_MINUTES]),
         spokenEmoji = this[Keys.SPOKEN_EMOJI] ?: false,
         spokenPunctuation = this[Keys.SPOKEN_PUNCTUATION] ?: false,
@@ -1391,6 +1402,7 @@ class SettingsRepository(private val context: Context) {
         val SMALL_NUMBERS_AS_WORDS = booleanPreferencesKey("small_numbers_as_words")
         val CHINESE_SCRIPT = stringPreferencesKey("chinese_script")
         val STOP_AFTER_PAUSE = booleanPreferencesKey("stop_after_pause")
+        val TRANSCRIBE_WHILE_RECORDING = booleanPreferencesKey("transcribe_while_recording")
         val MAXIMUM_RECORDING_MINUTES = intPreferencesKey("maximum_recording_minutes")
         val SPOKEN_EMOJI = booleanPreferencesKey("spoken_emoji")
         val SPOKEN_PUNCTUATION = booleanPreferencesKey("spoken_punctuation")

@@ -448,8 +448,16 @@ class LocalModelManager(
     private val hotwordVocabularies = mutableMapOf<String, File>()
 
     /**
-     * Starts the bounded Sherpa latency path. Whisper keeps its finish-time
-     * decoder because its native context has a different streaming contract.
+     * Starts decoding a dictation while it is recorded, or returns null to
+     * leave it to the complete-WAV decode after Stop.
+     *
+     * Sherpa streams bounded windows as it always has. With
+     * [transcribeWhileRecording] (Settings, off by default) a Silero speech
+     * detector listens too: Whisper then decodes at each pause
+     * ([WhisperIncrementalSession]), sherpa also splits at the pauses it hears,
+     * and both leave the trailing pause out. Without a detector -- the setting
+     * off, or a build with no sherpa-onnx to run one -- Whisper keeps its
+     * finish-time decode.
      */
     internal fun startIncrementalSession(
         modelID: String,
@@ -460,10 +468,34 @@ class LocalModelManager(
         vocabulary: String = "",
         replacementTargets: List<String> = emptyList(),
         contextTerms: suspend () -> List<String> = { emptyList() },
-    ): SherpaIncrementalSession? {
+        transcribeWhileRecording: Boolean = false,
+    ): LocalIncrementalSession? {
         val model = LocalModelCatalog.find(modelID) ?: return null
         val resolved = if (model.englishOnly) "en" else language
         val target = model.resolveTranslationTarget(translateTo, resolved)
+        val listens = transcribeWhileRecording && LocalModelCatalog.sherpaAvailable
+        val detector: () -> SpeechActivityDetector? =
+            if (listens) ({ SileroSpeechDetector.create(appContext.assets) }) else ({ null })
+        if (model.engine == LocalModelEngine.WHISPER) {
+            if (!listens) return null
+            return WhisperIncrementalSession(
+                scope = scope,
+                prepare = { prepareEngine(model, resolved, quality, target) },
+                detector = detector,
+                decode = { samples ->
+                    decodePrepared(
+                        samples,
+                        model,
+                        resolved,
+                        quality,
+                        vocabulary,
+                        target,
+                        replacementTargets,
+                        contextTerms(),
+                    )
+                },
+            )
+        }
         if (!canStreamIncrementally(model.engine, target)) return null
         // Whether the recognizer is built for hotword search is the user's
         // lists' decision alone: the terms from around the cursor never switch
@@ -479,6 +511,7 @@ class LocalModelManager(
         return SherpaIncrementalSession(
             scope = scope,
             prepare = { prepareEngine(model, resolved, quality, target, hotwordSearch) },
+            detector = detector,
             decode = { samples ->
                 if (!hotwordsResolved) {
                     hotwords = sherpaHotwords(model, vocabulary, replacementTargets, contextTerms())
@@ -1293,9 +1326,11 @@ internal fun LocalModelDescriptor.resolveTranslationTarget(
 }
 
 /**
- * Whether a dictation may be decoded in windows while it is still being spoken.
+ * Whether a sherpa dictation may be decoded in windows while it is still being
+ * spoken.
  *
- * Whisper never streams here; only the sherpa families do. Translation rules
+ * Whisper never streams windows here; it decodes at the speaker's pauses
+ * instead ([WhisperIncrementalSession]), cut where nothing overlaps. Translation rules
  * the rest out. Streaming decodes ten-second windows and stitches them by
  * matching repeated words across a half-second overlap, and both halves of that
  * assume the model returns the same words for the same audio. A translator does

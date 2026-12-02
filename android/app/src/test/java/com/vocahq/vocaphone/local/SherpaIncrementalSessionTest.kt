@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -41,7 +42,7 @@ class SherpaIncrementalSessionTest {
         try {
             val session = SherpaIncrementalSession(scope = scope, prepare = {}, decode = decode)
             frames.forEach { assertTrue(session.offer(it)) }
-            session.finish()
+            session.finishSherpa()
         } finally {
             scope.cancel()
         }
@@ -228,7 +229,7 @@ class SherpaIncrementalSessionTest {
             assertEquals(1, decoded.size)
 
             frames(second.size) { second[it] }.forEach { assertTrue(session.offer(it)) }
-            val outcome = session.finish()
+            val outcome = session.finishSherpa()
 
             assertTrue(outcome.isSafe)
             assertEquals("alpha bravo charlie delta echo alpha bravo", outcome.transcript.text)
@@ -294,5 +295,94 @@ class SherpaIncrementalSessionTest {
         val CLICKY_FRAMES = 120 until 130
         val WORDS = mapOf(3 to "alpha", 4 to "bravo", 5 to "charlie", 6 to "delta", 7 to "echo")
         val CJK = mapOf("alpha" to "你好", "bravo" to "世界", "charlie" to "再见", "delta" to "朋友")
+    }
+
+    /** In a room loud enough that the level test never finds a pause. */
+    private fun loudRoom(frames: Int): List<Int> = List(frames) { 1_000 }
+
+    private fun decodesWithDetector(
+        amplitudes: List<Int>,
+        detector: SpeechActivityDetector?,
+    ): Pair<SherpaIncrementalResult, List<Int>> = runBlocking {
+        val decoded = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val session = SherpaIncrementalSession(scope = scope, prepare = {}, detector = { detector }) { samples ->
+                decoded += samples.size
+                SherpaTranscript("words${decoded.size}")
+            }
+            frames(amplitudes.size) { amplitudes[it] }.forEach { assertTrue(session.offer(it)) }
+            withTimeout(5_000) { session.finishSherpa() } to decoded.toList()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a pause the speech detector hears is a split in a room too loud for the level test`() {
+        val amplitudes = List(40) { 8_000 } + loudRoom(10) + List(20) { 8_000 } + loudRoom(3)
+        val (without, plain) = decodesWithDetector(amplitudes, detector = null)
+        assertEquals(listOf(amplitudes.size * 1_600), plain)
+        assertEquals("words1", without.transcript.text)
+
+        val (heard, decoded) = decodesWithDetector(amplitudes, LoudnessSpeechDetector())
+        // The first sentence and its padding, decoded during the pause.
+        assertEquals(4 * 16_000 + SpeechActivity.TAIL_PADDING_SAMPLES, decoded.first())
+        assertEquals(2, decoded.size)
+        assertEquals("words1 words2", heard.transcript.text)
+        assertTrue(heard.isSafe)
+    }
+
+    @Test
+    fun `the pause after the last word is never decoded`() {
+        val amplitudes = List(40) { 8_000 } + loudRoom(20)
+        val (result, decoded) = decodesWithDetector(amplitudes, LoudnessSpeechDetector())
+        assertEquals(listOf(4 * 16_000 + SpeechActivity.TAIL_PADDING_SAMPLES), decoded)
+        assertTrue(result.trimmedMillis > 1_000)
+        assertEquals("words1", result.transcript.text)
+    }
+
+    @Test
+    fun `frames under the start cue are left to the recording`() = runBlocking {
+        val decoded = java.util.Collections.synchronizedList(mutableListOf<Int>())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val session = SherpaIncrementalSession(scope = scope, prepare = {}) { samples ->
+                decoded += samples.size
+                SherpaTranscript("words")
+            }
+            frames(3) { 8_000 }.forEach { assertTrue(session.offer(it, underCue = true)) }
+            frames(20) { 8_000 }.forEach { assertTrue(session.offer(it)) }
+            session.finishSherpa()
+            assertEquals(listOf(20 * 1_600), decoded.toList())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a dictation cancelled while waiting at Stop stops the window being decoded`() = runBlocking {
+        val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val decodeCancelled = kotlinx.coroutines.CompletableDeferred<Unit>()
+        try {
+            val session = SherpaIncrementalSession(scope = sessionScope, prepare = {}) {
+                started.complete(Unit)
+                try {
+                    delay(60_000)
+                    SherpaTranscript("never")
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    decodeCancelled.complete(Unit)
+                    throw error
+                }
+            }
+            frames(20) { 8_000 }.forEach { assertTrue(session.offer(it)) }
+            val dictation = launch(Dispatchers.Default) { session.finishSherpa() }
+            withTimeout(5_000) { started.await() }
+            dictation.cancel()
+            withTimeout(5_000) { decodeCancelled.await() }
+        } finally {
+            sessionScope.cancel()
+        }
     }
 }

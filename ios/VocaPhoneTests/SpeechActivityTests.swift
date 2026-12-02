@@ -27,13 +27,14 @@ final class ScriptedSpeechDetector: SpeechActivityDetecting {
 }
 
 extension SileroSpeechDetector {
-    /// The checked-in model, which is the one the app bundles. The test bundle
-    /// does not carry a copy.
+    /// The checked-in model, which is the one the app bundles (shared with
+    /// Android at `assets/vad/`). The test bundle does not carry a copy.
     static var repositoryModel: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("VocaPhoneApp/Models/silero_vad.onnx")
+            .deletingLastPathComponent()
+            .appendingPathComponent("assets/vad/silero_vad.onnx")
     }
 }
 

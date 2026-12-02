@@ -56,6 +56,17 @@ Select a Whisper model (Base or Small), then repeat with Parakeet 110M on the
 | 4 | Screen off | Start, lock the phone, speak 40 s, unlock, finish | Full text. The microphone foreground service keeps the recording alive |
 | 5 | Memory | The largest model the app offers on the oldest supported phone (it hides models the phone lacks the memory for), 60 s | No crash, and no `lowmemorykiller` line for `com.vocahq.vocaphone` in logcat |
 
+With **Transcribe while recording** on (Settings › Recording), repeat 1, 2 and 4, then:
+
+| # | Scenario | Do | Expect |
+| --- | --- | --- | --- |
+| 6 | Pause, then Stop | Dictate one sentence, stay quiet for a second, then tap Stop | Full text, inserted almost at once. The diagnostics export shows `local_early_decode_reused` and `local_trailing_pause_trimmed` |
+| 7 | Stop mid-word | Tap Stop while still saying the last word | The last word is typed; no `local_early_decode_reused` |
+| 8 | Long, chunked | 60 s with a pause every few sentences (Whisper) | Every sentence, in order, nothing doubled at a chunk boundary |
+| 9 | Silence | Start, say nothing for 3 s, Stop (Whisper) | "Didn't catch any speech", never "Thank you." |
+| 10 | Noisy room | 20 s next to a fan or a TV (Parakeet) | Full text; compare the wait after Stop with the setting off |
+| 11 | Heat | Ten 60 s dictations in a row on the oldest phone | No thermal throttling notice; note battery drop with the setting on and off |
+
 ## Reading the evidence
 
 ### An iPhone diagnostics export

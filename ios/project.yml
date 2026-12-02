@@ -110,16 +110,18 @@ targets:
       # the keyboard never decodes. See `LocalModelDescriptor.hotwordVocabularyFile`.
       - path: ../assets/speech/parakeet-unified-0.6b-en.bpe.vocab
         buildPhase: resources
+      # Silero VAD (MIT), 644 KB. Bundled rather than downloaded because every
+      # on-device route uses it, whichever model was downloaded. One copy,
+      # shared with Android's `full` and `x` flavors. See
+      # `SileroSpeechDetector`.
+      - path: ../assets/vad/silero_vad.onnx
+        buildPhase: resources
     resources:
       - VocaPhoneApp/Models/local_model_pins.json
       - VocaPhoneApp/Models/sherpa_model_pins.json
       # The "Fix grammar (English)" model's pins. Its own file, because the
       # grammar model is not a speech model and must not be read as one.
       - VocaPhoneApp/Models/grammar_model_pins.json
-      # Silero VAD (MIT), 644 KB. Bundled rather than downloaded because every
-      # on-device route uses it, whichever model was downloaded. See
-      # `SileroSpeechDetector`.
-      - VocaPhoneApp/Models/silero_vad.onnx
       - VocaPhoneApp/PrivacyInfo.xcprivacy
       - VocaPhoneApp/Settings.bundle
       - VocaPhoneApp/Media/SetupKeyboard.mp4

@@ -2,15 +2,18 @@ package com.vocahq.vocaphone.local
 
 import com.vocahq.vocaphone.audio.SpeechAudioConditioning
 import com.vocahq.vocaphone.core.DictatedTranscript
+import com.vocahq.vocaphone.core.HallucinationGuard
 import com.vocahq.vocaphone.core.TranscriptionQuality
 import com.vocahq.vocaphone.core.WritingStyle
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.system.measureTimeMillis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -80,6 +83,84 @@ class WhisperModelEndToEndTest {
         }
         assertTrue("empty windows starting at $empty", empty.isEmpty())
     }
+
+    /**
+     * Transcribe while recording: every scenario dictated through
+     * [WhisperIncrementalSession] frame by frame, as a phone fast enough to
+     * keep up would, with chunks forced to eight seconds so the long scenarios
+     * are cut and stitched. The host has no sherpa-onnx JNI, so a loudness
+     * stand-in hears the pauses instead of Silero. It must type every marker
+     * the whole-recording decode types: decoding at pauses may make a
+     * dictation faster, never worse.
+     */
+    @Test
+    fun decodingAtPausesTypesWhatTheWholeRecordingDoes() = runBlocking {
+        val failures = mutableListOf<String>()
+        val report = StringBuilder()
+        for (scenario in scenarios()) {
+            val samples = scenario.samples()
+            val whole = dictate(samples).lowercase()
+            val (result, decodes) = dictateWhileRecording(samples)
+            val text = if (result.isSafe) finish(result.transcription.text, result.speech).lowercase() else whole
+            report.append(
+                "${scenario.name}: safe=${result.isSafe} reused=${result.reusedEarlyDecode} " +
+                    "decodes=$decodes trimmedMs=${result.trimmedMillis}\n  whole: $whole\n  early: $text\n",
+            )
+            val lost = scenario.markers.filter { whole.contains(it) && !text.contains(it) }
+            if (lost.isNotEmpty()) failures += "${scenario.name}: lost $lost in \"$text\" (whole: \"$whole\")"
+        }
+        println(report)
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    private suspend fun dictateWhileRecording(samples: FloatArray): Pair<LocalIncrementalResult, Int> =
+        coroutineScope {
+            val inFlight = AtomicInteger()
+            val decodes = AtomicInteger()
+            val session = WhisperIncrementalSession(
+                scope = this,
+                prepare = {},
+                detector = { LoudnessSpeechDetector(threshold = 0.02f) },
+                decode = { levelled ->
+                    inFlight.incrementAndGet()
+                    decodes.incrementAndGet()
+                    try {
+                        requireNotNull(context).transcribe(
+                            levelled,
+                            language = "auto",
+                            translateTo = "",
+                            quality = TranscriptionQuality.DEFAULT,
+                            prompt = "",
+                            cropAudioContext = model.cropsAudioContext &&
+                                TranscriptionQuality.DEFAULT.whisperCropsAudioContext,
+                            threads = WhisperCpuConfig.preferredThreadCount(model.id),
+                        )
+                    } finally {
+                        inFlight.decrementAndGet()
+                    }
+                },
+                commitSamples = 8 * RATE,
+            )
+            for (start in samples.indices step RATE / 10) {
+                val end = minOf(samples.size, start + RATE / 10)
+                val frame = ShortArray(end - start) { (samples[start + it].coerceIn(-1f, 1f) * 32_767f).toInt().toShort() }
+                assertTrue(session.offer(frame))
+                // Let a decode the frame started run before the next frame.
+                delay(1)
+                while (inFlight.get() > 0) delay(5)
+            }
+            session.finish() to decodes.get()
+        }
+
+    private fun finish(raw: String, speech: HallucinationGuard.Speech): String = DictatedTranscript.finished(
+        raw,
+        style = WritingStyle.CASUAL,
+        language = "en",
+        repairSpeech = true,
+        numbersAsDigits = true,
+        spokenEmoji = true,
+        speech = speech,
+    )
 
     /** Custom vocabulary reaches whisper.cpp as an initial prompt. */
     @Test

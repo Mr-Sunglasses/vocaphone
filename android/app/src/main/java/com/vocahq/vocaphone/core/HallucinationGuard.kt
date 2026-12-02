@@ -15,11 +15,13 @@ package com.vocahq.vocaphone.core
  * "Bye." always reaches the field. Only a transcript that is *nothing but* a
  * stock phrase counts: "Thank you, Priya." stays.
  *
- * Not wired into Android dictation yet: Android runs no voice activity
- * detector, and the input level alone cannot tell a quiet "Thank you" from a
- * silent room (the recogniser lifts quiet speech up to eightfold), so every
- * Android route passes `UNCHECKED` and nothing is dropped. The stage and its
- * fixtures are here so a detector can switch it on without a second port.
+ * Android applies it as iOS does: only to on-device Whisper dictations that
+ * Silero VAD listened to (Transcribe while recording), and only on positive
+ * evidence of silence -- the detector closed no region of speech *and* the
+ * capture is near silence throughout (`SpeechActivity.isNearSilence`). The
+ * input level alone cannot tell a quiet "Thank you" from a silent room (the
+ * recogniser lifts quiet speech up to eightfold), so every other route passes
+ * `UNCHECKED` and nothing is dropped.
  * Ported from VocaMac's `HallucinationGuard`, with the same phrase lists. Mirrors `HallucinationGuard.swift`; both read
  * `assets/dictation/hallucinations.json` in their tests.
  */
@@ -35,6 +37,20 @@ object HallucinationGuard {
 
         /** Nothing listened, so nothing is known either way. Never touched. */
         UNCHECKED,
+        ;
+
+        companion object {
+            /**
+             * [detectorRan] when a detector listened to the whole recording,
+             * [heardSpeech] when it closed at least one region of speech or the
+             * capture was not near silence.
+             */
+            fun of(detectorRan: Boolean, heardSpeech: Boolean): Speech = when {
+                !detectorRan -> UNCHECKED
+                heardSpeech -> CONFIRMED
+                else -> UNCONFIRMED
+            }
+        }
     }
 
     /** Whole transcripts that are, far more often than not, a model's filler for silence or noise. */

@@ -72,6 +72,17 @@ the transcript is stored. Diagnostics record only a duration, a yes/no for
 whether the text was decoded before Finish, and how many milliseconds of
 trailing silence were left out.
 
+Android does the same for on-device dictations with **Transcribe while
+recording** on (Settings › Recording, shown with an on-device model; off by
+default). The same Silero model (`assets/vad/`, shipped in the `full` and `x`
+APKs only; the F-Droid build has no detector and no setting) and the selected
+model read the dictation's audio in memory while it is recorded. Nothing new is
+written to disk: the recoverable WAV is the same one as before and is deleted
+on the same terms. The audio held in memory for this is released when the
+dictation finishes or is cancelled. Diagnostics record only two content-free
+markers: that the text decoded before Stop was used, and that a trailing pause
+was left out.
+
 ### Text around the cursor (Use nearby text for spelling)
 
 **Use nearby text for spelling** is on by default, next to Custom words

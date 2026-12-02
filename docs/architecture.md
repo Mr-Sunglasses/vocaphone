@@ -181,7 +181,10 @@ does not call a pause is mended, and the results are replaced rather than
 changed, because the same objects sit in the window cache. Android passes the
 whole recording to whisper.cpp in one call: its own seek loop starts each
 thirty-second window at the last timestamp Whisper decoded, so there is no cut
-the app makes or knows about, and nothing to mend.
+the app makes or knows about, and nothing to mend. With Transcribe while
+recording on, Android cuts a long dictation into chunks itself, but only inside
+a pause the speech detector heard (below), so there is nothing to mend there
+either.
 
 ### On-device work during the recording (iOS)
 
@@ -193,7 +196,7 @@ session for the selected engine (`SherpaIncrementalSession` or
 - **The model loads when recording starts**, for Whisper as it always has for
   sherpa, so a cold load overlaps the speech instead of following it.
 - **A voice activity detector marks the pauses.** Silero VAD (MIT, 644 KB,
-  `ios/VocaPhoneApp/Models/silero_vad.onnx`) runs through the sherpa-onnx
+  `assets/vad/silero_vad.onnx`, shared with Android) runs through the sherpa-onnx
   runtime the app already links. It ships in the app bundle, so it works with
   every downloaded model, and it runs on the capture in memory only.
 - **Each pause starts an early decode** of everything not yet committed, up to
@@ -221,6 +224,54 @@ refused a chunk, the finish path decodes the file as before. Retries of a
 preserved recording also decode the file. `localTranscriptionTimed` in the
 diagnostics export records the wait, whether it was decoded early, and how much
 was trimmed.
+
+### On-device work during the recording (Android)
+
+Android has always decoded sherpa dictations in windows during the recording
+(`SherpaIncrementalSession`: twelve-second windows, and a split at any pause
+the level test finds after the first three seconds). Whisper was decoded whole
+after Stop. **Transcribe while recording** (Settings › Recording, shown with an
+on-device model in the `full` and `x` builds; off by default until it has been
+measured on phones) adds what iOS does:
+
+- **Silero VAD** (`SileroSpeechDetector`, the same `assets/vad/silero_vad.onnx`,
+  merged into the `full` and `x` APKs only) runs through the sherpa-onnx JNI
+  those flavors already ship (`com.k2fsa.sherpa.onnx.Vad`, copied verbatim
+  from sherpa-onnx v2.0.3 like the other bindings). Bundled rather than
+  downloaded: it is small, MIT, and every model needs it, Whisper included.
+  It is pinned by size and SHA-256 to the sherpa-onnx `asr-models` release
+  asset (`SileroSpeechDetector.SHA256`, checked by `SpeechActivityTest`). The
+  `fdroid` flavor has no sherpa-onnx, so no detector and no setting; it decodes
+  as before.
+- **Whisper decodes at each pause** (`WhisperIncrementalSession`): everything
+  not yet committed, up to 0.4 s past the last word, levelled as the WAV path
+  levels a whole recording. At Stop the recording is trimmed after its last
+  word the same way (`SpeechActivity.trimmedEnd`, the iOS rule), and when
+  nothing was said after the last pause, that decode is the answer: Stop
+  decodes nothing. Once twenty seconds are waiting, the decode at the next
+  pause is committed as a chunk and its audio let go, so a long dictation
+  leaves only its last chunk for Stop. The app runs whisper.cpp with
+  `no_context`, so its own thirty-second windows never carried text across
+  either; a chunk is cut at a pause instead of wherever thirty seconds fell.
+  Chunks after the first are levelled with the running gain; a drift over
+  6 dB, an empty chunk or a failed decode sends the dictation to the WAV.
+- **Sherpa also splits at the pauses the detector hears**, where the level
+  test finds none (a room loud enough to sit over its bar), and only where the
+  audio at the cut is also 10 dB under the second around it
+  (`SeamRepair.isPause`). The pause after the last word is left out of the
+  last window.
+- **A remainder that is only the pause after earlier speech** -- the seconds of
+  room tone before a tap on Stop, after a chunk or window already took the
+  last word -- is left out whole on the same level test, rather than levelled
+  up and decoded on its own.
+- **The hallucination guard** is wired for on-device Whisper, as on iOS (see
+  Transcript post-processing).
+
+Frames captured under the start cue reach the detector as silence and the
+Whisper decode as audio (the WAV path keeps them too); the level is measured
+after them. The WAV stays authoritative: a refused frame or an unsafe result
+decodes it as before. Diagnostics add two content-free timing markers,
+`local_early_decode_reused` and `local_trailing_pause_trimmed`.
 
 1. The keyboard creates a UUID session and atomically writes `launchingApp`.
 2. If a nonexpired Quick Dictation marker exists, the already-running app sees
@@ -416,16 +467,18 @@ where it does:
    them in) is dropped when the recording held no speech, and the dictation
    ends as "Didn't catch any speech". Speech that was heard is never touched,
    and nor is a transcript with anything more in it ("Thank you, Priya.").
-   iOS only, and only for on-device Whisper dictations, on positive evidence
+   Only for on-device Whisper dictations, on positive evidence
    of silence: the Silero voice activity detector that already listens to
    them closed no region of speech, *and* the capture is a second or more
    with every 50 ms frame under about −54 dBFS and nothing standing out from
    the room's floor for 150 ms (`SpeechActivity.isNearSilence`). The detector
    needs 250 ms of speech, so its silence alone could be a short or whispered
    "Bye"; that reply breaks the level test, and is kept. Sherpa models, the gateway route, the keyboard's own recordings
-   and a capture that lost a chunk are left alone. Android runs no voice
-   activity detector and the input level alone cannot tell a quiet "Thank
-   you" from a silent room, so the guard is not wired there yet. Every style,
+   and a capture that lost a chunk are left alone. Android applies the same
+   rule to on-device Whisper dictations Silero listened to (Transcribe while
+   recording); with the setting off, or in the F-Droid build, nothing listens,
+   and the input level alone cannot tell a quiet "Thank you" from a silent
+   room, so nothing is dropped. Every style,
    Raw included. VocaMac's phrase lists; cases in
    `assets/dictation/hallucinations.json`.
 2. **Chinese script**, when Traditional characters are chosen. Every route and

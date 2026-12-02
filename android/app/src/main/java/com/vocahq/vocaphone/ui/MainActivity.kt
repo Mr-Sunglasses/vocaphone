@@ -455,6 +455,7 @@ fun VocaPhoneApp(
                 onMicrophone = { viewModel.setMicrophone(it) },
                 onAudioRetention = { viewModel.setAudioRetention(it) },
                 onModelIdleTimeout = { viewModel.setModelIdleTimeout(it) },
+                onTranscribeWhileRecording = { viewModel.setTranscribeWhileRecording(it) },
                 onTranscriptionQuality = { viewModel.setTranscriptionQuality(it) },
                 onCustomVocabulary = { viewModel.setCustomVocabulary(it) },
                 onSyncWhisperDictionary = { viewModel.setSyncWhisperDictionary(it) },

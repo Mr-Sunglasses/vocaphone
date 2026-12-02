@@ -298,6 +298,8 @@ class DiagnosticLog(
             "local_incremental_dropped_chunk",
             "local_incremental_unstable_gain",
             "local_incremental_fallback",
+            "local_early_decode_reused",
+            "local_trailing_pause_trimmed",
             "transcript_ready",
             "insertion_started",
             "insertion_completed",
