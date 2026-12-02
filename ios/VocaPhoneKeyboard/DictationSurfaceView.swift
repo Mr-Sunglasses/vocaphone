@@ -169,6 +169,13 @@ final class DictationSurfaceState: ObservableObject {
         get { storedLiveTranscript }
         set { change(&storedLiveTranscript, to: newValue) }
     }
+    /// When this keyboard first saw the recording, for the elapsed-time line.
+    /// Nil whenever nothing is recording.
+    private var storedRecordingStartedAt: Date? = nil
+    var recordingStartedAt: Date? {
+        get { storedRecordingStartedAt }
+        set { change(&storedRecordingStartedAt, to: newValue) }
+    }
     /// Recovery guidance survives polling until the session makes progress.
     /// Keep it separate from the model message that render refreshes each time.
     @Published private(set) var recoveryMessage: String?
@@ -793,14 +800,29 @@ struct DictationSurfaceView: View {
                         // changes on finishing is the *input* — the bars are
                         // held, because there is no audio any more and bars
                         // that kept moving would say the microphone is open.
-                        LiveWaveformBars(
-                            state: state.meter,
-                            isHeld: isWorking,
-                            tint: isWorking
-                                ? dashboardAccent.opacity(0.35)
-                                : dashboardAccent
-                        )
-                        .frame(height: 48)
+                        // The wrapper is the same in both phases, so the
+                        // waveform keeps its identity across them.
+                        VStack(spacing: 4) {
+                            LiveWaveformBars(
+                                state: state.meter,
+                                isHeld: isWorking,
+                                tint: isWorking
+                                    ? dashboardAccent.opacity(0.35)
+                                    : dashboardAccent
+                            )
+                            .frame(height: 48)
+
+                            if isRecording, let start = state.recordingStartedAt {
+                                // The system ticks it, so the surface is not
+                                // rebuilt once a second to move a clock.
+                                Text(timerInterval: start...Date.distantFuture, countsDown: false)
+                                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(dashboardAccent)
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityLabel("Recording time")
+                            }
+                        }
                     }
 
                     if isRecording, let live = state.liveTranscript {

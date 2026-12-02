@@ -15,6 +15,9 @@ class HistoryRepository(private val dao: DictationRecordDao) {
 
     suspend fun find(sessionId: String): DictationRecordEntity? = dao.find(sessionId)
 
+    /** The newest non-empty transcript in History, or null when there is none. */
+    suspend fun latestTranscript(): String? = dao.latestTranscript()?.takeIf { it.isNotBlank() }
+
     suspend fun recordSuccess(
         sessionId: String,
         language: String,

@@ -22,7 +22,7 @@ enum class FieldEligibility {
     /** A normal editable field: show the bubble. */
     ELIGIBLE,
 
-    /** Editable, but sensitive or in an excluded app: stay hidden and silent. */
+    /** Editable, but sensitive, in an excluded app or outside the allowed apps: stay hidden and silent. */
     SUPPRESSED,
 
     /** Nothing to dictate into. */
@@ -63,6 +63,11 @@ object FieldClassifier {
     fun classify(
         signals: FieldSignals,
         excludedPackages: Set<String> = emptySet(),
+        /**
+         * When not null, the only apps the bubble may appear in (#504). A field
+         * whose app cannot be told is outside any allowlist.
+         */
+        allowedPackages: Set<String>? = null,
     ): FieldEligibility {
         if (!signals.editable || !signals.enabled || !signals.visibleToUser) {
             return FieldEligibility.NOT_EDITABLE
@@ -71,6 +76,9 @@ object FieldClassifier {
         if (packageName != null &&
             (packageName in ALWAYS_EXCLUDED_PACKAGES || packageName in excludedPackages)
         ) {
+            return FieldEligibility.SUPPRESSED
+        }
+        if (allowedPackages != null && (packageName == null || packageName !in allowedPackages)) {
             return FieldEligibility.SUPPRESSED
         }
         if (isSensitive(signals)) return FieldEligibility.SUPPRESSED

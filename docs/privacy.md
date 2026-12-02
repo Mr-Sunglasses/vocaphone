@@ -631,11 +631,22 @@ need:
   the phone, are never logged, and are not sent to the gateway. Insertion fit
   uses the text the service already reads to splice the transcript in (at most
   200 characters before the cursor and 8 after it); nothing more is read for it. Password and
-  other sensitive fields are excluded the same way, and apps the user lists
-  under Settings → Floating mic never see the bubble.
+  other sensitive fields are excluded the same way. By default the bubble
+  appears only in an allowlist of messaging apps (plus the phone's default SMS
+  app), which the user edits under Settings → Floating mic; anyone who set the
+  bubble up before the allowlist keeps "every eligible field", with its list of
+  excluded apps. Both lists are package names kept in the app's settings on the
+  phone and are never reported.
 
 Because insertion is `ACTION_SET_TEXT`, the transcript lands atomically and
 does not go through any keyboard's composing state or clipboard.
+
+## Android recording notification: Copy last
+
+While a dictation runs, its notification offers **Copy last**. Tapping it puts
+the newest transcript already in History on the clipboard, and nothing else:
+it never reads the clipboard, never pastes, and does nothing without the tap.
+Android 13 and later show their own confirmation of the copy.
 
 ## Usage statistics (Android)
 

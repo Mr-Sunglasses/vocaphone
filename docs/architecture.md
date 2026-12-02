@@ -281,8 +281,10 @@ limit is an older one and is treated as accepting 120 seconds, so it never
 receives a recording it would refuse for its length. When the gateway's limit
 is the shorter one, Settings says so under the choice. The keyboard's expiry
 for a live recording covers the longest choice plus two minutes, because the
-keyboard does not know which cap the app applied. No surface shows the elapsed
-time or counts down to the cap.
+keyboard does not know which cap the app applied. The keyboard's recording
+surface and the Live Activity (Lock Screen, and the compact Dynamic Island in
+place of "REC") show the elapsed time with a system-ticked
+`Text(timerInterval:)`; nothing counts down to the cap.
 
 "Start dictation" from Shortcuts, Siri or the Action button writes the same
 `launchingApp` record from inside the app, with `sourceDocumentID` set to
@@ -1009,8 +1011,11 @@ transcribes on-device or through the gateway, and delivers to
 time and performs `ACTION_SET_TEXT` on it — cross-app dictation follows the
 latest safe target rather than a node that may have died mid-dictation.
 Field eligibility (editable, not password/number,
-not an excluded package or the app's own UI) is decided once per focus change
-in `FieldEligibility`/`BubblePolicy`; password and sensitive fields stay
+not an excluded package or the app's own UI, and — in the default "Only in
+the apps you choose" mode — inside the `FloatingMicApps` allowlist) is decided
+once per focus change in `FieldEligibility`/`BubblePolicy`. The allowlist only
+decides where the bubble shows; insertion of a dictation already running
+checks the field rules and excluded apps, not the allowlist; password and sensitive fields stay
 excluded and the bubble dismisses per typing session or by snooze. Undo and
 "inserted" confirmation ride the same `lastInsertion` path the keyboard uses.
 Because Android only binds one accessibility service per app, insertion never
@@ -1043,8 +1048,10 @@ requires permissions, gateway setup or a model download/preparation; the model
 progress job can continue without the recording notification. The signal is
 separate from UI state so a previous attempt's repair cannot stop a new recording.
 The observer also removes the notification on failure or cancellation. While
-the microphone is open the notification is titled "Recording" and offers Finish
-as well as Cancel.
+the microphone is open the notification is titled "Recording", runs a system
+chronometer from capture start, and offers Finish as well as Cancel. It always
+offers Copy last (`CopyLastTranscriptReceiver`), which copies the newest
+History transcript only when tapped.
 
 Model downloads that fail on the network, a server error or Android's
 six-hour foreground limit keep their partial files in the model's staging

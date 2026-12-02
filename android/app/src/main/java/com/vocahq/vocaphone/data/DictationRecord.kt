@@ -52,6 +52,13 @@ interface DictationRecordDao {
     @Query("SELECT * FROM dictation_records WHERE sessionId = :sessionId")
     suspend fun find(sessionId: String): DictationRecordEntity?
 
+    /** The newest transcript History holds, for the notification's Copy last. */
+    @Query(
+        "SELECT transcript FROM dictation_records WHERE transcript IS NOT NULL AND transcript != '' " +
+            "ORDER BY createdAt DESC LIMIT 1",
+    )
+    suspend fun latestTranscript(): String?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(record: DictationRecordEntity)
 

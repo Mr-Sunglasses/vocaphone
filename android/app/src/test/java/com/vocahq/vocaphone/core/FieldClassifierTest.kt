@@ -25,6 +25,30 @@ class FieldClassifierTest {
     }
 
     @Test
+    fun `an allowlist admits only its apps and a field of unknown app`() {
+        val allowed = setOf("com.whatsapp")
+        assertEquals(
+            FieldEligibility.ELIGIBLE,
+            FieldClassifier.classify(signals(packageName = "com.whatsapp"), allowedPackages = allowed),
+        )
+        assertEquals(
+            FieldEligibility.SUPPRESSED,
+            FieldClassifier.classify(signals(packageName = "com.example.new"), allowedPackages = allowed),
+        )
+        assertEquals(
+            FieldEligibility.SUPPRESSED,
+            FieldClassifier.classify(signals(packageName = null), allowedPackages = allowed),
+        )
+        // Allowing an app never lets the mic into its password fields.
+        assertEquals(
+            FieldEligibility.SUPPRESSED,
+            FieldClassifier.classify(signals(packageName = "com.whatsapp", password = true), allowedPackages = allowed),
+        )
+        // No allowlist: every app, as before.
+        assertEquals(FieldEligibility.ELIGIBLE, FieldClassifier.classify(signals(packageName = "com.example.new")))
+    }
+
+    @Test
     fun `a hidden disabled or non editable field is not a target`() {
         assertEquals(FieldEligibility.NOT_EDITABLE, FieldClassifier.classify(signals(editable = false)))
         assertEquals(FieldEligibility.NOT_EDITABLE, FieldClassifier.classify(signals(visible = false)))

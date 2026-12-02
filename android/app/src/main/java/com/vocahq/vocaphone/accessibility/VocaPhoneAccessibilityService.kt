@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Telephony
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -13,6 +14,7 @@ import com.vocahq.vocaphone.core.BubblePolicy
 import com.vocahq.vocaphone.core.FieldClassifier
 import com.vocahq.vocaphone.core.FieldEligibility
 import com.vocahq.vocaphone.core.FieldSignals
+import com.vocahq.vocaphone.core.FloatingMicApps
 import com.vocahq.vocaphone.core.InsertionFit
 import com.vocahq.vocaphone.core.TextInsertion
 import com.vocahq.vocaphone.dictation.AppliedInsertion
@@ -40,7 +42,9 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var bubble: BubbleController? = null
     private var excludedPackages: Set<String> = emptySet()
-    private var bubbleBehavior: BubbleBehavior = BubbleBehavior.EVERY_EDITABLE_FIELD
+    private var bubbleBehavior: BubbleBehavior = BubbleBehavior.ALLOWED_APPS
+    /** The allowlist in force when [bubbleBehavior] is [BubbleBehavior.ALLOWED_APPS]. */
+    private var allowedPackages: Set<String> = FloatingMicApps.DEFAULT_MESSAGING
     /** Spoken punctuation: a dictated break at either end of a transcript reaches the field. */
     private var keepsEdgeBreaks = false
     private var disclosureAccepted = false
@@ -63,6 +67,10 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
             .onEach { settings ->
                 excludedPackages = settings.excludedPackages
                 bubbleBehavior = settings.bubbleBehavior
+                allowedPackages = FloatingMicApps.effective(
+                    settings.bubbleAllowedPackages,
+                    defaultSmsPackage(),
+                )
                 keepsEdgeBreaks = settings.spokenPunctuation
                 // The system lets a service be switched on straight from
                 // Accessibility settings, without the in-app disclosure ever
@@ -153,7 +161,7 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
             lastFocusedPackage = focusedPackage
             controller.onFocusedPackageChanged()
         }
-        val eligible = node != null && classify(node) == FieldEligibility.ELIGIBLE
+        val eligible = node != null && classify(node, forBubble = true) == FieldEligibility.ELIGIBLE
         node?.recycleCompat()
 
         val decision = BubblePolicy.decide(
@@ -179,8 +187,22 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
         return visibleWindows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
     }
 
-    private fun classify(node: AccessibilityNodeInfo): FieldEligibility =
-        FieldClassifier.classify(node.toSignals(), excludedPackages)
+    /**
+     * [forBubble] adds the allowlist (#504), which decides only where the mic
+     * appears. Insertion keeps to the field rules and the excluded apps: a
+     * dictation already running still lands in whatever safe field has focus.
+     */
+    private fun classify(node: AccessibilityNodeInfo, forBubble: Boolean = false): FieldEligibility =
+        FieldClassifier.classify(
+            node.toSignals(),
+            excludedPackages,
+            allowedPackages = allowedPackages.takeIf {
+                forBubble && bubbleBehavior == BubbleBehavior.ALLOWED_APPS
+            },
+        )
+
+    private fun defaultSmsPackage(): String? =
+        runCatching { Telephony.Sms.getDefaultSmsPackage(this) }.getOrNull()
 
     /**
      * The focused text field, however the app's UI toolkit chooses to describe

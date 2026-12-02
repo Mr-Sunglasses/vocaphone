@@ -44,4 +44,19 @@ class BubbleMicLabelTest {
             ),
         )
     }
+
+    @Test
+    fun theStatusLineCarriesTheElapsedTimeWhileRecording() {
+        assertEquals(
+            "Listening · 1:05",
+            bubbleStatusLine(DictationState(phase = DictationPhase.LISTENING, recordedMillis = 65_400L)),
+        )
+        assertEquals(
+            "4:00 · one minute left",
+            bubbleStatusLine(
+                DictationState(phase = DictationPhase.LISTENING, recordedMillis = 240_000L, approachingLimit = true),
+            ),
+        )
+        assertEquals("Transcribing", bubbleStatusLine(DictationState(phase = DictationPhase.TRANSCRIBING)))
+    }
 }

@@ -62,6 +62,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vocahq.vocaphone.BuildConfig
 import com.vocahq.vocaphone.R
+import com.vocahq.vocaphone.core.FloatingMicApps
 import com.vocahq.vocaphone.core.ChineseScript
 import com.vocahq.vocaphone.core.CustomVocabulary
 import com.vocahq.vocaphone.core.DictationTone
@@ -221,6 +222,8 @@ fun SettingsScreen(
     onAutomaticInsertion: (Boolean) -> Unit = {},
     onBubbleBehavior: (BubbleBehavior) -> Unit = {},
     onToggleExcludedApp: (String) -> Unit = {},
+    onToggleAllowedApp: (String) -> Unit = {},
+    defaultSmsPackage: String? = null,
     page: SettingsPage,
     onPageChange: (SettingsPage) -> Unit,
     openLanguagePicker: Boolean = false,
@@ -451,6 +454,8 @@ fun SettingsScreen(
                     onAutomaticInsertion = onAutomaticInsertion,
                     onBubbleBehavior = onBubbleBehavior,
                     onToggleExcludedApp = onToggleExcludedApp,
+                    onToggleAllowedApp = onToggleAllowedApp,
+                    defaultSmsPackage = defaultSmsPackage,
                 )
             }
 
@@ -986,6 +991,8 @@ private fun FloatingMicSettings(
     onAutomaticInsertion: (Boolean) -> Unit,
     onBubbleBehavior: (BubbleBehavior) -> Unit,
     onToggleExcludedApp: (String) -> Unit,
+    onToggleAllowedApp: (String) -> Unit,
+    defaultSmsPackage: String?,
 ) {
     val context = LocalContext.current
     if (!setup.accessibility || !setup.overlay) {
@@ -1016,7 +1023,13 @@ private fun FloatingMicSettings(
     }
     SettingsGroup(
         title = "Floating mic",
-        footer = "The mic never appears in password or payment fields, on system permission screens, or in the apps you exclude below.",
+        footer = when (settings.bubbleBehavior) {
+            BubbleBehavior.ALLOWED_APPS ->
+                "The mic appears only in the apps you allow below, never in password or payment fields or on system permission screens. A newly installed app stays without it until you add it."
+            BubbleBehavior.EVERY_EDITABLE_FIELD ->
+                "The mic never appears in password or payment fields, on system permission screens, or in the apps you exclude below."
+            BubbleBehavior.OFF -> "The mic stays hidden. Dictate from the VocaPhone app instead."
+        },
     ) {
         SettingsChoiceRow(
             title = "Show the mic",
@@ -1026,24 +1039,58 @@ private fun FloatingMicSettings(
             onSelect = onBubbleBehavior,
         )
     }
-    SettingsGroup(
-        title = "Excluded apps",
-        footer = "${settings.excludedPackages.size} excluded. The mic stays hidden and reads nothing in these apps.",
-    ) {
+    when (settings.bubbleBehavior) {
+        BubbleBehavior.ALLOWED_APPS -> {
+            val allowed = FloatingMicApps.effective(settings.bubbleAllowedPackages, defaultSmsPackage)
+            FloatingMicAppList(
+                title = "Allowed apps",
+                footer = "${installedApps.count { it.packageName in allowed }} allowed. " +
+                    "Messaging apps are on to start with; the mic shows nowhere else.",
+                installedApps = installedApps,
+                checked = { it in allowed },
+                onToggle = onToggleAllowedApp,
+            )
+        }
+        BubbleBehavior.EVERY_EDITABLE_FIELD -> FloatingMicAppList(
+            title = "Excluded apps",
+            footer = "${settings.excludedPackages.size} excluded. The mic stays hidden and reads nothing in these apps.",
+            installedApps = installedApps,
+            checked = { it in settings.excludedPackages },
+            onToggle = onToggleExcludedApp,
+        )
+        BubbleBehavior.OFF -> Unit
+    }
+}
+
+/** A checkbox per launchable app: the allowlist or the exclusions, by mode. */
+@Composable
+private fun FloatingMicAppList(
+    title: String,
+    footer: String,
+    installedApps: List<InstalledApp>,
+    checked: (String) -> Boolean,
+    onToggle: (String) -> Unit,
+) {
+    // Checked apps first, ordered once per list: re-sorting on every tap
+    // would move the row out from under the finger.
+    val ordered = remember(installedApps, title) {
+        installedApps.sortedByDescending { checked(it.packageName) }
+    }
+    SettingsGroup(title = title, footer = footer) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
         ) {
-            items(installedApps, key = { it.packageName }) { app ->
+            items(ordered, key = { it.packageName }) { app ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onToggleExcludedApp(app.packageName) }
+                        .clickable { onToggle(app.packageName) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
-                        checked = app.packageName in settings.excludedPackages,
-                        onCheckedChange = { onToggleExcludedApp(app.packageName) },
+                        checked = checked(app.packageName),
+                        onCheckedChange = { onToggle(app.packageName) },
                     )
                     Text(app.label, style = MaterialTheme.typography.bodyMedium)
                 }

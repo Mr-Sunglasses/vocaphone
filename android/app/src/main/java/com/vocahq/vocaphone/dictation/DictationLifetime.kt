@@ -57,6 +57,13 @@ internal data class RecordingNotice(
     val text: String,
     /** Finish (stop and transcribe) is offered only while the microphone is open. */
     val offersFinish: Boolean,
+    /**
+     * `elapsedRealtime` when capture began, while the microphone is open, so
+     * the notification can run its own chronometer. Null otherwise. A fixed
+     * value, not the ticking duration: the notice is re-posted only when it
+     * changes, and a clock in it would re-post it ten times a second.
+     */
+    val recordingSinceElapsedMillis: Long? = null,
 ) {
     companion object {
         fun of(state: DictationState): RecordingNotice = if (state.phase.holdsMicrophone) {
@@ -64,6 +71,7 @@ internal data class RecordingNotice(
                 title = "Recording",
                 text = if (state.approachingLimit) "One minute left" else "Tap Finish to transcribe",
                 offersFinish = true,
+                recordingSinceElapsedMillis = state.startedAtElapsedMillis.takeIf { it > 0L },
             )
         } else {
             RecordingNotice(title = "VocaPhone", text = state.statusText, offersFinish = false)
