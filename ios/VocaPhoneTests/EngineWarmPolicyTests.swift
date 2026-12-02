@@ -86,4 +86,67 @@ struct EngineWarmPolicyTests {
         #expect(EngineWarmPolicy.standbyHold >= .seconds(60))
         #expect(EngineWarmPolicy.standbyHold <= .seconds(5 * 60))
     }
+
+    // MARK: - Who releases a standby load
+
+    @Test func aStandbyLoadIsHeldThenReleased() {
+        var warmUp = StandbyWarmUp()
+        let r1 = warmUp.begin()
+        #expect(r1)
+        let r2 = warmUp.finish(loaded: true, dictationOwnsModel: false)
+        #expect(r2 == .hold)
+    }
+
+    @Test func reArmingMidLoadKeepsTheFirstLoadAsOwner() {
+        // A duration change re-arms while the model is still building. The
+        // second arm must not start (or cancel) anything: the first load is
+        // the one that installs the model and must schedule its release.
+        var warmUp = StandbyWarmUp()
+        let r3 = warmUp.begin()
+        #expect(r3)
+        let r4 = warmUp.begin()
+        #expect(!r4)
+        let r5 = warmUp.finish(loaded: true, dictationOwnsModel: false)
+        #expect(r5 == .hold)
+        // And once it has finished, the next window may warm again.
+        let r6 = warmUp.begin()
+        #expect(r6)
+    }
+
+    @Test func aReleaseAskedForMidLoadIsAppliedWhenTheLoadLands() {
+        // Memory pressure or the window ending finds no engine yet; the load
+        // must not then keep the model for another three minutes.
+        var warmUp = StandbyWarmUp()
+        let r7 = warmUp.begin()
+        #expect(r7)
+        warmUp.noteReleaseRequest()
+        let r8 = warmUp.finish(loaded: true, dictationOwnsModel: false)
+        #expect(r8 == .releaseNow)
+    }
+
+    @Test func aReleaseOutsideALoadIsNotCarriedIntoTheNextOne() {
+        var warmUp = StandbyWarmUp()
+        warmUp.noteReleaseRequest()
+        let r9 = warmUp.begin()
+        #expect(r9)
+        let r10 = warmUp.finish(loaded: true, dictationOwnsModel: false)
+        #expect(r10 == .hold)
+    }
+
+    @Test func aDictationThatTookTheModelOwnsItsRelease() {
+        var warmUp = StandbyWarmUp()
+        let r11 = warmUp.begin()
+        #expect(r11)
+        warmUp.noteReleaseRequest()
+        let r12 = warmUp.finish(loaded: true, dictationOwnsModel: true)
+        #expect(r12 == .nothingToRelease)
+    }
+
+    @Test func aLoadThatLoadedNothingHasNothingToRelease() {
+        var warmUp = StandbyWarmUp()
+        let r13 = warmUp.begin()
+        #expect(r13)
+        let r14 = warmUp.finish(loaded: false, dictationOwnsModel: false)
+        #expect(r14 == .nothingToRelease)
+    }
 }

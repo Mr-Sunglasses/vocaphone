@@ -55,3 +55,51 @@ enum EngineWarmPolicy {
         return id
     }
 }
+
+/// Who owns a model loaded for a standby window while, and after, it loads.
+///
+/// Two things go wrong without it. Re-arming during the load (a duration
+/// change, the keyboard's switch twice) must not orphan the first load: that
+/// one still finishes and installs the model, and its release timer has to
+/// come from somewhere. And a release asked for mid-load — memory pressure, the
+/// keyboard short of memory, the window ending — finds no engine to drop yet,
+/// so it has to be remembered and applied the moment the load lands.
+struct StandbyWarmUp: Equatable {
+    enum Outcome: Equatable {
+        /// Nothing of the warm-up's own is resident: it loaded nothing, or a
+        /// dictation now owns the model and schedules its own release.
+        case nothingToRelease
+        /// A release was asked for while loading: drop it now.
+        case releaseNow
+        /// Keep it for `EngineWarmPolicy.standbyHold`, then drop it.
+        case hold
+    }
+
+    private(set) var inFlight = false
+    private(set) var releaseRequested = false
+
+    /// Whether to start a load. False while one is already in flight: it stays
+    /// the owner rather than being replaced by a caller that would find the
+    /// model "already loading" and walk away.
+    mutating func begin() -> Bool {
+        guard !inFlight else { return false }
+        inFlight = true
+        releaseRequested = false
+        return true
+    }
+
+    /// A release was asked for. Only remembered while a load is in flight;
+    /// otherwise the release itself already did the work.
+    mutating func noteReleaseRequest() {
+        if inFlight { releaseRequested = true }
+    }
+
+    mutating func finish(loaded: Bool, dictationOwnsModel: Bool) -> Outcome {
+        defer {
+            inFlight = false
+            releaseRequested = false
+        }
+        guard loaded, !dictationOwnsModel else { return .nothingToRelease }
+        return releaseRequested ? .releaseNow : .hold
+    }
+}

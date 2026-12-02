@@ -67,9 +67,9 @@ final class RecordingCoordinator {
     /// Releases the loaded speech model once a window has gone quiet. See
     /// ``LocalModelManager/releaseLoadedEngines()``.
     private var localEngineReleaseTask: Task<Void, Never>?
-    /// The model load started when Quick Dictation armed. See
-    /// `warmModelForStandby()`.
-    private var standbyWarmTask: Task<Void, Never>?
+    /// The model load started when Quick Dictation armed, and what has been
+    /// asked of it since. See `warmModelForStandby()`.
+    private var standbyWarmUp = StandbyWarmUp()
     private var memoryWarningObservation: (any NSObjectProtocol)?
     private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
     private var pipelineSessionID: UUID?
@@ -1448,18 +1448,26 @@ final class RecordingCoordinator {
             dictationInProgress: recorder.isRecording || startingSessionID != nil || pipelineTask != nil
         ), let descriptor = LocalModelCatalog.descriptor(for: id)
         else { return }
+        // A load already in flight stays the owner: it is the one that will
+        // install the model, so it is the one that has to let it go.
+        guard standbyWarmUp.begin() else { return }
         let language = KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
-        standbyWarmTask?.cancel()
-        standbyWarmTask = Task { [weak self] in
+        Task { [weak self] in
             guard let self else { return }
             let loaded = await self.localModels.warm(descriptor, language: language)
-            guard loaded, !Task.isCancelled else { return }
-            DiagnosticLog.record(.localEngineWarmedForStandby)
+            if loaded { DiagnosticLog.record(.localEngineWarmedForStandby) }
             // A dictation that started meanwhile owns the model now, and
             // schedules the usual idle release when it ends.
-            guard self.pipelineTask == nil, !self.recorder.isRecording, self.startingSessionID == nil
-            else { return }
-            self.scheduleLocalEngineRelease(after: EngineWarmPolicy.standbyHold)
+            let dictationOwnsModel = self.pipelineTask != nil || self.recorder.isRecording
+                || self.startingSessionID != nil
+            switch self.standbyWarmUp.finish(loaded: loaded, dictationOwnsModel: dictationOwnsModel) {
+            case .nothingToRelease:
+                break
+            case .releaseNow:
+                self.releaseLocalEnginesIfIdle()
+            case .hold:
+                self.scheduleLocalEngineRelease(after: EngineWarmPolicy.standbyHold)
+            }
         }
     }
 
@@ -1469,6 +1477,9 @@ final class RecordingCoordinator {
     /// exactly where the finish path clears standby, so the record's own state
     /// is checked rather than the pipeline alone.
     private func releaseLocalEnginesIfIdle() {
+        // Asked while a standby load is still building finds nothing to drop
+        // yet; the load applies it when it lands.
+        standbyWarmUp.noteReleaseRequest()
         guard !isInert, pipelineTask == nil, !recorder.isRecording, startingSessionID == nil,
               activeRecord.map(\.state.isTerminal) ?? true
         else { return }
