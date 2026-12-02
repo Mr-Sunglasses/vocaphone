@@ -131,6 +131,7 @@ import com.vocahq.vocaphone.core.ElapsedTime
 import com.vocahq.vocaphone.core.ModelLanguageSupport
 import com.vocahq.vocaphone.core.ModelTranslationSupport
 import com.vocahq.vocaphone.core.TranscriptionLanguage
+import com.vocahq.vocaphone.local.FavouriteLanguages
 import com.vocahq.vocaphone.core.WritingStyle
 import com.vocahq.vocaphone.core.AppStyles
 import com.vocahq.vocaphone.writing.WritingSuggestion
@@ -223,6 +224,7 @@ internal fun VocaPhoneKeyboard(
     inlineSuggestions: List<View> = emptyList(),
     replacesSelection: Boolean = false,
     viewShown: Int = 0,
+    onFavouriteLanguage: () -> Unit = {},
 ) {
     // One set of state holders for the life of the composition, reset when the
     // editor changes rather than rebuilt.
@@ -1081,6 +1083,9 @@ internal fun VocaPhoneKeyboard(
                     onStripDeadZone = onDeadZoneStable,
                     onMicHoldStart = onMicHoldStart,
                     onMicHoldEnd = onMicHoldEnd,
+                    onFavouriteLanguage = onFavouriteLanguage.takeIf {
+                        preferencePanel == null && keyboardState.layer != KeyboardLayer.EMOJI
+                    },
                     onMicSlideMenu = {
                         if (MicDictationControl.allowsMenu(dictationState.phase) && editor.dictationAllowed) {
                             preferencePanel = PreferencePanel.MENU
@@ -1584,6 +1589,7 @@ private fun DictationBar(
     onMicHoldStart: () -> Unit = {},
     onMicHoldEnd: () -> Unit = {},
     onMicSlideMenu: (() -> Unit)? = null,
+    onFavouriteLanguage: (() -> Unit)? = null,
 ) {
     val view = LocalView.current
     val idle = state.phase == DictationPhase.IDLE
@@ -1806,6 +1812,20 @@ private fun DictationBar(
         if (panelTitle != null && !menuOpen) {
             ToolbarCloseButton(onClick = onClosePanel)
         }
+        // The language switch (#422): beside the mic, so it is one tap away
+        // while typing as well as in the empty strip, and only while nothing
+        // is being recorded -- a switch mid-dictation would change nothing.
+        if (
+            onFavouriteLanguage != null && idle && barAction == null && panelTitle == null &&
+            editor.dictationAllowed &&
+            FavouriteLanguages.isShown(settings.favouriteLanguages, settings.localTranscriptionEnabled)
+        ) {
+            FavouriteLanguageButton(
+                settings = settings,
+                enabled = !isPreferenceWritePending,
+                onClick = onFavouriteLanguage,
+            )
+        }
         if (barAction != null) {
             DictationActionButton(
                 action = barAction,
@@ -1950,6 +1970,49 @@ private fun DictationStatus(
                     textAlign = TextAlign.Center,
                 )
             }
+        }
+    }
+}
+
+/**
+ * The current dictation language as a code ("EN"), on a small pill. A tap
+ * moves to the next favourite language and its model; see [FavouriteLanguages].
+ */
+@Composable
+private fun FavouriteLanguageButton(
+    settings: VocaPhoneSettings,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val view = LocalView.current
+    val language = settings.effectiveLanguage
+    val favourites = settings.favouriteLanguages
+    val current = FavouriteLanguages.currentIndex(favourites, language.wireValue, settings.localModelId)
+    val upcoming = favourites[(current + 1) % favourites.size]
+    val upcomingName = TranscriptionLanguage.fromWire(upcoming.language).displayName
+    Surface(
+        onClick = {
+            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onClick()
+        },
+        enabled = enabled,
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .widthIn(min = 40.dp)
+            .semantics {
+                contentDescription = "Dictation language ${language.displayName}. Switch to $upcomingName"
+            },
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                text = FavouriteLanguages.label(language.wireValue),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 }

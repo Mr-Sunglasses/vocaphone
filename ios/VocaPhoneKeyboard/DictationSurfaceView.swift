@@ -41,6 +41,16 @@ final class DictationSurfaceState: ObservableObject {
         get { storedStyleKind }
         set { change(&storedStyleKind, to: newValue) }
     }
+    /// The language switch's code ("EN"), or nil while it is hidden: fewer
+    /// than two favourite languages, or a gateway route. See
+    /// ``FavouriteLanguages``.
+    private var storedFavouriteLanguageLabel: String?
+    var favouriteLanguageLabel: String? {
+        get { storedFavouriteLanguageLabel }
+        set { change(&storedFavouriteLanguageLabel, to: newValue) }
+    }
+    /// What VoiceOver says the next tap switches to.
+    private(set) var favouriteLanguageNext: String = ""
     /// Whether anything has been typed since this keyboard instance came up.
     ///
     /// Only the compact row cares: it puts the action button in the middle
@@ -337,6 +347,7 @@ final class DictationSurfaceState: ObservableObject {
     var onStyleChanged: ((WritingStyle) -> Void)?
     var onGlobe: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onFavouriteLanguage: (() -> Void)?
     var onPanelVisibilityChanged: ((Bool) -> Void)?
     var onVocaPhoneRunningChanged: ((Bool) -> Void)?
     var onCandidate: ((TypingCandidate) -> Void)? {
@@ -394,8 +405,28 @@ final class DictationSurfaceState: ObservableObject {
     func refreshPreferences() {
         language = KeyboardPreferences.effectiveTranscriptionLanguage
         style = KeyboardPreferences.writingStyle(for: styleKind)
+        refreshFavouriteLanguage()
         usesCompactControls = KeyboardPreferences.compactControlsEnabled
         refreshQuickDictationReadiness()
+    }
+
+    /// Re-reads the language switch. Both the app's Settings and the switch
+    /// itself write what it shows.
+    func refreshFavouriteLanguage() {
+        let favourites = FavouriteLanguages.stored
+        guard FavouriteLanguages.isShown(favourites, onDevice: LocalTranscriptionPreferences.enabled) else {
+            favouriteLanguageLabel = nil
+            return
+        }
+        let current = KeyboardPreferences.effectiveTranscriptionLanguage
+        let index = FavouriteLanguages.currentIndex(
+            favourites,
+            language: current.rawValue,
+            modelID: LocalTranscriptionPreferences.modelIdentifier
+        ).map { $0 + 1 } ?? 0
+        let upcoming = favourites[index % favourites.count]
+        favouriteLanguageNext = TranscriptionLanguage(rawValue: upcoming.language)?.displayName ?? upcoming.language
+        favouriteLanguageLabel = FavouriteLanguages.label(current.rawValue)
     }
 
     func refreshQuickDictationReadiness(at now: Date = Date()) {
@@ -985,6 +1016,9 @@ struct DictationSurfaceView: View {
             } else {
                 Spacer()
             }
+            if !isOpen {
+                favouriteLanguageButton
+            }
             trailingActionButton
         }
     }
@@ -1050,6 +1084,7 @@ struct DictationSurfaceView: View {
                     } else {
                         Spacer()
                     }
+                    favouriteLanguageButton
                     if !centresAction {
                         compactTrailingActionButton
                     }
@@ -1085,6 +1120,33 @@ struct DictationSurfaceView: View {
             diameter: Self.buttonDiameter
         )
         .transition(.scale(scale: 0.6).combined(with: .opacity))
+    }
+
+    /// The language switch (#422): the current dictation language as a code,
+    /// beside the microphone. Only while nothing is recording or open — a
+    /// switch mid-dictation would change nothing — and only once there are two
+    /// favourites to switch between.
+    @ViewBuilder
+    private var favouriteLanguageButton: some View {
+        if let label = state.favouriteLanguageLabel, !sessionIsOpen {
+            Button {
+                state.onFavouriteLanguage?()
+            } label: {
+                Text(label)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(controlForeground)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 10)
+                    .frame(minWidth: Self.buttonDiameter, minHeight: Self.buttonDiameter)
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .modifier(GlassCapsuleModifier())
+            .accessibilityLabel("Dictation language, \(state.language.displayName)")
+            .accessibilityHint("Switches to \(state.favouriteLanguageNext)")
+            .transition(.opacity)
+        }
     }
 
     private var dashboardSettingsButton: some View {

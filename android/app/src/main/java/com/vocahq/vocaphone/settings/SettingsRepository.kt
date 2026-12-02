@@ -23,6 +23,8 @@ import com.vocahq.vocaphone.core.CorrectionSuggestions
 import com.vocahq.vocaphone.ime.PersonalDictionary
 import com.vocahq.vocaphone.core.WordReplacement
 import com.vocahq.vocaphone.core.WordReplacements
+import com.vocahq.vocaphone.local.FavouriteLanguage
+import com.vocahq.vocaphone.local.FavouriteLanguages
 import com.vocahq.vocaphone.local.GrammarModelConsent
 import com.vocahq.vocaphone.local.LocalModelCatalog
 import com.vocahq.vocaphone.local.LocalModelDescriptor
@@ -352,6 +354,11 @@ data class VocaPhoneSettings(
     /** First-run default is this phone. Gateway is opt-in from setup or settings. */
     val localTranscriptionEnabled: Boolean = true,
     val localModelId: String = "",
+    /**
+     * The keyboard's language switch, in the order it cycles. Empty, or one
+     * entry, hides the switch. See [com.vocahq.vocaphone.local.FavouriteLanguages].
+     */
+    val favouriteLanguages: List<FavouriteLanguage> = emptyList(),
     /**
      * The model the retired-model migration moved this phone onto, or empty.
      * The picker offers it back as a one-tap download while it is still the
@@ -810,6 +817,22 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[Keys.LOCAL_MODEL_ID] = ""
             preferences[Keys.LOCAL_TRANSCRIPTION_ENABLED] = false
+            preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
+        }
+    }
+
+    suspend fun setFavouriteLanguages(favourites: List<FavouriteLanguage>) =
+        put(Keys.FAVOURITE_LANGUAGES, FavouriteLanguages.encode(favourites))
+
+    /**
+     * The keyboard's language switch: language and model in one transaction,
+     * so a dictation started between two writes cannot pair a language with
+     * a model that does not hear it.
+     */
+    suspend fun useFavouriteLanguage(favourite: FavouriteLanguage) {
+        context.dataStore.edit { preferences ->
+            preferences[Keys.LANGUAGE] = favourite.language
+            preferences[Keys.LOCAL_MODEL_ID] = favourite.modelId
             preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
         }
     }
@@ -1371,6 +1394,7 @@ class SettingsRepository(private val context: Context) {
         modelDetectsLanguage = this[Keys.MODEL_DETECTS_LANGUAGE] ?: false,
         gatewayMaximumDurationSeconds = this[Keys.GATEWAY_MAX_DURATION_SECONDS],
         localTranscriptionEnabled = this[Keys.LOCAL_TRANSCRIPTION_ENABLED] ?: true,
+        favouriteLanguages = FavouriteLanguages.decode(this[Keys.FAVOURITE_LANGUAGES]),
         localModelId = this[Keys.LOCAL_MODEL_ID].orEmpty(),
         retiredModelReplacement = this[Keys.RETIRED_MODEL_REPLACEMENT].orEmpty(),
         transcriptionQuality = TranscriptionQuality.fromStored(this[Keys.TRANSCRIPTION_QUALITY]),
@@ -1482,6 +1506,7 @@ class SettingsRepository(private val context: Context) {
         val GATEWAY_MAX_DURATION_SECONDS = intPreferencesKey("gateway_maximum_duration_seconds")
         val LOCAL_TRANSCRIPTION_ENABLED = booleanPreferencesKey("local_transcription_enabled")
         val LOCAL_MODEL_ID = stringPreferencesKey("local_model_id")
+        val FAVOURITE_LANGUAGES = stringPreferencesKey("favourite_languages")
         val RETIRED_MODEL_REPLACEMENT = stringPreferencesKey("retired_model_replacement")
         val TRANSCRIPTION_QUALITY = stringPreferencesKey("transcription_quality")
         val CUSTOM_VOCABULARY = stringPreferencesKey("custom_vocabulary")

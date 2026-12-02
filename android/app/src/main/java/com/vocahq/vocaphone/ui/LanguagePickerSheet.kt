@@ -69,6 +69,11 @@ fun LanguagePickerSheet(
     translationTargets: Set<String> = emptySet(),
     translationNeedsSource: Boolean = false,
     sourceIsAutomatic: Boolean = false,
+    /** Replaces the title and the explanation, for a sheet asking something else. */
+    title: String? = null,
+    note: String? = null,
+    /** Left out of the list altogether: Automatic, or languages already chosen. */
+    hidden: Set<TranscriptionLanguage> = emptySet(),
     onSelect: (TranscriptionLanguage) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -84,7 +89,7 @@ fun LanguagePickerSheet(
         }
 
     fun matches(language: TranscriptionLanguage) =
-        ModelTranslationSupport.matchesQuery(query, language, translating)
+        language !in hidden && ModelTranslationSupport.matchesQuery(query, language, translating)
 
     fun selectable(language: TranscriptionLanguage) = if (translating) {
         ModelTranslationSupport.isSelectable(language, translationTargets)
@@ -94,7 +99,9 @@ fun LanguagePickerSheet(
 
     val available = TranscriptionLanguage.entries.filter { matches(it) && selectable(it) }
     val unavailable = TranscriptionLanguage.entries.filter { matches(it) && !selectable(it) }
-    val restriction = if (translating) {
+    val restriction = if (title != null) {
+        note
+    } else if (translating) {
         ModelTranslationSupport.restriction(
             translationTargets,
             onDevice = onDevice,
@@ -116,7 +123,7 @@ fun LanguagePickerSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                if (translating) "Translate to" else "Transcription language",
+                title ?: if (translating) "Translate to" else "Transcription language",
                 style = MaterialTheme.typography.titleMedium,
             )
             OutlinedTextField(

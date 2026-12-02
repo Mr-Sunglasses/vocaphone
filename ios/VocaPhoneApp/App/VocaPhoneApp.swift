@@ -99,6 +99,13 @@ struct VocaPhoneApp: App {
                         isShowingQuickDictationReturnGuide = false
                         isShowingSettings = false
                         coordinator.openWritingCheck(text: SharedStore.shared.takeWritingDraft())
+                    case "voice-model":
+                        // The keyboard's language switch reached a favourite
+                        // whose model is missing: Voice model lists the
+                        // favourites with that download.
+                        isShowingQuickDictationReturnGuide = false
+                        isShowingSettings = false
+                        coordinator.voiceModelRequested = true
                     case "home":
                         // The keyboard's "Voice model needed": Home is where
                         // the missing model is offered for download, so

@@ -34,6 +34,7 @@ import com.vocahq.vocaphone.gateway.GatewayClient
 import com.vocahq.vocaphone.gateway.GatewayException
 import com.vocahq.vocaphone.local.DeviceProfile
 import com.vocahq.vocaphone.local.GrammarModelState
+import com.vocahq.vocaphone.local.FavouriteLanguage
 import com.vocahq.vocaphone.local.LocalModelDescriptor
 import com.vocahq.vocaphone.local.ModelDownloadService
 import com.vocahq.vocaphone.local.LocalModelIntegrityException
@@ -853,6 +854,9 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun telemetryDeliveryStatus(): String = container.telemetry.deliveryStatus()
 
     fun telemetryInspect() = container.telemetry.inspectPayload()
+
+    fun setFavouriteLanguages(favourites: List<FavouriteLanguage>) =
+        viewModelScope.launch { container.settings.setFavouriteLanguages(favourites) }
 
     fun setLocalModel(model: LocalModelDescriptor) {
         viewModelScope.launch {
