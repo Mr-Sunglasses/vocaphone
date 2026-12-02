@@ -132,6 +132,7 @@ import com.vocahq.vocaphone.core.ModelLanguageSupport
 import com.vocahq.vocaphone.core.ModelTranslationSupport
 import com.vocahq.vocaphone.core.TranscriptionLanguage
 import com.vocahq.vocaphone.core.WritingStyle
+import com.vocahq.vocaphone.core.AppStyles
 import com.vocahq.vocaphone.writing.WritingSuggestion
 import com.vocahq.vocaphone.settings.BlockedSuggestions
 import com.vocahq.vocaphone.settings.ClipboardHistory
@@ -187,6 +188,10 @@ internal fun VocaPhoneKeyboard(
     onOpenSettings: (String) -> Unit,
     onLanguageSelected: (TranscriptionLanguage) -> Unit,
     onStyleSelected: (WritingStyle) -> Unit,
+    /** The app being typed into, for a style of its own. Null when unknown. */
+    styleTarget: StyleTarget? = null,
+    /** Sets [styleTarget]'s own style, or with null makes it follow the global one again. */
+    onAppStyleSelected: (WritingStyle?) -> Unit = {},
     onSuggestionPicked: (String, Boolean) -> Unit,
     onSaveToDictionary: (String) -> Unit,
     onEmojiSuggestion: (String) -> Unit,
@@ -1268,12 +1273,18 @@ internal fun VocaPhoneKeyboard(
                         onClose = { preferencePanel = null },
                     )
                     PreferencePanel.STYLE -> StylePreferencePanel(
-                        selected = settings.style,
+                        global = settings.style,
+                        target = styleTarget,
+                        appStyle = AppStyles.overrideFor(settings.appStyles, styleTarget?.packageName)?.style,
                         height = keyAreaHeight,
                         enabled = !isPreferenceWritePending,
                         onSelected = { style ->
                             preferencePanel = null
                             onStyleSelected(style)
+                        },
+                        onAppSelected = { style ->
+                            preferencePanel = null
+                            onAppStyleSelected(style)
                         },
                         onClose = { preferencePanel = null },
                     )
@@ -2517,15 +2528,42 @@ private fun LanguageOptionRow(
     }
 }
 
+/** The app the keyboard is typing into, as the style panel names it. */
+data class StyleTarget(val packageName: String, val label: String)
+
+/**
+ * The writing style picker. With a [target] app it edits one of two things:
+ * the style used everywhere, or this app's own style ("Only in WhatsApp"),
+ * which wins over the global one for every dictation into that app. It opens
+ * on whichever is in force here, so the highlighted card is always the style
+ * the next dictation will use.
+ */
 @Composable
 private fun StylePreferencePanel(
-    selected: WritingStyle,
+    global: WritingStyle,
+    target: StyleTarget?,
+    appStyle: WritingStyle?,
     height: Dp,
     enabled: Boolean,
     onSelected: (WritingStyle) -> Unit,
+    onAppSelected: (WritingStyle?) -> Unit,
     onClose: () -> Unit,
 ) {
+    var forApp by remember(target?.packageName) { mutableStateOf(target != null && appStyle != null) }
+    val editingApp = forApp && target != null
+    val selected = if (editingApp) appStyle ?: global else global
     PreferencePanelShell(height = height) {
+        if (target != null) {
+            StyleScopeRow(
+                appLabel = target.label,
+                forApp = editingApp,
+                hasAppStyle = appStyle != null,
+                enabled = enabled,
+                onScope = { forApp = it },
+                onReset = { onAppSelected(null) },
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2544,12 +2582,86 @@ private fun StylePreferencePanel(
                             style = style,
                             selected = style == selected,
                             enabled = enabled,
-                            onClick = { onSelected(style) },
+                            onClick = { if (editingApp) onAppSelected(style) else onSelected(style) },
                         )
                     }
                     if (styles.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+/** "Everywhere" or "Only in <app>", and a reset while the app has its own style. */
+@Composable
+private fun StyleScopeRow(
+    appLabel: String,
+    forApp: Boolean,
+    hasAppStyle: Boolean,
+    enabled: Boolean,
+    onScope: (Boolean) -> Unit,
+    onReset: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(36.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StyleScopeChip(
+            text = "Everywhere",
+            selected = !forApp,
+            onClick = { onScope(false) },
+            modifier = Modifier.weight(1f),
+        )
+        StyleScopeChip(
+            text = "Only in $appLabel",
+            selected = forApp,
+            onClick = { onScope(true) },
+            modifier = Modifier.weight(1f),
+        )
+        if (forApp && hasAppStyle) {
+            TextButton(
+                onClick = onReset,
+                enabled = enabled,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
+                Text("Reset", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyleScopeChip(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxHeight()
+            .semantics { this.selected = selected },
+        shape = RoundedCornerShape(8.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        contentColor = if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        onClick = onClick,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

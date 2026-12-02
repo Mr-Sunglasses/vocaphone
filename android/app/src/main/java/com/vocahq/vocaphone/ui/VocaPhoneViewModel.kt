@@ -386,6 +386,15 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun setTranslateTo(language: TranscriptionLanguage) =
         viewModelScope.launch { container.settings.setTranslateTo(language) }
 
+    /** [style] for [packageName] only; null makes that app follow the global style again. */
+    fun setAppStyle(packageName: String, label: String, style: WritingStyle?) = viewModelScope.launch {
+        if (style == null) {
+            container.settings.removeAppStyle(packageName)
+        } else {
+            container.settings.setAppStyle(packageName, label, style)
+        }
+    }
+
     fun setStyle(style: WritingStyle) =
         viewModelScope.launch { container.settings.setStyle(style) }
 

@@ -3,6 +3,7 @@ package com.vocahq.vocaphone.ime
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -37,6 +38,7 @@ import com.vocahq.vocaphone.core.TranscriptionLanguage
 import com.vocahq.vocaphone.core.TextInsertion
 import com.vocahq.vocaphone.core.TranscriptSanitizer
 import com.vocahq.vocaphone.core.WritingStyle
+import com.vocahq.vocaphone.core.AppStyles
 import com.vocahq.vocaphone.dictation.AppliedInsertion
 import com.vocahq.vocaphone.dictation.CursorText
 import com.vocahq.vocaphone.dictation.CursorTextReader
@@ -165,6 +167,13 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
     private var savedInsertInFlight = false
     private var editorIdentity: EditorIdentity? = null
     private var editorConfig by mutableStateOf(KeyboardEditorConfig.empty())
+
+    /**
+     * The app being typed into, for the style panel's "Only in <app>". Its
+     * name is looked up off the main thread once per app; until then, or when
+     * Android will not say, the package name stands in.
+     */
+    private var styleTarget by mutableStateOf<StyleTarget?>(null)
     private var lastCandidatesStart = -1
     private var lastCandidatesEnd = -1
     private var lastSelStart = -1
@@ -382,6 +391,8 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                 onOpenSettings = ::openCompanion,
                 onLanguageSelected = ::setLanguage,
                 onStyleSelected = ::setStyle,
+                styleTarget = styleTarget,
+                onAppStyleSelected = ::setAppStyle,
                 onSuggestionPicked = ::commitSuggestion,
                 onSaveToDictionary = ::addPersonalWord,
                 onEmojiSuggestion = ::commitEmojiSuggestion,
@@ -420,6 +431,7 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         currentInputType = attribute?.inputType ?: 0
+        updateStyleTarget(attribute?.packageName)
         applyVoiceShortcutSubtype(currentSubtype())
         val identity = EditorIdentity.of(attribute)
         val sameEditor = EditorRestart.keepsSession(editorIdentity, identity)
@@ -1798,6 +1810,44 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
 
     private fun setStyle(style: WritingStyle) {
         persistPreference { container.settings.setStyle(style) }
+    }
+
+    /** [style] for the app being typed into; null makes it follow the global style again. */
+    private fun setAppStyle(style: WritingStyle?) {
+        val target = styleTarget ?: return
+        persistPreference {
+            if (style == null) {
+                container.settings.removeAppStyle(target.packageName)
+            } else {
+                // An unresolved name is not stored: the saved one, if any, stays.
+                val label = target.label.takeIf { it != target.packageName }.orEmpty()
+                container.settings.setAppStyle(target.packageName, label, style)
+            }
+        }
+    }
+
+    private fun updateStyleTarget(packageName: String?) {
+        if (packageName == styleTarget?.packageName) return
+        if (packageName.isNullOrEmpty()) {
+            styleTarget = null
+            return
+        }
+        val saved = AppStyles.overrideFor(visibleSettings.value.appStyles, packageName)?.label
+        styleTarget = StyleTarget(packageName, saved ?: packageName)
+        scope.launch {
+            val label = withContext(Dispatchers.IO) {
+                runCatching {
+                    val info = packageManager.getApplicationInfo(
+                        packageName,
+                        PackageManager.ApplicationInfoFlags.of(0),
+                    )
+                    packageManager.getApplicationLabel(info).toString().trim()
+                }.getOrNull()
+            }
+            if (!label.isNullOrEmpty() && styleTarget?.packageName == packageName) {
+                styleTarget = StyleTarget(packageName, label)
+            }
+        }
     }
 
     private fun persistPreference(write: suspend () -> Unit) {

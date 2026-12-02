@@ -2013,7 +2013,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             state: .idle,
             sourceDocumentID: currentDocumentID,
             language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue,
-            style: KeyboardPreferences.writingStyle.rawValue
+            // A chat, search or address field may have a style of its own.
+            style: KeyboardPreferences.writingStyle(for: DictationFieldKind.resolve(for: textDocumentProxy)).rawValue
         )
         // Dictating into vocaphone's own field means there is nowhere to swipe
         // back to; the app needs to know so it does not cover that field with
@@ -2829,7 +2830,14 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         if dictationSurfaceState.language != language {
             dictationSurfaceState.language = language
         }
-        let style = KeyboardPreferences.writingStyle
+        // The style the next dictation here will use, which a chat, search or
+        // address field may set for itself.
+        let styleKind = KeyboardPreferences.overridingKind(DictationFieldKind.resolve(for: textDocumentProxy))
+        if dictationSurfaceState.styleKind != styleKind {
+            dictationSurfaceState.styleKind = styleKind
+        }
+        dictationBar.fieldKind = styleKind
+        let style = KeyboardPreferences.writingStyle(for: styleKind)
         if dictationSurfaceState.style != style {
             dictationSurfaceState.style = style
         }

@@ -618,6 +618,19 @@ struct DictationSettingsView: View {
         KeyboardPreferences.writingStyleKey,
         store: KeyboardPreferences.defaults
     ) private var writingStyleRawValue = WritingStyle.casual.rawValue
+    // A field kind's own style; "" (or nothing stored) is the global one.
+    @AppStorage(
+        KeyboardPreferences.writingStyleKey(for: .chat),
+        store: KeyboardPreferences.defaults
+    ) private var chatStyleRawValue = ""
+    @AppStorage(
+        KeyboardPreferences.writingStyleKey(for: .search),
+        store: KeyboardPreferences.defaults
+    ) private var searchStyleRawValue = ""
+    @AppStorage(
+        KeyboardPreferences.writingStyleKey(for: .address),
+        store: KeyboardPreferences.defaults
+    ) private var addressStyleRawValue = ""
     @AppStorage(
         KeyboardPreferences.liveWordsKey,
         store: KeyboardPreferences.defaults
@@ -717,6 +730,7 @@ struct DictationSettingsView: View {
     var body: some View {
         List {
             outputSection
+            fieldStylesSection
             languageSection
             recordingSection
             customWordsSection
@@ -779,6 +793,33 @@ struct DictationSettingsView: View {
             }
         } header: {
             LearnMoreHeader(title: "Output", topic: SettingsHelp.output, presented: $learnMore)
+        }
+    }
+
+    /// The keyboard's answer to "Casual in chats, Formal elsewhere". iOS does
+    /// not tell a keyboard which app it is in, so a style follows the kind of
+    /// field instead (``DictationFieldKind``). Nothing set means the one above.
+    private var fieldStylesSection: some View {
+        Section {
+            fieldStylePicker(.chat, selection: $chatStyleRawValue)
+            fieldStylePicker(.search, selection: $searchStyleRawValue)
+            fieldStylePicker(.address, selection: $addressStyleRawValue)
+        } header: {
+            Text("Style by field")
+        } footer: {
+            Text("A field's own style wins over the one above. Choosing a style on the keyboard while in such a field changes that field's style.")
+        }
+    }
+
+    private func fieldStylePicker(_ kind: DictationFieldKind, selection: Binding<String>) -> some View {
+        Picker(selection: selection) {
+            Text("Same as everywhere").tag("")
+            ForEach(WritingStyle.allCases) { style in
+                Label(style.displayName, systemImage: style.symbolName)
+                    .tag(style.rawValue)
+            }
+        } label: {
+            SettingLabel(kind.displayName, detail: kind.detail)
         }
     }
 

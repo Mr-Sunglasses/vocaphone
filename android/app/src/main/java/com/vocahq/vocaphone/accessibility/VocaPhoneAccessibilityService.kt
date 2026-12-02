@@ -260,8 +260,20 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
 
     // ----------------------------------------------------------- insertion
 
-    override fun currentTargetPackage(): String? =
-        runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+    /**
+     * The app of the field a dictation would go into: the same lookup
+     * [insert] uses, which also searches other windows, and the active
+     * window's app only when no field is found.
+     */
+    override fun currentTargetPackage(): String? = runCatching {
+        focusedEditableNode()?.let { node ->
+            try {
+                node.packageName?.toString()
+            } finally {
+                node.recycleCompat()
+            }
+        } ?: rootInActiveWindow?.packageName?.toString()
+    }.getOrNull()
 
     override suspend fun insert(transcript: String, fit: InsertionFit.Style?): InsertionReport =
         withContext(Dispatchers.Main.immediate) {

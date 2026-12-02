@@ -152,6 +152,7 @@ fun SettingsScreen(
     onLanguage: (TranscriptionLanguage) -> Unit,
     onTranslateTo: (TranscriptionLanguage) -> Unit,
     onStyle: (WritingStyle) -> Unit,
+    onAppStyle: (packageName: String, label: String, style: WritingStyle?) -> Unit = { _, _, _ -> },
     onRepairSpeech: (Boolean) -> Unit,
     onSpokenPunctuation: (Boolean) -> Unit = {},
     grammarModel: GrammarModelState = GrammarModelState(),
@@ -334,7 +335,11 @@ fun SettingsScreen(
                     SettingsDivider(inset = true)
                     SettingsNavRow(
                         title = "Dictation",
-                        supporting = settings.style.displayName,
+                        supporting = settings.style.displayName + when (val apps = settings.appStyles.size) {
+                            0 -> ""
+                            1 -> " · 1 app has its own"
+                            else -> " · $apps apps have their own"
+                        },
                         icon = R.drawable.ic_dictation,
                         onClick = { onPageChange(SettingsPage.DICTATION) },
                     )
@@ -776,6 +781,13 @@ fun SettingsScreen(
                         onCheckedChange = onSpokenEmoji,
                     )
                 }
+                if (BuildConfig.FLOATING_INPUT) LaunchedEffect(Unit) { onLoadInstalledApps() }
+                AppStylesSection(
+                    global = settings.style,
+                    appStyles = settings.appStyles,
+                    installedApps = if (BuildConfig.FLOATING_INPUT) installedApps else emptyList(),
+                    onAppStyle = onAppStyle,
+                )
                 SettingsGroup(
                     title = "Recording",
                     footer = microphoneFooter(settings.microphone, microphone),

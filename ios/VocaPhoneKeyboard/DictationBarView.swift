@@ -58,6 +58,10 @@ final class DictationBarView: UIView, TypingStripViewDelegate {
     private var renderedLanguage: TranscriptionLanguage?
     private var renderedLanguageMenuKey: LanguageMenuKey?
     private var renderedStyle: WritingStyle?
+    private var renderedStyleKind: DictationFieldKind?
+    /// The kind of field being typed into, for its own writing style
+    /// (``DictationFieldKind``). Set by the controller with each document change.
+    var fieldKind: DictationFieldKind?
     private var visibleBodyView: UIView?
     private var renderedLayout: DictationBarLayout?
     /// Set from layout, not from traits: both a 320pt and a 430pt phone are
@@ -557,11 +561,15 @@ final class DictationBarView: UIView, TypingStripViewDelegate {
             languageButton.accessibilityValue = language.displayName
         }
 
-        let style = KeyboardPreferences.writingStyle
-        guard renderedStyle != style else { return }
+        // The style in force in this field: a chat or search field may have
+        // its own, and the menu then changes that one.
+        let kind = KeyboardPreferences.overridingKind(fieldKind)
+        let style = KeyboardPreferences.writingStyle(for: kind)
+        guard renderedStyle != style || renderedStyleKind != kind else { return }
         renderedStyle = style
+        renderedStyleKind = kind
         styleButton.menu = UIMenu(
-            title: "Writing style",
+            title: kind.map { "Writing style · \($0.displayName)" } ?? "Writing style",
             children: WritingStyle.allCases.map { option in
                 UIAction(
                     title: option.displayName,
@@ -569,7 +577,7 @@ final class DictationBarView: UIView, TypingStripViewDelegate {
                     state: option == style ? .on : .off
                 ) { [weak self] _ in
                     guard let self else { return }
-                    KeyboardPreferences.writingStyle = option
+                    KeyboardPreferences.pickWritingStyle(option, for: kind)
                     delegate?.dictationBarDidChangePreferences(self)
                 }
             }

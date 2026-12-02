@@ -29,6 +29,8 @@ import com.vocahq.vocaphone.local.LocalModelDescriptor
 import com.vocahq.vocaphone.core.TranscriptionLanguage
 import com.vocahq.vocaphone.core.TranscriptionQuality
 import com.vocahq.vocaphone.core.WritingStyle
+import com.vocahq.vocaphone.core.AppStyle
+import com.vocahq.vocaphone.core.AppStyles
 import com.vocahq.vocaphone.security.TokenVault
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -228,6 +230,12 @@ data class VocaPhoneSettings(
      */
     val translateTo: TranscriptionLanguage = ModelTranslationSupport.OFF,
     val style: WritingStyle = WritingStyle.DEFAULT,
+    /**
+     * Writing styles chosen for single apps, which win over [style] for a
+     * dictation into that app ([styleFor]). Empty by default: every app
+     * follows [style] until the user picks otherwise.
+     */
+    val appStyles: List<AppStyle> = emptyList(),
     /**
      * Whether hesitation sounds, false starts, and missing sentence punctuation
      * are repaired before the writing style is applied.
@@ -502,6 +510,30 @@ data class VocaPhoneSettings(
      * switches to a model that cannot honour it, and sending it anyway produces
      * the wrong-language failure this whole mechanism exists to prevent.
      */
+    /** The style a dictation into [packageName] is written in; see [AppStyles.resolve]. */
+    fun styleFor(packageName: String?): WritingStyle = AppStyles.resolve(style, appStyles, packageName)
+
+    /**
+     * These settings with [style] resolved for [packageName], so everything
+     * downstream that reads `style` finishes the dictation in that app's style.
+     */
+    fun forApp(packageName: String?): VocaPhoneSettings {
+        val resolved = styleFor(packageName)
+        return if (resolved == style) this else copy(style = resolved)
+    }
+
+    /**
+     * These settings for retrying a dictation recorded in [recordedStyle], so
+     * the retry finishes exactly as the first attempt would have, gateway and
+     * phone alike. A record with no style this version knows falls back to
+     * [forApp] for [packageName].
+     */
+    fun forRetry(recordedStyle: String?, packageName: String?): VocaPhoneSettings {
+        val recorded = WritingStyle.entries.firstOrNull { it.wireValue == recordedStyle }
+            ?: return forApp(packageName)
+        return if (recorded == style) this else copy(style = recorded)
+    }
+
     val effectiveLanguage: TranscriptionLanguage
         get() = ModelLanguageSupport.resolve(language, activeModelLanguages)
 
@@ -635,6 +667,27 @@ class SettingsRepository(private val context: Context) {
         put(Keys.TRANSLATE_TO, language.wireValue)
 
     suspend fun setStyle(style: WritingStyle) = put(Keys.STYLE, style.wireValue)
+
+    /** Dictations into [packageName] are written in [style] from now on. */
+    suspend fun setAppStyle(packageName: String, label: String, style: WritingStyle) {
+        context.dataStore.edit { preferences ->
+            val current = AppStyles.decode(preferences[Keys.APP_STYLES])
+            preferences[Keys.APP_STYLES] = AppStyles.encode(AppStyles.setting(current, packageName, label, style))
+        }
+    }
+
+    /** [packageName] follows the global style again. */
+    suspend fun removeAppStyle(packageName: String) {
+        context.dataStore.edit { preferences ->
+            val current = AppStyles.decode(preferences[Keys.APP_STYLES])
+            val remaining = AppStyles.removing(current, packageName)
+            if (remaining.isEmpty()) {
+                preferences.remove(Keys.APP_STYLES)
+            } else {
+                preferences[Keys.APP_STYLES] = AppStyles.encode(remaining)
+            }
+        }
+    }
 
     suspend fun setDictationTone(tone: DictationTone) = put(Keys.DICTATION_TONE, tone.id)
 
@@ -1199,6 +1252,7 @@ class SettingsRepository(private val context: Context) {
         language = TranscriptionLanguage.fromWire(this[Keys.LANGUAGE]),
         translateTo = TranscriptionLanguage.fromWire(this[Keys.TRANSLATE_TO]),
         style = WritingStyle.fromWire(this[Keys.STYLE]),
+        appStyles = AppStyles.decode(this[Keys.APP_STYLES]),
         dictationTone = DictationTone.fromStored(this[Keys.DICTATION_TONE]),
         microphone = MicrophonePreference.fromStored(this[Keys.MICROPHONE]),
         audioRetention = AudioRetention.fromHours(this[Keys.RETENTION_HOURS]),
@@ -1306,6 +1360,7 @@ class SettingsRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("transcription_language")
         val TRANSLATE_TO = stringPreferencesKey("translate_to")
         val STYLE = stringPreferencesKey("writing_style")
+        val APP_STYLES = stringPreferencesKey("app_writing_styles")
         val DICTATION_TONE = stringPreferencesKey("dictation_tone")
         val MICROPHONE = stringPreferencesKey("microphone_preference")
         val RETENTION_HOURS = intPreferencesKey("audio_retention_hours")

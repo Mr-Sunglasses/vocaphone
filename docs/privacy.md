@@ -617,6 +617,21 @@ the clip changed while a password field had the keyboard; for that last check
 the keyboard remembers only the clip's timestamp and a hash of its text, in
 memory, for the life of the process.
 
+**Style per app (Android) and per field kind (iOS).** On Android a writing
+style can be set for one app ("Casual in WhatsApp, Formal in Gmail"), from the
+keyboard's Style panel ("Only in <app>") or Settings › Dictation. The keyboard
+uses the package name Android already hands it in `EditorInfo` and looks up the
+app's display name once, off the main thread; VocaPhoneX uses the package of the
+focused field. The list of package names, app names and styles is kept only in
+the app's private settings (`allowBackup` is off), and is never part of usage
+reporting or the diagnostics export. The keyboard builds do not ask to
+see installed apps for it: the `<queries>` launcher entry stays in the `x`
+flavor only. iOS never tells a keyboard which app it is in, so the iOS keyboard
+offers a style per kind of field instead (Send return key, search box, email or
+link field), read from the field's own traits and stored as three App Group
+preferences; nothing about the app is read or kept. With no override set, which
+is the default, every dictation uses the global style as before.
+
 ## Android floating mic (VocaPhoneX, x flavor)
 
 The `x` sideload build (VocaPhoneX) replaces the keyboard with a floating

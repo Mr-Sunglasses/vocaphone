@@ -33,6 +33,14 @@ final class DictationSurfaceState: ObservableObject {
         get { storedStyle }
         set { change(&storedStyle, to: newValue) }
     }
+    /// The field kind whose own writing style is in force here
+    /// (``KeyboardPreferences/overridingKind(_:)``), or nil when the global
+    /// style is. The picker names it, and a choice made there changes it.
+    private var storedStyleKind: DictationFieldKind?
+    var styleKind: DictationFieldKind? {
+        get { storedStyleKind }
+        set { change(&storedStyleKind, to: newValue) }
+    }
     /// Whether anything has been typed since this keyboard instance came up.
     ///
     /// Only the compact row cares: it puts the action button in the middle
@@ -385,7 +393,7 @@ final class DictationSurfaceState: ObservableObject {
 
     func refreshPreferences() {
         language = KeyboardPreferences.effectiveTranscriptionLanguage
-        style = KeyboardPreferences.writingStyle
+        style = KeyboardPreferences.writingStyle(for: styleKind)
         usesCompactControls = KeyboardPreferences.compactControlsEnabled
         refreshQuickDictationReadiness()
     }
@@ -462,7 +470,7 @@ final class DictationSurfaceState: ObservableObject {
     }
 
     func select(style newStyle: WritingStyle) {
-        KeyboardPreferences.writingStyle = newStyle
+        KeyboardPreferences.pickWritingStyle(newStyle, for: styleKind)
         style = newStyle
         onStyleChanged?(newStyle)
         if !usesCompactControls { dismissPanel() }
@@ -951,7 +959,7 @@ struct DictationSurfaceView: View {
         } else if let panel = state.presentedPanel, !sessionIsOpen {
             switch panel {
             case .dashboard: compactControlsRow
-            case .style: pickerControlsRow(title: "Writing style")
+            case .style: pickerControlsRow(title: state.styleKind?.displayName ?? "Writing style")
             case .language: pickerControlsRow(title: "Dictation language")
             case .writing: pickerControlsRow(title: "Writing check")
             case .clipboard: pickerControlsRow(title: "Clipboard")
