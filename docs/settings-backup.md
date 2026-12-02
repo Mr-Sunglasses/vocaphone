@@ -53,7 +53,13 @@ languages.
   Settings the file names overwrite the phone's.
 - **The phone's own choices win.** A word this phone blocks is not learned from
   the file, and a word it learned or keeps in its dictionary is not blocked by
-  the file. A typo it already has a fix history for keeps it.
+  the file, nor is a word one of its typing fixes produces (blocking it would
+  forget that fix). A typo it already has a fix history for keeps it.
+- **Applied like the switch.** Settings that act on something running are
+  handed on as if changed in Settings: on iPhone, a file that turns Quick
+  Dictation off stops standby (and turning it on arms it), and clipboard
+  history is held to the imported switch and retention at once; on Android,
+  clips older than the imported retention are dropped.
 - **Full lists take nothing more.** The learned-word, blocked-word and
   typing-fix stores are capped; when one is full, the imported entries that do
   not fit are skipped rather than pushing out what the phone has.

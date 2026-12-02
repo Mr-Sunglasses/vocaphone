@@ -40,6 +40,9 @@ internal class SettingsBackupService(
                 .state.settings
         }
         val result = checkNotNull(outcome)
+        // The Settings picker prunes clips when the retention changes; a file
+        // with a shorter retention has to drop the expired clips the same way.
+        settings.pruneClipboardHistory()
         if (result.state.learnFromCorrections != learning) {
             correctionLearning.setEnabled(result.state.learnFromCorrections)
         }

@@ -230,6 +230,45 @@ struct SettingsBackupTests {
         #expect(learned.isBlocked("heck"))
     }
 
+    @Test func anImportedBlockNeverDeletesThisPhonesTypingFixes() throws {
+        var learned = LearnedWords()
+        for _ in 0..<LearnedWords.fixesBeforeLearning { learned.noteFix(typo: "teh", fix: "the") }
+        let report = SettingsRestore.restore(
+            try Self.backup(words: #""blocked":["The","heck"]"#),
+            defaults: Self.freshDefaults(),
+            learned: &learned
+        )
+        #expect(learned.learnedFixes.map { "\($0.typed)>\($0.fix)" } == ["teh>the"])
+        #expect(!learned.isBlocked("the"))
+        #expect(learned.isBlocked("heck"))
+        #expect(report.wordsAdded == 1)
+    }
+
+    @Test func turningQuickDictationOffInTheFileStopsStandby() {
+        typealias Standby = SettingsRestore.Standby
+        let on = Standby(enabled: true, duration: .tenMinutes)
+        let off = Standby(enabled: false, duration: .tenMinutes)
+        #expect(Standby.change(from: on, to: off) == .disable)
+        #expect(Standby.change(from: off, to: on) == .enable)
+        #expect(Standby.change(from: on, to: on) == .none)
+        #expect(Standby.change(from: off, to: Standby(enabled: false, duration: .twentyMinutes)) == .none)
+        #expect(Standby.change(from: on, to: Standby(enabled: true, duration: .twentyMinutes)) == .duration(.twentyMinutes))
+    }
+
+    @Test func importingQuickDictationOffWritesTheSwitchTheCoordinatorReads() throws {
+        let defaults = Self.freshDefaults()
+        defaults.set(true, forKey: KeyboardPreferences.quickDictationKey)
+        var learned = LearnedWords()
+        _ = SettingsRestore.restore(
+            try SettingsBackup.decode(Data(
+                #"{"format":"vocaphone-settings","schemaVersion":1,"settings":{"ios.quickDictation":false}}"#.utf8
+            )),
+            defaults: defaults,
+            learned: &learned
+        )
+        #expect(defaults.object(forKey: KeyboardPreferences.quickDictationKey) as? Bool == false)
+    }
+
     @Test func aFullBlockedListKeepsEveryWordItHad() throws {
         var learned = LearnedWords()
         let start = Date(timeIntervalSince1970: 0)

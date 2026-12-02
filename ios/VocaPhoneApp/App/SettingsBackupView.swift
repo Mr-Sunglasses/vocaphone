@@ -123,6 +123,7 @@ struct SettingsBackupView: View {
     /// result comes back to the page.
     private func importFile(at url: URL) {
         isWorking = true
+        let standbyBefore = SettingsRestore.Standby.stored
         Task {
             let result = await Task.detached(priority: .userInitiated) {
                 Self.restore(from: url)
@@ -131,6 +132,8 @@ struct SettingsBackupView: View {
             switch result {
             case .success(let report):
                 NotificationCenter.default.post(name: CorrectionLearningPreferences.didChange, object: nil)
+                applyStandby(from: standbyBefore)
+                coordinator.enforceClipboardHistory()
                 coordinator.refreshSetupStatus()
                 outcome = .imported(report)
             case .failure(let failure as SettingsBackup.Failure):
@@ -138,6 +141,17 @@ struct SettingsBackupView: View {
             case .failure:
                 outcome = .failed("That file could not be read.")
             }
+        }
+    }
+
+    /// Hands a Quick Dictation change the file made to the coordinator, the
+    /// same calls the Settings switch and picker make.
+    private func applyStandby(from before: SettingsRestore.Standby) {
+        switch SettingsRestore.Standby.change(from: before, to: .stored) {
+        case .none: break
+        case .enable: coordinator.setQuickDictationEnabled(true)
+        case .disable: coordinator.setQuickDictationEnabled(false)
+        case .duration(let duration): coordinator.setQuickDictationDuration(duration)
         }
     }
 

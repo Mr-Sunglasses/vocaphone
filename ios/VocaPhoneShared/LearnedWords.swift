@@ -257,6 +257,13 @@ struct LearnedWords: Codable, Equatable, Sendable {
         fixes?[Self.key(typo)] != nil
     }
 
+    /// Whether some typo fix on this iPhone produces `word`. Blocking the word
+    /// forgets those fixes, so an imported block must not land on it.
+    func isFixTarget(_ word: String) -> Bool {
+        let key = Self.key(word)
+        return fixes?.values.contains { Self.key($0.fix) == key } ?? false
+    }
+
     /// Typos with a fix history, learned or not: what ``fixCapacity`` bounds.
     var fixHistoryCount: Int { fixes?.count ?? 0 }
 

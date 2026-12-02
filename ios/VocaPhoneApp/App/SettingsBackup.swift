@@ -451,6 +451,32 @@ enum SettingsRestore {
         case gateway
     }
 
+    /// Quick Dictation's switch and window, read before and after an import.
+    /// The import only writes the stored values; standby itself belongs to the
+    /// recording coordinator, which this tells what to do so a file that turns
+    /// Quick Dictation off really stops the microphone.
+    struct Standby: Equatable, Sendable {
+        var enabled: Bool
+        var duration: QuickDictationDuration
+
+        static var stored: Standby {
+            Standby(enabled: KeyboardPreferences.quickDictationEnabled, duration: KeyboardPreferences.quickDictationDuration)
+        }
+
+        enum Change: Equatable, Sendable {
+            case none
+            case enable
+            case disable
+            case duration(QuickDictationDuration)
+        }
+
+        static func change(from before: Standby, to after: Standby) -> Change {
+            if before.enabled != after.enabled { return after.enabled ? .enable : .disable }
+            if after.enabled && before.duration != after.duration { return .duration(after.duration) }
+            return .none
+        }
+    }
+
     struct Report: Equatable, Sendable {
         var wordsAdded = 0
         var replacementsAdded = 0
@@ -539,7 +565,11 @@ enum SettingsRestore {
         }
         let learnedNow = Set(learned.words.map { $0.lowercased() })
         var newBlocked: [String] = []
-        for word in backup.blockedWords where !learned.isBlocked(word) && !learnedNow.contains(word.lowercased()) {
+        // Blocking a word also forgets the fixes that produce it, so a word one
+        // of this iPhone's own fixes types is left unblocked: the import never
+        // deletes what the phone already has.
+        for word in backup.blockedWords
+        where !learned.isBlocked(word) && !learnedNow.contains(word.lowercased()) && !learned.isFixTarget(word) {
             guard learned.blockedCount < LearnedWords.blockedCapacity else { break }
             learned.block(word, now: now)
             newBlocked.append(word)
