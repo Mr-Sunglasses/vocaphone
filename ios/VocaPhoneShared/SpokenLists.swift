@@ -161,10 +161,28 @@ enum SpokenLists {
     /// Titles written with a full stop before a name, which never end a sentence.
     static let titles: Set<String> = ["dr", "mr", "mrs", "ms", "mx", "prof", "rev", "capt", "lt", "sgt"]
 
-    /// Whether `before` leaves a quotation open: what someone said is not a command.
+    /// Whether `before` leaves a quotation open: what someone said is not a
+    /// command. A single quote opens one only at a word's start ("'Monday")
+    /// and closes one only at its end ("Monday.'"), so the apostrophe inside
+    /// "don't" is neither.
     private static func isQuoted(_ before: [Character]) -> Bool {
-        before.filter { $0 == "\"" }.count % 2 == 1
-            || before.filter { $0 == "“" }.count > before.filter { $0 == "”" }.count
+        if before.filter({ $0 == "\"" }).count % 2 == 1
+            || before.filter({ $0 == "“" }).count > before.filter({ $0 == "”" }).count
+        {
+            return true
+        }
+        var open = 0
+        for (index, character) in before.enumerated() where "'‘’".contains(character) {
+            let previous = index > 0 ? before[index - 1] : nil
+            let next = index + 1 < before.count ? before[index + 1] : nil
+            let opens = character != "’"
+                && (previous.map { $0.isWhitespace || "(\"“".contains($0) } ?? true)
+                && (next.map(isWordCharacter) ?? false)
+            let closes = character != "‘" && previous.map { !$0.isWhitespace } == true
+                && !(next.map(isWordCharacter) ?? false)
+            if opens { open += 1 } else if closes, open > 0 { open -= 1 }
+        }
+        return open > 0
     }
 
     // MARK: Lists
@@ -412,7 +430,11 @@ enum SpokenLists {
             let last = (position + 1 < layout.starts.count ? layout.starts[position + 1] : layout.lines) - 1
             var item = line.trimmingCharacters(in: .whitespaces)
             if index == last {
-                if !keepingStops.contains(index), item.hasSuffix("."), !item.hasSuffix("..") { item.removeLast() }
+                if !keepingStops.contains(index), item.hasSuffix("."), !item.hasSuffix(".."),
+                   !endsWithAbbreviation(item)
+                {
+                    item.removeLast()
+                }
                 item = item.trimmingTrailing { ",;:".contains($0) }
             }
             guard index == layout.starts[position] else { return item }
@@ -430,6 +452,16 @@ enum SpokenLists {
             layout.starts.contains(index) ? capitalized(line) : line
         }.joined(separator: "\n")
     }
+
+    /// Whether `item`'s final full stop belongs to its last word: "9 a.m.", "U.S.", "etc.".
+    private static func endsWithAbbreviation(_ item: String) -> Bool {
+        let last = item.split(separator: " ").last.map(String.init) ?? item
+        let word = String(last.dropLast().drop(while: { !isWordCharacter($0) }))
+        return word.contains(".") || abbreviations.contains(word.lowercased()) || titles.contains(word.lowercased())
+    }
+
+    /// Words whose full stop is part of the word, kept on a list item.
+    private static let abbreviations: Set<String> = ["etc", "inc", "ltd", "co", "corp", "jr", "sr", "vs", "approx"]
 
     private static func introducing(_ line: String) -> String {
         let trimmed = line.trimmingTrailing { $0.isWhitespace }

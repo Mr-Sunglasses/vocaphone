@@ -34,6 +34,9 @@
     {"text": "Lunch is at 9 a.m. We leave at noon. Scratch that.", "expected": "Lunch is at 9 a.m."},
     {"text": "Ask Mr. Lee. We leave at noon. Scratch that.", "expected": "Ask Mr. Lee."},
     {"text": "first buy milk\nbring a bag second call mom", "expected": "1. buy milk\nbring a bag\n2. call mom"},
+    {"text": "First, arrive at 9 a.m. Second, call mom.", "expected": "1. Arrive at 9 a.m.\n2. Call mom"},
+    {"text": "First, pens, paper, etc. Second, call the U.S. office.", "expected": "1. Pens, paper, etc.\n2. Call the U.S. office"},
+    {"text": "I don't know. Scratch that. I'll go.", "expected": "I'll go."},
     {"text": "Ignore this. Scratch that. First, buy milk. Second, call mom.", "expected": "1. Buy milk\n2. Call mom"}
   ],
   "unchanged": [
@@ -79,6 +82,9 @@
     "Scratch that idea, it won't work.",
     "Delete that one too.",
     "ten nine eight seven",
+    "She wrote 'Monday. Scratch that. Tuesday.' on the board.",
+    "She said ‘Monday. Scratch that.’ twice.",
+    "Tom's note read 'Lunch at one. Delete that.' and nothing else.",
     "First, buy milk. Third, pay rent. Second, call mom.",
     "first buy milk third pay rent second call mom",
     "Step one: open the app. Step two: tap record.",
@@ -107,6 +113,7 @@
     {"text": "first buy milk second call mom period", "spokenPunctuation": true, "expected": "1. Buy milk\n2. Call mom."},
     {"text": "first buy milk new line bring a bag second call mom", "spokenPunctuation": true, "expected": "1. Buy milk.\nBring a bag\n2. Call mom"},
     {"text": "first buy milk new paragraph bring a bag second call mom", "spokenPunctuation": true, "expected": "1. Buy milk.\n\nBring a bag\n2. Call mom"},
+    {"text": "First, arrive at 9 a.m. Second, call mom.", "expected": "1. Arrive at 9 a.m.\n2. Call mom"},
     {"text": "first buy milk second call mom", "language": "fr", "expected": "First buy milk second call mom."},
     {"text": "First, buy milk. Second, call mom.", "style": "raw", "expected": "First, buy milk. Second, call mom."}
   ],
@@ -120,6 +127,7 @@
     "Can you delete that?",
     "Please delete that file.",
     "Scratch that.",
-    "I'll scratch that itch later."
+    "I'll scratch that itch later.",
+    "She wrote 'Monday. Scratch that. Tuesday.' on the board."
   ]
 }

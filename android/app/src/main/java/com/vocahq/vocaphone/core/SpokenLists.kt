@@ -133,9 +133,28 @@ object SpokenLists {
     /** Titles written with a full stop before a name, which never end a sentence. */
     val TITLES: Set<String> = setOf("dr", "mr", "mrs", "ms", "mx", "prof", "rev", "capt", "lt", "sgt")
 
-    /** Whether [before] leaves a quotation open: what someone said is not a command. */
-    private fun isQuoted(before: String): Boolean =
-        before.count { it == '"' } % 2 == 1 || before.count { it == '“' } > before.count { it == '”' }
+    /**
+     * Whether [before] leaves a quotation open: what someone said is not a
+     * command. A single quote opens one only at a word's start ("'Monday")
+     * and closes one only at its end ("Monday.'"), so the apostrophe inside
+     * "don't" is neither.
+     */
+    private fun isQuoted(before: String): Boolean {
+        if (before.count { it == '"' } % 2 == 1 || before.count { it == '“' } > before.count { it == '”' }) return true
+        var open = 0
+        for (index in before.indices) {
+            val character = before[index]
+            if (character != '\'' && character != '‘' && character != '’') continue
+            val previous = before.getOrNull(index - 1)
+            val next = before.getOrNull(index + 1)
+            val opens = character != '’' && (previous == null || previous.isWhitespace() || previous in "(\"“") &&
+                next != null && next.isLetterOrDigit()
+            val closes = character != '‘' && previous != null && !previous.isWhitespace() &&
+                (next == null || !next.isLetterOrDigit())
+            if (opens) open += 1 else if (closes && open > 0) open -= 1
+        }
+        return open > 0
+    }
 
     // endregion
 
@@ -358,7 +377,9 @@ object SpokenLists {
             val last = (layout.starts.getOrNull(position + 1) ?: layout.lines) - 1
             var item = line.trim()
             if (index == last) {
-                if (index !in keepingStops && item.endsWith('.') && !item.endsWith("..")) item = item.dropLast(1)
+                if (index !in keepingStops && item.endsWith('.') && !item.endsWith("..") && !endsWithAbbreviation(item)) {
+                    item = item.dropLast(1)
+                }
                 item = item.trimEnd { it in ",;:" }
             }
             if (index == layout.starts[position]) (if (layout.numbered) "${position + 1}. " else "- ") + item else item
@@ -376,6 +397,15 @@ object SpokenLists {
         return lines.mapIndexed { index, line -> if (index in layout.starts) capitalized(line) else line }
             .joinToString("\n")
     }
+
+    /** Whether [item]'s final full stop belongs to its last word: "9 a.m.", "U.S.", "etc.". */
+    private fun endsWithAbbreviation(item: String): Boolean {
+        val word = item.substringAfterLast(' ').dropLast(1).trimStart { !it.isLetterOrDigit() }
+        return '.' in word || word.lowercase() in ABBREVIATIONS || word.lowercase() in TITLES
+    }
+
+    /** Words whose full stop is part of the word, kept on a list item. */
+    private val ABBREVIATIONS = setOf("etc", "inc", "ltd", "co", "corp", "jr", "sr", "vs", "approx")
 
     private fun introducing(line: String): String {
         val trimmed = line.trimEnd()
