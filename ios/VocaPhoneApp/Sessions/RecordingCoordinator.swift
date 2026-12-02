@@ -67,6 +67,9 @@ final class RecordingCoordinator {
     /// Releases the loaded speech model once a window has gone quiet. See
     /// ``LocalModelManager/releaseLoadedEngines()``.
     private var localEngineReleaseTask: Task<Void, Never>?
+    /// The model load started when Quick Dictation armed. See
+    /// `warmModelForStandby()`.
+    private var standbyWarmTask: Task<Void, Never>?
     private var memoryWarningObservation: (any NSObjectProtocol)?
     private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
     private var pipelineSessionID: UUID?
@@ -1425,12 +1428,38 @@ final class RecordingCoordinator {
     /// window that stays armed all day with nothing happening in it.
     private static let localEngineIdleRelease: Duration = .seconds(10 * 60)
 
-    private func scheduleLocalEngineRelease() {
+    private func scheduleLocalEngineRelease(after delay: Duration = localEngineIdleRelease) {
         localEngineReleaseTask?.cancel()
         localEngineReleaseTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.localEngineIdleRelease)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             self?.releaseLocalEnginesIfIdle()
+        }
+    }
+
+    /// Loads the selected on-device model for a standby window that was just
+    /// armed, and schedules its release if no dictation comes. See the call
+    /// in `armQuickDictation`.
+    private func warmModelForStandby() {
+        guard let id = EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: LocalTranscriptionPreferences.enabled,
+            selectedModelID: LocalTranscriptionPreferences.modelIdentifier,
+            isDownloaded: localModels.isDownloaded,
+            dictationInProgress: recorder.isRecording || startingSessionID != nil || pipelineTask != nil
+        ), let descriptor = LocalModelCatalog.descriptor(for: id)
+        else { return }
+        let language = KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
+        standbyWarmTask?.cancel()
+        standbyWarmTask = Task { [weak self] in
+            guard let self else { return }
+            let loaded = await self.localModels.warm(descriptor, language: language)
+            guard loaded, !Task.isCancelled else { return }
+            DiagnosticLog.record(.localEngineWarmedForStandby)
+            // A dictation that started meanwhile owns the model now, and
+            // schedules the usual idle release when it ends.
+            guard self.pipelineTask == nil, !self.recorder.isRecording, self.startingSessionID == nil
+            else { return }
+            self.scheduleLocalEngineRelease(after: EngineWarmPolicy.standbyHold)
         }
     }
 
@@ -2283,20 +2312,21 @@ final class RecordingCoordinator {
             quickDictationExpiresAt = availability.expiresAt
             beginQuickDictationWatcher(availability, duration: duration)
             liveActivity.startStandby(expiresAt: availability.expiresAt)
-            // No speech model is warmed here, and that is a measured choice.
-            //
             // The first dictation of a session spends 1.8-2.7 s building the
-            // engine while the microphone is already recording; every one after
-            // it spends 9 ms. Warming it at this point fixes that and breaks
-            // something worse: arming happens after every session, so the model
-            // then stays resident for the whole standby window, and the app went
-            // from never being memory-killed to hitting its three-gigabyte
-            // per-process limit within the hour. Killing the containing app
-            // takes the standby, the Live Activity and any unsaved session with
-            // it — a worse failure than a slow first dictation.
+            // engine; every one after it spends 9 ms. So the model is loaded
+            // now, while the user is still on their way back to the field.
             //
-            // Whatever fixes the latency has to bound how long the model stays
-            // in memory, not just when it is loaded.
+            // Bounded, because an unbounded warm-up here once took the app to
+            // its three-gigabyte limit within the hour: arming happens after
+            // every session, and the model then stayed resident for the whole
+            // standby window. Killing the containing app takes the standby,
+            // the Live Activity and any unsaved session with it — worse than a
+            // slow first dictation. So it loads only in the foreground and with
+            // room to spare (`EngineWarmPolicy.hasRoom`), is let go after
+            // `EngineWarmPolicy.standbyHold` if no dictation claims it, and
+            // goes sooner on memory pressure, a keyboard short of memory, or
+            // the window ending. Renewing an armed window does not reload it.
+            warmModelForStandby()
             DiagnosticLog.record(.quickDictationArmed)
             debugQuickDictation("armed until \(availability.expiresAt)")
         } catch {

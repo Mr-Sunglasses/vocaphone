@@ -38,4 +38,52 @@ struct EngineWarmPolicyTests {
         let warmed = OnboardingStage.allCases.filter(OnboardingPresentation.warmsSelectedModel(on:))
         #expect(warmed == [.microphone, .keyboard, .keyboardSwitch, .practice])
     }
+
+    // MARK: - Warming when Quick Dictation arms
+
+    @Test func standbyLoadsTheSelectedDownloadedModel() {
+        #expect(EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: true, selectedModelID: "parakeet", isDownloaded: { $0 == "parakeet" },
+            dictationInProgress: false
+        ) == "parakeet")
+    }
+
+    @Test func standbyLoadsNothingOnTheGatewayRoute() {
+        // The gateway transcribes; a local model here is memory for nothing.
+        #expect(EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: false, selectedModelID: "parakeet", isDownloaded: { _ in true },
+            dictationInProgress: false
+        ) == nil)
+    }
+
+    @Test func standbyLoadsNothingWithoutAModelOnDisk() {
+        #expect(EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: true, selectedModelID: nil, isDownloaded: { _ in true },
+            dictationInProgress: false
+        ) == nil)
+        #expect(EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: true, selectedModelID: "", isDownloaded: { _ in true },
+            dictationInProgress: false
+        ) == nil)
+        #expect(EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: true, selectedModelID: "parakeet", isDownloaded: { _ in false },
+            dictationInProgress: false
+        ) == nil)
+    }
+
+    @Test func standbyLeavesADictationToLoadItsOwnModel() {
+        // A dictation builds the engine beside the recording; a second load
+        // racing it would only cost memory.
+        #expect(EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: true, selectedModelID: "parakeet", isDownloaded: { _ in true },
+            dictationInProgress: true
+        ) == nil)
+    }
+
+    @Test func aStandbyWarmUpIsHeldForMinutesNotTheWholeWindow() {
+        // Quick Dictation windows run for hours; holding the model for one of
+        // them is what took the app to its memory limit before.
+        #expect(EngineWarmPolicy.standbyHold >= .seconds(60))
+        #expect(EngineWarmPolicy.standbyHold <= .seconds(5 * 60))
+    }
 }

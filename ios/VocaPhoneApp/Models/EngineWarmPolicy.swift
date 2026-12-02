@@ -31,4 +31,27 @@ enum EngineWarmPolicy {
         let usable = Int64(clamping: availableBytes) + max(residentBytes, 0)
         return usable >= max(modelBytes, 0) + headroomBytes
     }
+
+    /// How long a model loaded for a standby window is kept if no dictation
+    /// comes to use it. The keyboard asked the app to stand by because someone
+    /// is about to dictate; a few minutes covers that and no more. A dictation
+    /// that does come replaces this with the usual idle release, and memory
+    /// pressure, the keyboard running short, or the window ending release it
+    /// sooner.
+    static let standbyHold: Duration = .seconds(3 * 60)
+
+    /// The model to load when Quick Dictation arms, or nil for none: on-device
+    /// transcription is the route, a model is chosen and on disk, and no
+    /// dictation is already loading it its own way.
+    static func standbyTarget(
+        onDeviceRoute: Bool,
+        selectedModelID: String?,
+        isDownloaded: (String) -> Bool,
+        dictationInProgress: Bool
+    ) -> String? {
+        guard onDeviceRoute, !dictationInProgress,
+              let id = selectedModelID, !id.isEmpty, isDownloaded(id)
+        else { return nil }
+        return id
+    }
 }
