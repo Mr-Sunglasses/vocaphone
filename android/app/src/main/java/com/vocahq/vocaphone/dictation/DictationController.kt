@@ -877,23 +877,28 @@ class DictationController(
     /**
      * Dismisses a finished result (Inserted, Saved, a failure) back to idle.
      *
-     * Refused while a pipeline is starting: its phase has not turned busy
-     * yet, so the screen still shows the last result, and a reset there
-     * retired the generation the new dictation was about to own. That
-     * dictation then recorded and transcribed with nothing allowed to end
-     * it: its failure, its too-short discard and the settle-busy recovery all
-     * check the generation, so the screen stayed on "Transcribing" until the
-     * user cancelled (#169). A second tap on the mic while the first was
-     * still opening it was enough.
+     * While a pipeline is still running, only the screen is cleared: its
+     * generation is left alone. A reset there retired the generation a
+     * starting dictation was about to own (its phase not busy yet, so the
+     * screen still showed the last result). That dictation then recorded and
+     * transcribed with nothing allowed to end it: its failure, its too-short
+     * discard and the settle-busy recovery all check the generation, so the
+     * screen stayed on "Transcribing" until the user cancelled (#169). A
+     * second tap on the mic while the first was still opening it was enough.
+     * A result the app consumes while its pipeline is still saving it to
+     * History is cleared the same way, so it is not offered again.
      */
     fun clearTransient() {
-        if (transientClearable(
+        when (
+            transientClear(
                 phaseBusy = _state.value.phase.isBusy,
                 pipelineActive = pipeline?.isActive == true,
                 repairSettled = startupRepairSignal?.isCompleted == true,
             )
         ) {
-            reset()
+            TransientClear.KEEP -> Unit
+            TransientClear.SCREEN_ONLY -> _state.update { if (it.phase.isBusy) it else DictationState() }
+            TransientClear.RESET -> reset()
         }
     }
 
@@ -2221,17 +2226,31 @@ internal fun startStillPending(
     repairSettled: Boolean,
 ): Boolean = pipelineRecords && !finishRequested && !repairSettled
 
+internal enum class TransientClear {
+    /** A busy dictation is never dismissed. */
+    KEEP,
+
+    /** Back to idle on screen; the running pipeline keeps its generation. */
+    SCREEN_ONLY,
+
+    /** Back to idle, retiring whatever owned the state. */
+    RESET,
+}
+
 /**
- * Whether a finished result may be dismissed to idle. Not while a pipeline
- * owns the session and has not yet shown it: see
+ * How a finished result is dismissed to idle; see
  * [DictationController.clearTransient]. A pipeline that resolved into a
- * repair (following a model download) is only progress, and may be cleared.
+ * repair (following a model download) is only progress, and may be reset.
  */
-internal fun transientClearable(
+internal fun transientClear(
     phaseBusy: Boolean,
     pipelineActive: Boolean,
     repairSettled: Boolean,
-): Boolean = !phaseBusy && (!pipelineActive || repairSettled)
+): TransientClear = when {
+    phaseBusy -> TransientClear.KEEP
+    pipelineActive && !repairSettled -> TransientClear.SCREEN_ONLY
+    else -> TransientClear.RESET
+}
 
 /** Whether a Retry of [sessionId] is already running or waiting to. */
 internal fun retryInFlight(

@@ -1,6 +1,8 @@
 package com.vocahq.vocaphone.dictation
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -12,26 +14,46 @@ import org.junit.Test
 class StartupRaceTest {
 
     @Test
-    fun aResultCannotBeDismissedWhileADictationIsStarting() {
+    fun aResultDismissedWhileADictationIsStartingKeepsItsGeneration() {
         // The keyboard still shows the last "Inserted" (not busy), but a
-        // recording pipeline has been launched and owns the next generation.
-        assertFalse(transientClearable(phaseBusy = false, pipelineActive = true, repairSettled = false))
+        // recording pipeline has been launched and owns the next generation:
+        // the screen clears, the generation stays.
+        assertEquals(
+            TransientClear.SCREEN_ONLY,
+            transientClear(phaseBusy = false, pipelineActive = true, repairSettled = false),
+        )
     }
 
     @Test
-    fun aResultIsDismissedOnceNothingIsRunning() {
-        assertTrue(transientClearable(phaseBusy = false, pipelineActive = false, repairSettled = false))
+    fun aResultConsumedWhileItsPipelineSavesItIsStillCleared() {
+        // The app reads READY_TO_INSERT while deliver() is writing History:
+        // the dismissal must take effect, or the result is offered again.
+        assertNotEquals(
+            TransientClear.KEEP,
+            transientClear(phaseBusy = false, pipelineActive = true, repairSettled = false),
+        )
     }
 
     @Test
-    fun aRepairFollowingADownloadCanStillBeDismissed() {
-        assertTrue(transientClearable(phaseBusy = false, pipelineActive = true, repairSettled = true))
+    fun aResultIsResetOnceNothingIsRunning() {
+        assertEquals(
+            TransientClear.RESET,
+            transientClear(phaseBusy = false, pipelineActive = false, repairSettled = false),
+        )
+    }
+
+    @Test
+    fun aRepairFollowingADownloadIsReset() {
+        assertEquals(
+            TransientClear.RESET,
+            transientClear(phaseBusy = false, pipelineActive = true, repairSettled = true),
+        )
     }
 
     @Test
     fun aBusyDictationIsNeverDismissed() {
-        assertFalse(transientClearable(phaseBusy = true, pipelineActive = true, repairSettled = false))
-        assertFalse(transientClearable(phaseBusy = true, pipelineActive = false, repairSettled = false))
+        assertEquals(TransientClear.KEEP, transientClear(phaseBusy = true, pipelineActive = true, repairSettled = false))
+        assertEquals(TransientClear.KEEP, transientClear(phaseBusy = true, pipelineActive = false, repairSettled = false))
     }
 
     @Test
