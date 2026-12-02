@@ -22,18 +22,18 @@ class SherpaSearchTest {
     @Test
     fun `the parakeet transducers have a hotword vocabulary`() {
         val models = LocalModelCatalog.all.filter { it.hotwordVocabularyFile != null }
-        // Unified, an RNN-T, and the TDT v2 since sherpa-onnx 2.0.2 stopped
-        // its beam search dropping speech. v3 still drops clauses with a long
-        // list (docs/local-model-review.md).
+        // Unified, an RNN-T. v2 had one until it retired onto Unified; the
+        // multilingual Parakeet still drops clauses with a long list
+        // (docs/local-model-review.md).
         assertEquals(
-            setOf("parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"),
+            setOf("parakeet-unified-0.6b-en"),
             models.map { it.id }.toSet(),
         )
         models.forEach {
             assertEquals(it.id, SherpaFamily.NEMO_TRANSDUCER, it.sherpaFamily)
             assertEquals("${it.id}.bpe.vocab", it.hotwordVocabularyFile)
         }
-        listOf("parakeet-tdt-0.6b-v3", "giga-am-v3-ru").forEach { id ->
+        listOf("parakeet-tdt-0.6b-ultra", "giga-am-v4-ru").forEach { id ->
             assertNull(id, LocalModelCatalog.find(id)!!.hotwordVocabularyFile)
         }
     }
@@ -132,7 +132,7 @@ class SherpaSearchTest {
     @Test
     fun `beam search is only for a model with a vocabulary and a user with words`() {
         val transducers = LocalModelCatalog.all.filter { it.hotwordVocabularyFile != null }
-        assertEquals(2, transducers.size)
+        assertEquals(1, transducers.size)
         transducers.forEach { model ->
             assertTrue(model.id, takesHotwordSearch(model, sherpaHotwords(model, "Kanishk\nTailscale")))
             assertFalse(model.id, takesHotwordSearch(model, sherpaHotwords(model, "")))
@@ -187,7 +187,7 @@ class SherpaSearchTest {
     fun `the vocabulary is an asset at the name the catalog gives`() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }
             .first { File(it, "assets/speech").isDirectory }
-        listOf("parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en").forEach { id ->
+        listOf("parakeet-unified-0.6b-en").forEach { id ->
             val model = LocalModelCatalog.find(id)!!
             val lines = File(root, "assets/speech/${model.hotwordVocabularyFile}").readLines()
             assertEquals(id, 1_024, lines.size)

@@ -193,7 +193,7 @@ struct RecognitionHintsTests {
         let terms = RecognitionHints.terms(vocabulary: ["Kanishk", "Tailscale"])
         let qwen = try #require(LocalModelCatalog.descriptor(for: "qwen3-asr-0.6b"))
         #expect(RecognitionHints.sherpaHotwords(for: qwen, terms: terms) == "Kanishk,Tailscale")
-        let transducers = ["parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"]
+        let transducers = ["parakeet-unified-0.6b-en"]
         for id in transducers {
             let model = try #require(LocalModelCatalog.descriptor(for: id))
             #expect(RecognitionHints.sherpaHotwords(for: model, terms: terms) == "Kanishk/Tailscale", "\(id)")
@@ -213,11 +213,11 @@ struct RecognitionHintsTests {
         let whisper = Set(LocalModelCatalog.all.filter { $0.engine == .whisperKit }.map(\.id))
         #expect(reached == whisper.union([
             "qwen3-asr-0.6b", "oruk-fourier-2b",
-            "parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en",
+            "parakeet-unified-0.6b-en",
         ]))
         // A CTC model, v3 (whose beam search still drops clauses with a long
         // list) and the unmeasured GigaAM still take nothing.
-        for id in ["parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-v3", "giga-am-v3-ru"] {
+        for id in ["parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-ultra", "giga-am-v4-ru"] {
             #expect(LocalModelCatalog.descriptor(for: id)?.supportsCustomVocabulary == false, "\(id)")
         }
     }
@@ -226,20 +226,20 @@ struct RecognitionHintsTests {
 
     @Test func theParakeetTransducersHaveAHotwordVocabulary() {
         let models = LocalModelCatalog.all.filter { $0.hotwordVocabularyFile != nil }
-        // Unified, an RNN-T, and the TDT v2 since sherpa-onnx 2.0.2 stopped
-        // its beam search dropping speech. v3 still drops clauses with a long
-        // list (docs/local-model-review.md).
-        #expect(Set(models.map(\.id)) == ["parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"])
+        // Unified, an RNN-T. v2 had one until it retired onto Unified; the
+        // multilingual Parakeet still drops clauses with a long list
+        // (docs/local-model-review.md).
+        #expect(Set(models.map(\.id)) == ["parakeet-unified-0.6b-en"])
         for model in models {
             #expect(model.sherpaFamily == .nemoTransducer, "\(model.id)")
             #expect(model.hotwordVocabularyFile == "\(model.id).bpe.vocab")
         }
-        for id in ["parakeet-tdt-0.6b-v3", "giga-am-v3-ru"] {
+        for id in ["parakeet-tdt-0.6b-ultra", "giga-am-v4-ru"] {
             #expect(LocalModelCatalog.descriptor(for: id)?.hotwordVocabularyFile == nil, "\(id)")
         }
     }
 
-    @Test(arguments: ["parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v2-en"])
+    @Test(arguments: ["parakeet-unified-0.6b-en"])
     func theBundledVocabularyIsWhereTheProjectBundlesIt(id: String) throws {
         let model = try #require(LocalModelCatalog.descriptor(for: id))
         let name = try #require(model.hotwordVocabularyFile)

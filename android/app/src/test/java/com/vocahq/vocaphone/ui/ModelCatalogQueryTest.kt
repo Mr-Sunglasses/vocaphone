@@ -83,7 +83,7 @@ class ModelCatalogQueryTest {
     fun singleLanguageModelsAreNeverCalledMultilingual() {
         // Read off the sherpa family, both of these used to be "the fastest
         // multilingual model that fits this phone".
-        listOf("giga-am-v3-ru", "parakeet-tdt-0.6b-v2-en").forEach { id ->
+        listOf("giga-am-v4-ru", "parakeet-unified-0.6b-en").forEach { id ->
             val why = LocalModelCatalog.find(id)!!.recommendationWhy()
             assertTrue("$id: $why", !why.contains("multilingual", ignoreCase = true))
         }

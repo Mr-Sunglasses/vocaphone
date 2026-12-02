@@ -11,6 +11,7 @@ float32 WAV the app captures:
 | `librispeech-other` | LibriSpeech test-other | Read English, harder speakers |
 | `librispeech-long` | Consecutive test-clean and test-other utterances from one chapter, joined into 45-90 s clips | Windowing and chunk seams, where both September 2026 bugs were |
 | `fleurs-hi` | FLEURS Hindi test | Hindi in Devanagari |
+| `fleurs-de`, `-es`, `-fr`, `-ru` | FLEURS German, Latin American Spanish, French and Russian test | The European languages the multilingual and Russian models cover |
 | `vocab-en` | `vocab_en.json`, spoken by macOS `say` in six English voices | Names, product names and jargon, with the Dictionary a user would have entered |
 | `pauses-en` | `pauses_en.json`, spoken by `say` with 0.8-2.0 s silences mid-clause, after commas and between sentences | Full stops and capitals written at a thinking pause |
 
@@ -75,16 +76,6 @@ ARCHIVES = {
         328_757_843,
         "d09c181bba5cf717b3dee7d4d592af11a3ee3a09e08ae025c5506f6ebe961c29",
     ),
-    "fleurs-hi_in-test.tar.gz": (
-        f"https://huggingface.co/datasets/google/fleurs/resolve/{FLEURS_REVISION}/data/hi_in/audio/test.tar.gz",
-        249_331_325,
-        "47c238b9cf7016ba596639bb3038b0c89dc6e85759f16d09c4f58c6dfa25c65f",
-    ),
-    "fleurs-hi_in-test.tsv": (
-        f"https://huggingface.co/datasets/google/fleurs/resolve/{FLEURS_REVISION}/data/hi_in/test.tsv",
-        473_366,
-        "889e82e2875490f9533ff59ab67326fcfa01cf828fc4412758aaaa1f442a729f",
-    ),
     # LibriSpeech-PC: JSON manifests only, no audio. openslr publishes no
     # checksum for it; this is the SHA-256 of the 2026-12-01 download (MD5
     # 5abf7be035b9ed1d2f2d7e5137b3b5dd).
@@ -95,7 +86,28 @@ ARCHIVES = {
     ),
 }
 
-SETS = ("librispeech-clean", "librispeech-other", "librispeech-long", "fleurs-hi", "vocab-en", "pauses-en")
+# FLEURS test splits, by the set's language code: the FLEURS config, then the
+# size and SHA-256 of its audio archive and of its transcript table.
+FLEURS = {
+    "hi": ("hi_in", 249_331_325, "47c238b9cf7016ba596639bb3038b0c89dc6e85759f16d09c4f58c6dfa25c65f",
+           473_366, "889e82e2875490f9533ff59ab67326fcfa01cf828fc4412758aaaa1f442a729f"),
+    "de": ("de_de", 568_734_559, "e86b42dfcdef749926cd92135045f87c25966c09e50d01c401adb04ee7d8628f",
+           559_542, "82fab72c58a347345675c238f2492bb997105a4ab45d69e2a2b34ed29082fa97"),
+    # Latin American Spanish: the one Spanish split FLEURS has.
+    "es": ("es_419", 582_112_372, "981802f6c828fd214fcf8bfc1036d80c9184b6eeb5650b3f7882f8affec046c9",
+           599_882, "d107a93a4f54a18ac25cd470bb4cdadce14fb075b0c1d1542258e274d209ec09"),
+    "fr": ("fr_fr", 349_036_055, "d23690e102f373554d1b544cd2ff1e76e4fedeb04953c0b72751a1b7c518cfdd",
+           456_972, "5d06d338b242e00786fcf12c4c92008b9f399d5a5c872c91dca90572e7869c0d"),
+    "ru": ("ru_ru", 433_142_634, "8a0d6a0d23c3421f50c575bcf65d875cd19dadae2f7cabb415024f81b65178b1",
+           735_258, "cd54f261220f49afbb4c128633a737eca4a22f6c0a8233d3cc891478d06676e6"),
+}
+for _code, (_config, _tar_size, _tar_sha, _tsv_size, _tsv_sha) in FLEURS.items():
+    _base = f"https://huggingface.co/datasets/google/fleurs/resolve/{FLEURS_REVISION}/data/{_config}"
+    ARCHIVES[f"fleurs-{_config}-test.tar.gz"] = (f"{_base}/audio/test.tar.gz", _tar_size, _tar_sha)
+    ARCHIVES[f"fleurs-{_config}-test.tsv"] = (f"{_base}/test.tsv", _tsv_size, _tsv_sha)
+FLEURS_SETS = tuple(f"fleurs-{code}" for code in FLEURS)
+
+SETS = ("librispeech-clean", "librispeech-other", "librispeech-long", *FLEURS_SETS, "vocab-en", "pauses-en")
 # Sets `say` speaks, so only a Mac builds them.
 SPOKEN_SETS = ("vocab-en", "pauses-en")
 # Not a set: LibriSpeech-PC references added to the LibriSpeech sets in place.
@@ -392,28 +404,30 @@ def add_punctuation(out: Path, punctuated: dict[str, str], text: dict[str, str])
         print(f"{name}: {sum('punctuated' in clip for clip in clips)} of {len(clips)} clips punctuated")
 
 
-def fleurs_hindi(out: Path, downloads: Path, limit: int) -> None:
+def fleurs(out: Path, downloads: Path, code: str, limit: int) -> None:
+    config = FLEURS[code][0]
+    name = f"fleurs-{code}"
     rows = {}
-    with (download("fleurs-hi_in-test.tsv", downloads)).open(newline="") as handle:
+    with (download(f"fleurs-{config}-test.tsv", downloads)).open(newline="") as handle:
         for row in csv.reader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
             # id, file name, raw transcription, normalised transcription, ...
             rows[row[1]] = row[2]
     chosen = set(evenly(sorted(rows), limit))
     clips = []
-    with tarfile.open(download("fleurs-hi_in-test.tar.gz", downloads), "r:gz") as tar:
+    with tarfile.open(download(f"fleurs-{config}-test.tar.gz", downloads), "r:gz") as tar:
         for member in tar:
-            name = Path(member.name).name
-            if name not in chosen or not member.isfile():
+            file = Path(member.name).name
+            if file not in chosen or not member.isfile():
                 continue
             handle = tar.extractfile(member)
             if handle is None:
                 continue
             samples = read_wav_bytes(handle.read())
-            key = name.removesuffix(".wav")
-            write_wav(out / "sets" / "fleurs-hi" / name, samples)
-            clips.append({"id": key, "file": name, "seconds": round(len(samples) / RATE, 3), "language": "hi", "text": rows[name]})
+            key = file.removesuffix(".wav")
+            write_wav(out / "sets" / name / file, samples)
+            clips.append({"id": key, "file": file, "seconds": round(len(samples) / RATE, 3), "language": code, "text": rows[file]})
     clips.sort(key=lambda clip: clip["id"])
-    write_set(out, "fleurs-hi", clips)
+    write_set(out, name, clips)
 
 
 def pinned_spec(path: Path, expected: str, constant: str, set_name: str) -> dict:
@@ -590,8 +604,9 @@ def main() -> None:
         for archive in ("test-clean.tar.gz", "test-other.tar.gz"):
             text.update(librispeech_text(download(archive, downloads)))
         add_punctuation(args.out, punctuated, text)
-    if "fleurs-hi" in args.sets:
-        fleurs_hindi(args.out, downloads, args.limit)
+    for code in FLEURS:
+        if f"fleurs-{code}" in args.sets:
+            fleurs(args.out, downloads, code, args.limit)
     if "vocab-en" in args.sets:
         vocab_set(args.out)
     if "pauses-en" in args.sets:

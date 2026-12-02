@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReadyPageTest {
-    private val parakeet = "parakeet-tdt-0.6b-v2-en"
+    private val parakeet = "parakeet-unified-0.6b-en"
     private val ready = if (BuildConfig.FLOATING_INPUT) {
         SetupStatus(
             microphone = true, notifications = true, disclosureAccepted = true,

@@ -62,31 +62,30 @@ class DeviceProfileTest {
             picks.map { it.role },
         )
         assertEquals("parakeet-unified-0.6b-en", picks[0].model.id)
-        assertEquals("parakeet-tdt-0.6b-v3", picks[1].model.id)
+        assertEquals("parakeet-tdt-0.6b-ultra", picks[1].model.id)
         assertTrue(picks[2].model.sizeBytes < 100_000_000L)
     }
 
     /**
      * Parakeet Unified replaced v2 as the English answer: the same download and
-     * memory, fewer errors. v2 stays in the catalog for anyone who has it.
+     * memory, fewer errors. v2 has left the catalog and retires onto Unified.
      */
     @Test
-    fun `the earlier english parakeet stays in the catalog but is not offered`() {
-        val earlier = LocalModelCatalog.find("parakeet-tdt-0.6b-v2-en")
-        assertTrue(earlier != null && earlier.coversLanguage("en"))
-        for (ram in listOf(4L, 8L, 16L)) {
-            val ids = LocalModelCatalog.recommendations(profile(ram, language = "en")).map { it.model.id }
-            assertTrue("$ram GB: $ids", "parakeet-tdt-0.6b-v2-en" !in ids)
-        }
+    fun `the earlier english parakeet has retired onto unified`() {
+        assertTrue(LocalModelCatalog.find("parakeet-tdt-0.6b-v2-en") == null)
+        assertEquals(
+            "parakeet-unified-0.6b-en",
+            RetiredModels.replacementFor("parakeet-tdt-0.6b-v2-en", 8, sherpaAvailable = true),
+        )
     }
 
     @Test
     fun `a regional language leads with its own specialist and still offers the rest`() {
         val picks = LocalModelCatalog.recommendations(profile(8, language = "ru"))
-        assertEquals("giga-am-v3-ru", picks[0].model.id)
+        assertEquals("giga-am-v4-ru", picks[0].model.id)
         assertEquals(ModelPickRole.REGIONAL, picks[0].role)
         // The multilingual and English answers stay on offer next to it.
-        assertEquals("parakeet-tdt-0.6b-v3", picks[1].model.id)
+        assertEquals("parakeet-tdt-0.6b-ultra", picks[1].model.id)
         assertEquals("parakeet-unified-0.6b-en", picks[2].model.id)
         assertTrue(picks.size in 3..4)
         picks.forEach { assertTrue(profile(8).fits(it.model)) }
@@ -143,18 +142,22 @@ class DeviceProfileTest {
             LocalModelCatalog.recommended(profile(8, language = "ko")).id,
         )
         assertEquals(
-            "giga-am-v3-ru",
+            "giga-am-v4-ru",
             LocalModelCatalog.recommended(profile(8, language = "ru")).id,
         )
-        // Hindi has no specialist since Dolphin Small was retired, so a
-        // Whisper build that covers it leads.
-        val hindi = LocalModelCatalog.recommended(profile(8, language = "hi"))
+        // Hindi leads with IndicConformer; without sherpa, a Whisper build
+        // that covers it does.
+        assertEquals(
+            "indic-conformer-hi",
+            LocalModelCatalog.recommended(profile(8, language = "hi")).id,
+        )
+        val hindi = LocalModelCatalog.recommended(profile(8, sherpa = false, language = "hi"))
         assertEquals(LocalModelEngine.WHISPER, hindi.engine)
         assertTrue(hindi.coversLanguage("hi"))
         // Italian has no specialist in the catalog, so the widest multilingual
         // model that covers it leads instead of a small Whisper.
         val italian = LocalModelCatalog.recommended(profile(8, language = "it"))
-        assertEquals("parakeet-tdt-0.6b-v3", italian.id)
+        assertEquals("parakeet-tdt-0.6b-ultra", italian.id)
         assertTrue(italian.coversLanguage("it"))
     }
 

@@ -63,7 +63,7 @@ class DictateCopyTest {
     @Test
     fun theModelChipSaysDownloadingWhileOneIsOnItsWay() {
         val local = VocaPhoneSettings(localTranscriptionEnabled = true)
-        assertEquals(DictateCopy.DOWNLOADING, dictateModelChipLabel(local, downloading = "parakeet-tdt-0.6b-v2-en"))
+        assertEquals(DictateCopy.DOWNLOADING, dictateModelChipLabel(local, downloading = "parakeet-unified-0.6b-en"))
         assertEquals(DictateCopy.NO_MODEL, dictateModelChipLabel(local, downloading = null))
     }
 }

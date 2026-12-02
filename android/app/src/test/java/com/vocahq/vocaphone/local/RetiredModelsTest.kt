@@ -155,7 +155,14 @@ class RetiredModelsTest {
         assertEquals("sense-voice", replacement("paraformer-zh-small", ram = 2))
         // The Russian model kept its weights family and changed id, so that an
         // already-downloaded v2 is swept rather than failing its SHA-256 check.
-        assertEquals("giga-am-v3-ru", replacement("giga-am-ctc-ru"))
+        assertEquals("giga-am-v4-ru", replacement("giga-am-ctc-ru"))
+        // Parakeet v2 moves to Unified: the same download and memory, fewer
+        // errors everywhere.
+        assertEquals("parakeet-unified-0.6b-en", replacement("parakeet-tdt-0.6b-v2-en"))
+        // The multilingual Parakeet and GigaAM move to their successors, which
+        // need the same memory.
+        assertEquals("parakeet-tdt-0.6b-ultra", replacement("parakeet-tdt-0.6b-v3"))
+        assertEquals("giga-am-v4-ru", replacement("giga-am-v3-ru"))
     }
 
     @Test

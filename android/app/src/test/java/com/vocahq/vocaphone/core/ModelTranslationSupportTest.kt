@@ -29,8 +29,8 @@ class ModelTranslationSupportTest {
         assertEquals(whisper, targets("large-v3-turbo-q8_0"))
         // The transducers and CTC models transcribe and nothing else. Parakeet
         // v3 is the one people expect to translate because it is multilingual.
-        assertTrue(targets("parakeet-tdt-0.6b-v3").isEmpty())
-        assertTrue(targets("parakeet-tdt-0.6b-v2-en").isEmpty())
+        assertTrue(targets("parakeet-tdt-0.6b-ultra").isEmpty())
+        assertTrue(targets("parakeet-unified-0.6b-en").isEmpty())
         assertTrue(targets("sense-voice").isEmpty())
         // An English-only model has nothing to translate from either way.
         assertTrue(targets("parakeet-tdt-ctc-110m-en").isEmpty())
@@ -152,7 +152,7 @@ class ModelTranslationSupportTest {
             requireNotNull(LocalModelCatalog.find(id)).translationNeedsExplicitSource
         assertTrue(needsSource("canary-180m-flash"))
         assertFalse(needsSource("small-q8_0"))
-        assertFalse(needsSource("parakeet-tdt-0.6b-v3"))
+        assertFalse(needsSource("parakeet-tdt-0.6b-ultra"))
     }
 
     /**
@@ -171,7 +171,7 @@ class ModelTranslationSupportTest {
         assertEquals("de", onCanary.translationTarget)
 
         // Same stored choice, a model that cannot translate.
-        val onParakeet = onCanary.copy(localModelId = "parakeet-tdt-0.6b-v3")
+        val onParakeet = onCanary.copy(localModelId = "parakeet-tdt-0.6b-ultra")
         assertTrue(onParakeet.activeModelTranslationTargets.isEmpty())
         assertEquals(ModelTranslationSupport.OFF, onParakeet.effectiveTranslateTo)
         assertEquals("", onParakeet.translationTarget)

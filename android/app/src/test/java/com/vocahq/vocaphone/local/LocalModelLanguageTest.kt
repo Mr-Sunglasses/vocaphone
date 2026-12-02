@@ -93,14 +93,14 @@ class LocalModelLanguageTest {
     @Test
     fun anAutoDetectingLocalModelStillOffersTheLanguagesItCovers() {
         val configured =
-            settings(TranscriptionLanguage.RUSSIAN, localModelId = "parakeet-tdt-0.6b-v3")
+            settings(TranscriptionLanguage.RUSSIAN, localModelId = "parakeet-tdt-0.6b-ultra")
         assertEquals(TranscriptionLanguage.RUSSIAN, configured.effectiveLanguage)
         assertTrue(configured.activeModelDetectsLanguage)
         assertTrue(configured.activeModelLanguages.contains("uk"))
         // Hindi is not one of the 25, so it still falls back.
         assertEquals(
             TranscriptionLanguage.AUTOMATIC,
-            settings(TranscriptionLanguage.HINDI, localModelId = "parakeet-tdt-0.6b-v3")
+            settings(TranscriptionLanguage.HINDI, localModelId = "parakeet-tdt-0.6b-ultra")
                 .effectiveLanguage,
         )
     }
@@ -138,7 +138,7 @@ class LocalModelLanguageTest {
     @Test
     fun everyLanguageParakeetCoversHasAPickerEntry() {
         val picker = TranscriptionLanguage.entries.map { it.wireValue }.toSet()
-        val parakeet = LocalModelCatalog.find("parakeet-tdt-0.6b-v3")!!
+        val parakeet = LocalModelCatalog.find("parakeet-tdt-0.6b-ultra")!!
         assertEquals(25, parakeet.languageCodes.size)
         assertTrue(
             "missing picker entries: ${parakeet.languageCodes - picker}",

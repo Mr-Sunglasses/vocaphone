@@ -145,7 +145,7 @@ class SherpaDecodingMethodTest {
 
     @Test
     fun `a family without a language field serves windows under a relabelled language`() {
-        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-v3"))
+        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-ultra"))
         assertTrue(
             sherpaEngineStillLoaded(
                 model = parakeet,
@@ -163,7 +163,7 @@ class SherpaDecodingMethodTest {
     @Test
     fun `a reloaded engine still rejects the windows of the old dictation`() {
         val canary = requireNotNull(LocalModelCatalog.find("canary-180m-flash"))
-        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-v3"))
+        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-ultra"))
         // Canary bakes the language in, so a different one is a different engine.
         assertFalse(
             sherpaEngineStillLoaded(

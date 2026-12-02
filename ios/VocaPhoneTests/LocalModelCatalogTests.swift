@@ -65,10 +65,10 @@ struct LocalModelCatalogTests {
 
     @Test func sherpaLanguageContractsMatchTheirFamilies() {
         #expect(LocalModelCatalog.descriptor(for: "canary-180m-flash")?.languageCodes == ["en", "de", "es", "fr"])
-        #expect(LocalModelCatalog.descriptor(for: "giga-am-v3-ru")?.languageCodes == ["ru"])
+        #expect(LocalModelCatalog.descriptor(for: "giga-am-v4-ru")?.languageCodes == ["ru"])
         // Detecting the language is not the same as covering every language:
         // Parakeet v3 decides for itself, and knows exactly 25.
-        let parakeet = LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-v3")
+        let parakeet = LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-ultra")
         #expect(parakeet?.detectsLanguageAutomatically == true)
         #expect(parakeet?.languageCodes.count == 25)
         #expect(parakeet?.languageCodes.contains("ru") == true)
@@ -84,7 +84,7 @@ struct LocalModelCatalogTests {
     /// has to be a row the user can actually reach.
     @Test func everyLanguageAModelCoversHasAPickerEntry() {
         let picker = LocalModelLanguages.picker
-        let parakeet = LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-v3")
+        let parakeet = LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-ultra")
         #expect(parakeet?.languageCodes.count == 25)
         for model in LocalModelCatalog.all {
             #expect(
@@ -134,15 +134,15 @@ struct LocalModelCatalogTests {
         let english = LocalModelCatalog.recommendations(deviceMemoryGB: 8, language: "en")
         #expect(english.map(\.role) == [.english, .multilingual, .compact])
         #expect(english[0].model.id == "parakeet-unified-0.6b-en")
-        #expect(english[1].model.id == "parakeet-tdt-0.6b-v3")
+        #expect(english[1].model.id == "parakeet-tdt-0.6b-ultra")
         #expect(english[2].model.sizeBytes < english[0].model.sizeBytes)
 
         // A regional language leads with its own specialist and still sees the
         // multilingual and English answers next to it.
         let russian = LocalModelCatalog.recommendations(deviceMemoryGB: 8, language: "ru")
         #expect(russian[0].role == .regional)
-        #expect(russian[0].model.id == "giga-am-v3-ru")
-        #expect(russian[1].model.id == "parakeet-tdt-0.6b-v3")
+        #expect(russian[0].model.id == "giga-am-v4-ru")
+        #expect(russian[1].model.id == "parakeet-tdt-0.6b-ultra")
         #expect(russian.count >= 3)
     }
 
@@ -160,7 +160,7 @@ struct LocalModelCatalogTests {
         #expect(picks[0].model.covers("en"))
         #expect(picks[0].model.covers("ru"))
         // The specialists stay, as alternates rather than as the answer.
-        #expect(picks.contains { $0.model.id == "giga-am-v3-ru" })
+        #expect(picks.contains { $0.model.id == "giga-am-v4-ru" })
         #expect(picks.contains { $0.model.id == "parakeet-unified-0.6b-en" })
     }
 
@@ -171,7 +171,7 @@ struct LocalModelCatalogTests {
         #expect(spoken == ["ru"])
         let picks = LocalModelCatalog.recommendations(deviceMemoryGB: 8, languages: spoken)
         #expect(picks[0].role == .regional)
-        #expect(picks[0].model.id == "giga-am-v3-ru")
+        #expect(picks[0].model.id == "giga-am-v4-ru")
     }
 
     @Test func everyEnabledKeyboardLanguageIsInTheSpokenList() {
@@ -181,7 +181,7 @@ struct LocalModelCatalogTests {
         )
         #expect(spoken == ["en", "zh", "ja", "ko", "ru"])
         let picks = LocalModelCatalog.recommendations(deviceMemoryGB: 8, languages: spoken)
-        #expect(picks.contains { $0.model.id == "giga-am-v3-ru" })
+        #expect(picks.contains { $0.model.id == "giga-am-v4-ru" })
         #expect(picks.contains { $0.model.id == "sense-voice" })
     }
 
@@ -205,7 +205,7 @@ struct LocalModelCatalogTests {
         #expect(spoken == ["en", "ru"])
         #expect(!spoken.contains("zh"))
         let picks = LocalModelCatalog.recommendations(deviceMemoryGB: 8, languages: spoken)
-        #expect(picks.contains { $0.model.id == "giga-am-v3-ru" })
+        #expect(picks.contains { $0.model.id == "giga-am-v4-ru" })
         #expect(!picks.contains { $0.model.id == "sense-voice" })
     }
 
@@ -233,7 +233,7 @@ struct LocalModelCatalogTests {
             deviceMemoryGB: 8,
             languages: ["ru", "en"]
         )
-        #expect(pick?.id == "parakeet-tdt-0.6b-v3")
+        #expect(pick?.id == "parakeet-tdt-0.6b-ultra")
         #expect(pick?.covers("en") == true)
         #expect(pick?.covers("ru") == true)
     }
@@ -271,7 +271,7 @@ struct LocalModelCatalogTests {
     @Test func onboardingOffersOnlyTheMostAccurateModels() {
         let picks = LocalModelCatalog.onboardingRecommendations(deviceMemoryGB: 6, languages: ["en"])
         #expect(picks.map(\.model.id) == [
-            "parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-v3", "parakeet-tdt-ctc-110m-en",
+            "parakeet-unified-0.6b-en", "parakeet-tdt-0.6b-ultra", "parakeet-tdt-ctc-110m-en",
         ])
         #expect(picks.allSatisfy { LocalModelCatalog.isHighAccuracy($0.model, for: "en") })
     }
@@ -285,20 +285,17 @@ struct LocalModelCatalogTests {
         )
         #expect(picks.count == 3)
         #expect(picks[0].model.id == "parakeet-unified-0.6b-en")
-        #expect(picks.contains { $0.model.id == "openai_whisper-large-v3-v20240930_626MB" })
+        #expect(picks.contains { $0.model.id == "indic-conformer-hi" })
     }
 
-    /// Dolphin Small was the Hindi starter until it was retired. Whisper's
-    /// most accurate build replaces it where it fits, and a phone that cannot
-    /// hold it still gets a Hindi model rather than an English one.
-    @Test func hindiLeadsWithWhisperLargeWhereItFits() {
-        #expect(
-            LocalModelCatalog.recommended(deviceMemoryGB: 6, language: "hi").id
-                == "openai_whisper-large-v3-v20240930_626MB"
-        )
+    /// IndicConformer is the Hindi model where it fits: about a quarter of
+    /// Whisper Small's errors on FLEURS Hindi. A phone that cannot hold it
+    /// still gets a Hindi model rather than an English one.
+    @Test func hindiLeadsWithIndicConformerWhereItFits() {
+        #expect(LocalModelCatalog.recommended(deviceMemoryGB: 6, language: "hi").id == "indic-conformer-hi")
         #expect(LocalModelCatalog.recommended(deviceMemoryGB: 3, language: "hi").covers("hi"))
         let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["hi"])
-        #expect(choices.first?.model.id == "openai_whisper-large-v3-v20240930_626MB")
+        #expect(choices.first?.model.id == "indic-conformer-hi")
         #expect(choices.first { $0.kind == .smaller }?.model.id == "openai_whisper-small_216MB")
     }
 
@@ -310,31 +307,25 @@ struct LocalModelCatalogTests {
             deviceMemoryGB: 6,
             languages: ["hr", "en", "hi"]
         )
-        #expect(picks.first?.model.id == "parakeet-tdt-0.6b-v3")
+        #expect(picks.first?.model.id == "parakeet-tdt-0.6b-ultra")
         #expect(picks.first.map { $0.model.covers("hr") } == true)
     }
 
     /// Parakeet Unified replaced v2 as the English answer: the same download
-    /// and memory, fewer errors. v2 stays in the catalog for anyone who has it,
-    /// but is no longer one of the first-run cards, which would otherwise be
-    /// three 660 MB English models.
-    @Test func theEarlierEnglishParakeetStaysButIsNotOffered() {
-        let earlier = LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-v2-en")
-        #expect(earlier?.covers("en") == true)
-        #expect(earlier.map { LocalModelCatalog.isHighAccuracy($0, for: "en") } == false)
-        for memory in [4, 6, 8] {
-            let picks = LocalModelCatalog.onboardingRecommendations(
-                deviceMemoryGB: memory, languages: ["en"]
-            )
-            #expect(!picks.contains { $0.model.id == "parakeet-tdt-0.6b-v2-en" }, "\(memory) GB")
-        }
+    /// and memory, fewer errors. v2 has left the catalog and retires onto it.
+    @Test func theEarlierEnglishParakeetHasRetiredOntoUnified() {
+        #expect(LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-v2-en") == nil)
+        #expect(
+            RetiredLocalModels.replacement(for: "parakeet-tdt-0.6b-v2-en", deviceMemoryGB: 6)
+                == "parakeet-unified-0.6b-en"
+        )
     }
 
     @Test func choicesAreBestSmallerAndWiderForEnglish() {
         let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["en"])
         #expect(choices.map(\.kind) == [.best, .smaller, .moreLanguages])
         #expect(choices.map(\.model.id) == [
-            "parakeet-unified-0.6b-en", "parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-v3",
+            "parakeet-unified-0.6b-en", "parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-ultra",
         ])
     }
 
@@ -413,7 +404,7 @@ struct LocalModelCatalogTests {
 
     @Test func croatianIsOfferedTheEuropeanModelFirst() {
         let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["hr", "hi"])
-        #expect(choices.first?.model.id == "parakeet-tdt-0.6b-v3")
+        #expect(choices.first?.model.id == "parakeet-tdt-0.6b-ultra")
     }
 
     /// A phone too small for any of them still gets something to download.
@@ -438,7 +429,6 @@ struct LocalModelCatalogTests {
 
     @Test func everyFamilyHasItsMaker() {
         let maker = { (id: String) in LocalModelCatalog.descriptor(for: id)?.maker }
-        #expect(maker("parakeet-tdt-0.6b-v2-en") == .nvidia)
         #expect(maker("parakeet-unified-0.6b-en") == .nvidia)
         #expect(maker("canary-180m-flash") == .nvidia)
         #expect(maker("openai_whisper-base") == .openAI)
@@ -446,7 +436,7 @@ struct LocalModelCatalogTests {
         #expect(maker("zipformer-vi") == .nextGenKaldi)
         #expect(maker("sense-voice") == .alibaba)
         #expect(maker("qwen3-asr-0.6b") == .alibaba)
-        #expect(maker("giga-am-v3-ru") == .sber)
+        #expect(maker("giga-am-v4-ru") == .sber)
     }
 
     @Test func accuracyRankingsOnlyReferenceAvailableModels() {

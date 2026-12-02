@@ -9,11 +9,11 @@ working memory, language coverage, and download size are separate evidence.
 | Choice | Assessment |
 | --- | --- |
 | Moonshine v2 Tiny and Base English | Remove both: retired onto Parakeet TDT-CTC 110M English, now the English starter and small English pick. Both Moonshine builds return empty transcripts for inputs of 9.4 s or more under the pinned runtime; the app windows up to 14 s. Even on shorter clips Base is less accurate. |
-| Parakeet v2 English and v3 multilingual | Keep: English specialization and 25-language automatic recognition serve different needs. NVIDIA's GPU long-audio limits are not phone memory guarantees. |
+| Parakeet v2 English and v3 multilingual | Both retired on 2026-12-02: v2 onto Parakeet Unified, v3 onto Parakeet Ultra. See "Model refresh (2026-12-02)". |
 | Canary 180M Flash | Keep: compact English/German/Spanish/French recognition plus translation involving English. Published WER does not establish that it beats every regional model. |
 | SenseVoice and small Paraformer | Keep: SenseVoice covers five East Asian/English languages; Paraformer remains a smaller Chinese download. The previous export comparison supports the SenseVoice repin, but was not repeated on a phone in this review. |
 | Dolphin Small instead of Base as a starter | Reasonable quality-first choice for supported Indic/Asian languages. An aggregate evaluation is not a guaranteed improvement for every language or accent. |
-| GigaAM v3 Russian | Keep the punctuation-capable RNN-T export actually in the catalog. The previous PR description incorrectly described the final selection as CTC. |
+| GigaAM v3 Russian | Retired on 2026-12-02 onto GigaAM v4, the same punctuated RNN-T layout. See "Model refresh (2026-12-02)". |
 | Multilingual Whisper rungs | Keep for broad language coverage and custom vocabulary. The 626 MB iOS large-v3-v20240930 export is Turbo despite the directory lacking `turbo`. Android uses whisper.cpp Q8; iOS uses Core ML compressed weights, so Android quantization conclusions do not apply to iOS. |
 | Duplicate quantizations, older large variants, English Distil rows | Retirement simplifies choice and reclaims obsolete downloads. Distil's English-only coverage was mislabeled. Its published short-form comparison against full Large v3 is not a benchmark against the retained compressed Turbo export. |
 | Android Q5 removal | Q8 has support in the pinned ARM repack implementation that Q5 lacks. This is a reason to retain Q8, not proof of a universal 2.5–2.8× phone speedup. Q5's smaller weights can matter under memory pressure; no matched phone WER/latency/peak-memory experiment was performed here. |
@@ -68,6 +68,84 @@ What it showed:
   WhisperKit 1.1.0 skips the rest of the window.
 - Android Whisper Hindi text is decoded per segment, and a character split
   between segments comes out as mojibake.
+
+## Model refresh (2026-12-02)
+
+Three retirements and one addition, chosen by measuring each candidate against
+the model it would replace. Every number below is from the exact int8 files the
+catalog now pins, decoded with sherpa-onnx 2.0.3 (the version both apps ship)
+through its Python wheel on the Mac: greedy search, 14 s windows, the
+[`tools/asr-bench`](../tools/asr-bench/README.md) sets and normaliser. That is
+not the apps' decode path (no VAD seams, no finishing), so treat the numbers as
+a like-for-like comparison between models rather than as in-app WER.
+
+| Model | Set | Clips | WER | CER |
+| --- | --- | --- | --- | --- |
+| **Parakeet Ultra** | LibriSpeech clean | 200 | **2.12** | 0.78 |
+| Parakeet v3 | LibriSpeech clean | 200 | 3.22 | 1.96 |
+| **Parakeet Ultra** | LibriSpeech other | 200 | **4.85** | 2.04 |
+| Parakeet v3 | LibriSpeech other | 200 | 5.77 | 2.53 |
+| **Parakeet Ultra** | 45–90 s long-form | 24 | **10.31** | 8.16 |
+| Parakeet v3 | 45–90 s long-form | 24 | 21.13 | 18.77 |
+| **Parakeet Ultra** | FLEURS German | 200 | **7.34** | 2.70 |
+| Parakeet v3 | FLEURS German | 200 | 10.63 | 4.62 |
+| **Parakeet Ultra** | FLEURS Spanish | 200 | **3.37** | 1.37 |
+| Parakeet v3 | FLEURS Spanish | 200 | 4.37 | 2.24 |
+| **Parakeet Ultra** | FLEURS French | 200 | **6.59** | 2.61 |
+| Parakeet v3 | FLEURS French | 200 | 8.30 | 3.80 |
+| **Parakeet Ultra** | FLEURS Russian | 200 | **8.05** | 2.37 |
+| Parakeet v3 | FLEURS Russian | 200 | 9.03 | 2.83 |
+| **GigaAM v4** | FLEURS Russian | 200 | **4.71** | 1.78 |
+| GigaAM v3 | FLEURS Russian | 200 | 5.26 | 1.51 |
+| **IndicConformer Hindi** | FLEURS Hindi | 200 | **15.46** | 6.29 |
+| Omnilingual 300M | FLEURS Hindi | 200 | 36.44 | 16.49 |
+
+Decisions:
+
+- **Parakeet v3 → Parakeet Ultra** (`parakeet-tdt-0.6b-ultra`). Moondream's
+  post-training of v3: the same architecture, tokenizer (`tokens.txt` is byte
+  for byte v3's), 25 languages, 670 MB and CC-BY-4.0. Fewer errors on all seven
+  sets, and half the errors on long-form, where both models lose words at the
+  14 s window cuts this harness makes (the apps cut at silences instead).
+  Still greedy: v3's beam search dropped clauses with a long hotword list, and
+  Ultra has not been measured with one.
+- **GigaAM v3 → GigaAM v4** (`giga-am-v4-ru`). The same punctuated RNN-T layout
+  and memory, MIT, 15 MB larger. Fewer word errors on FLEURS Russian (4.71
+  against 5.26) and on Sber's own nine-set average (5.99 against 9.51), with a
+  slightly higher CER here. v4 was also trained on English, so English words
+  inside Russian dictation come out in Latin script; it is still listed as
+  Russian only.
+- **Parakeet v2 → Parakeet Unified.** Already beaten on every in-app set at the
+  same size and memory (see "Added: Parakeet Unified" below); it had stayed
+  listed for people who had it. Its hotword vocabulary goes with it.
+- **Added: IndicConformer Hindi** (`indic-conformer-hi`). AI4Bharat's
+  IndicConformer 600M (MIT), the CTC branch with the Hindi vocabulary baked
+  into its head so it loads as a plain NeMo CTC model, 676 MB. It is now the
+  Hindi pick on both platforms, ahead of Whisper Large v3 Turbo, which was
+  never measured on Hindi here; Whisper Small scored 67.3 (iOS) and 85.1
+  (Android) on 50 of these clips. Caveats: AI4Bharat may have trained on
+  FLEURS, and the model writes no punctuation (the styler restores what it can,
+  as for Omnilingual). The int8 export is a community one
+  (`Sporer/sherpa-onnx-indic-conformer-600m-ctc-hi-int8`), pinned by revision;
+  mirror it under VocaHQ if it ever has to move.
+
+Each retired id moves to its successor on launch, through `RetiredModels.kt`
+and `RetiredLocalModels.swift`, and users are asked to download it before they
+dictate again (see "Retirement migration" below). The three successors need the
+same memory as what they replace.
+
+Considered and not added this time:
+
+- **Arabic** (NVIDIA FastConformer, CC-BY-4.0): only an fp32 export of 458 MB
+  exists; it needs a VocaHQ-hosted int8 build first, like Parakeet 110M.
+- **Haas-ja v1.0** (Japanese, Apache-2.0, ships a hotword vocabulary): needs a
+  sherpa-onnx release after 2.0.3.
+- **Nemotron 3.5 ASR Streaming** (Hindi, Arabic, Turkish and more, punctuated):
+  needs an online-recognizer path neither app has.
+- **FireRedASR2** (Mandarin): 1.23 GB, no punctuation, a new recognizer family.
+- **Cohere Transcribe**: best open English WER published, but 2.89 GB int8.
+- **Parakeet Redux**: its sherpa export is as large as Ultra and much worse in
+  int8.
 
 ## Added: Parakeet Unified 0.6B English, the English pick in place of v2
 
@@ -736,7 +814,9 @@ Checked on Hugging Face and not added:
   exports appear.
 - **Zipformer Vietnamese 30M (2026-02-09).** Smaller and better on VLSP, but
   CC-BY-NC-ND.
-- **Thai Zipformer, Canary 1B v2.** No sherpa-onnx offline export found.
+- **Canary 1B v2.** No sherpa-onnx offline export found. A Thai Zipformer
+  export does exist (`sherpa-onnx-zipformer-thai-2024-06-20`, GigaSpeech2), but
+  its accuracy and license were not checked.
 - Omnilingual 1B, Canary 1B, and larger generative ASR models need substantially
   more resources or additional runtime integration. A desktop leaderboard win
   alone does not justify adding them to a phone keyboard.

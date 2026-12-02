@@ -52,8 +52,8 @@ class DeviceProfileLanguagesTest {
     fun anEnglishPhoneWithARussianKeyboardIsNotOfferedEnglishFirst() {
         val ids = picks(listOf("en", "ru"))
         assertFalse("English-only must not lead", ids.first() == "parakeet-unified-0.6b-en")
-        assertTrue("the Russian specialist is offered", "giga-am-v3-ru" in ids)
-        assertTrue("the multilingual Parakeet covers both", "parakeet-tdt-0.6b-v3" in ids)
+        assertTrue("the Russian specialist is offered", "giga-am-v4-ru" in ids)
+        assertTrue("the multilingual Parakeet covers both", "parakeet-tdt-0.6b-ultra" in ids)
         assertTrue("English-only is still there for the English half", "parakeet-unified-0.6b-en" in ids)
     }
 
@@ -70,7 +70,7 @@ class DeviceProfileLanguagesTest {
         assertTrue("and it covers Hindi", multilingual!!.coversLanguage("hi"))
         assertFalse(
             "the European-only Parakeet is not passed off as covering Hindi",
-            multilingual.id == "parakeet-tdt-0.6b-v3",
+            multilingual.id == "parakeet-tdt-0.6b-ultra",
         )
     }
 
@@ -93,7 +93,7 @@ class DeviceProfileLanguagesTest {
 
     @Test
     fun coversAllRequiresEveryLanguage() {
-        val parakeetV3 = LocalModelCatalog.find("parakeet-tdt-0.6b-v3")!!
+        val parakeetV3 = LocalModelCatalog.find("parakeet-tdt-0.6b-ultra")!!
         assertTrue(parakeetV3.coversAll(listOf("en", "de", "fr")))
         assertFalse(parakeetV3.coversAll(listOf("en", "hi")))
         assertTrue("empty is no restriction", parakeetV3.coversAll(emptyList()))

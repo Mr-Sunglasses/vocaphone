@@ -125,7 +125,7 @@ class LocalPerformancePolicyTest {
             maxCpuKHz = 2_800_000,
             sherpaAvailable = true,
         )
-        val parakeet = LocalModelCatalog.find("parakeet-tdt-0.6b-v3")!!
+        val parakeet = LocalModelCatalog.find("parakeet-tdt-0.6b-ultra")!!
         val whisperBase = LocalModelCatalog.find("base-q8_0")!!
         val whisperSmall = LocalModelCatalog.find("small-q8_0")!!
         val whisperLarge = LocalModelCatalog.find("large-v3-turbo-q8_0")!!
@@ -145,6 +145,6 @@ class LocalPerformancePolicyTest {
         assertFalse(LocalModelCatalog.isSlowOnMobile(LocalModelCatalog.find("base-q8_0")!!))
         assertFalse(LocalModelCatalog.isSlowOnMobile(LocalModelCatalog.find("tiny-q8_0")!!))
         assertFalse(LocalModelCatalog.isSlowOnMobile(LocalModelCatalog.find("parakeet-tdt-ctc-110m-en")!!))
-        assertFalse(LocalModelCatalog.isSlowOnMobile(LocalModelCatalog.find("parakeet-tdt-0.6b-v3")!!))
+        assertFalse(LocalModelCatalog.isSlowOnMobile(LocalModelCatalog.find("parakeet-tdt-0.6b-ultra")!!))
     }
 }

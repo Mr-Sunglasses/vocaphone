@@ -60,28 +60,6 @@ internal object SherpaModelCatalog {
             ),
         ),
         sherpa(
-            id = "parakeet-tdt-0.6b-v2-en",
-            languageCodes = setOf("en"),
-            displayName = "Parakeet TDT 0.6B English",
-            repository = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
-            revision = "1ab9323565ddb038682214b292f588070a538ce2",
-            family = SherpaFamily.NEMO_TRANSDUCER,
-            sizeBytes = 661_190_513L,
-            minimumRamGB = 4,
-            languages = "English",
-            englishOnly = true,
-            files = listOf(
-                PinnedFile("encoder.int8.onnx", 652_184_296L,
-                    "a32b12d17bbbc309d0686fbbcc2987b5e9b8333a7da83fa6b089f0a2acd651ab"),
-                PinnedFile("decoder.int8.onnx", 7_257_753L,
-                    "b6bb64963457237b900e496ee9994b59294526439fbcc1fecf705b31a15c6b4e"),
-                PinnedFile("joiner.int8.onnx", 1_739_080L,
-                    "7946164367946e7f9f29a122407c3252b680dbae9a51343eb2488d057c3c43d2"),
-                PinnedFile("tokens.txt", 9_384L,
-                    "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"),
-            ),
-        ),
-        sherpa(
             id = "parakeet-unified-0.6b-en",
             languageCodes = setOf("en"),
             displayName = "Parakeet Unified 0.6B English",
@@ -95,7 +73,7 @@ internal object SherpaModelCatalog {
             // The export carries only the offline half of the model. It writes its
             // own punctuation and capitals and, in conversational speech, numbers
             // as digits -- "35.3%", "$1,200", "6 p.m." -- which finishing leaves
-            // alone. NVIDIA Open Model License, where v2 and v3 are CC-BY-4.0. See
+            // alone. NVIDIA Open Model License, where v2 and Ultra are CC-BY-4.0. See
             // docs/local-model-review.md.
             repository = "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
             revision = "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
@@ -116,23 +94,35 @@ internal object SherpaModelCatalog {
             ),
         ),
         sherpa(
-            id = "parakeet-tdt-0.6b-v3",
+            id = "parakeet-tdt-0.6b-ultra",
             languageCodes = PARAKEET_V3_LANGUAGES,
             detectsLanguage = true,
-            displayName = "Parakeet TDT 0.6B",
-            repository = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-            revision = "2bda32ec70b097a55adaa07d9a7173915b43cc78",
+            displayName = "Parakeet Ultra 0.6B",
+            // Moondream's Parakeet Ultra: NVIDIA's Parakeet TDT 0.6B v3 post-trained,
+            // with the same architecture, tokenizer (tokens.txt is byte for byte
+            // v3's), 25 languages, size and CC-BY-4.0 license. It replaces v3
+            // under a new id so a downloaded v3 is swept as retired rather than
+            // failing its SHA-256 check. Moondream reports fewer errors on all 25
+            // FLEURS languages (average 11.62 to 9.55). Through sherpa-onnx 2.0.3
+            // on the Mac, 14 s windows, greedy, WER (v3 in brackets):
+            //   LibriSpeech clean 2.12 (3.22)   other 4.85 (5.77)
+            //   45-90 s long-form 10.31 (21.13)
+            // See docs/local-model-review.md for FLEURS German, Spanish, French
+            // and Russian. Greedy only, as v3 was: its beam search with hotwords
+            // has not been measured.
+            repository = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+            revision = "402e1190ce85b9793118ee223db21fb0d12f52db",
             family = SherpaFamily.NEMO_TRANSDUCER,
-            sizeBytes = 670_478_772L,
+            sizeBytes = 670_576_835L,
             minimumRamGB = 4,
             languages = "25 languages · auto-detect",
             files = listOf(
-                PinnedFile("encoder.int8.onnx", 652_184_281L,
-                    "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"),
-                PinnedFile("decoder.int8.onnx", 11_845_275L,
-                    "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"),
+                PinnedFile("encoder.int8.onnx", 652_282_345L,
+                    "b43072e1b721f18a3df03fcfeb763ff7c4debdf29843598a3aba2f703e2780a3"),
+                PinnedFile("decoder.int8.onnx", 11_845_274L,
+                    "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922"),
                 PinnedFile("joiner.int8.onnx", 6_355_277L,
-                    "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"),
+                    "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2"),
                 PinnedFile("tokens.txt", 93_939L,
                     "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
             ),
@@ -197,9 +187,20 @@ internal object SherpaModelCatalog {
             ),
         ),
         sherpa(
-            id = "giga-am-v3-ru",
+            id = "giga-am-v4-ru",
             languageCodes = setOf("ru"),
-            displayName = "GigaAM v3 Russian",
+            displayName = "GigaAM v4 Russian",
+            // GigaAM v4, in place of v3 under a new id so an already-downloaded
+            // v3 directory is swept as retired rather than failing its SHA-256
+            // check. Same file layout and memory, MIT. Sber's own average over
+            // nine Russian sets drops from 9.51 to 5.99 WER; FLEURS Russian
+            // through sherpa-onnx 2.0.3 on the Mac, 200 clips, greedy:
+            //   v4 4.71 WER / 1.78 CER   v3 5.26 / 1.51
+            // v4 was also trained on English, so English words and phrases
+            // inside Russian dictation come out in Latin script; the picker
+            // still lists it as Russian only, because nothing here has
+            // measured it as an English model.
+            //
             // The RNN-T export, not the CTC one. GigaAM publishes both and its
             // own evaluation puts the transducer ahead on every set it reports
             // -- 8.4 average WER against the CTC's 9.2, and Whisper's 25.1 --
@@ -216,21 +217,21 @@ internal object SherpaModelCatalog {
             // The decoder and joiner are full precision while the encoder is
             // int8 -- that is how upstream ships it, and `quantizedOrPlain` in
             // the recognizers resolves each graph independently because of it.
-            repository = "csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16",
-            revision = "a6039be7cee829a9044a69ac0ebaf1c191217c97",
+            repository = "csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28",
+            revision = "963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1",
             family = SherpaFamily.NEMO_TRANSDUCER,
-            sizeBytes = 231_897_202L,
+            sizeBytes = 247_400_177L,
             minimumRamGB = 2,
             languages = "Russian",
             files = listOf(
-                PinnedFile("encoder.int8.onnx", 224_570_820L,
-                    "369f35a71bf288d3b8e0391fabd8dba5f2314088d440bca474056b7b4b6e66bf"),
-                PinnedFile("decoder.onnx", 4_600_132L,
-                    "38fc7475443ea2a26f63211ca350f73ac50fff824ab7a3876ee2bd610c53bbc4"),
-                PinnedFile("joiner.onnx", 2_712_896L,
-                    "602ff7017a93311aad34df1437c8d7f49911353c13d6eae7a6ee7b041339465c"),
-                PinnedFile("tokens.txt", 13_354L,
-                    "39abae20e692998290c574e606f11a9edef2902a1995463fcff63d1490cf22b7"),
+                PinnedFile("encoder.int8.onnx", 240_077_125L,
+                    "fb46dc31e87e4984dae9a2505dceb2cb9bf7b45dc12992dd09425dc0a773ce9d"),
+                PinnedFile("decoder.onnx", 4_600_143L,
+                    "af4b2b18119edd8886f7f1707e425fdf6d33b04fecee10694946c097b75073d2"),
+                PinnedFile("joiner.onnx", 2_712_927L,
+                    "5dd00da87105cefba92ee239a04d6e1fdb8b22c3e8240223aa435da732828aee"),
+                PinnedFile("tokens.txt", 9_982L,
+                    "4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923"),
             ),
         ),
         sherpa(
@@ -248,6 +249,34 @@ internal object SherpaModelCatalog {
                     "3addd00ef5bd1742078389e540b77394e4a508bdf2f4c9ad1b4a76d93e76598e"),
                 PinnedFile("tokens.txt", 28_557L,
                     "732f64c53909f2620c713f4106b487d92e6f54a6915b3cd3d1dbd32f9f4f392a"),
+            ),
+        ),
+        sherpa(
+            id = "indic-conformer-hi",
+            languageCodes = setOf("hi"),
+            displayName = "IndicConformer Hindi",
+            // AI4Bharat's IndicConformer 600M (MIT), the CTC branch with the Hindi
+            // vocabulary baked into its head, so sherpa-onnx loads it as a plain
+            // NeMo CTC model. The first Hindi specialist here: FLEURS Hindi
+            // through sherpa-onnx 2.0.3 on the Mac, 200 clips, greedy, 15.46 WER
+            // / 6.29 CER, where Whisper Small in the app scored 67.3 / 36.5
+            // (iOS) and 85.1 / 66.5 (Android) on 50 of the same clips. AI4Bharat
+            // may have trained on FLEURS, so the number may flatter it; the gap
+            // to Whisper is too wide for that to change the pick. It writes no
+            // punctuation, like Omnilingual: the styler restores what it can.
+            // The int8 export is a community one, pinned by revision like every
+            // other row; mirror it under VocaHQ if it ever has to move.
+            repository = "Sporer/sherpa-onnx-indic-conformer-600m-ctc-hi-int8",
+            revision = "d9a1a931af5196623eb2f8bb92d126dc87752571",
+            family = SherpaFamily.NEMO_CTC,
+            sizeBytes = 675_724_512L,
+            minimumRamGB = 4,
+            languages = "Hindi",
+            files = listOf(
+                PinnedFile("model.int8.onnx", 675_721_504L,
+                    "ac2655dc5b43db9d54dda97c39f828414cb8688c7b41b282219b23a58db86c73"),
+                PinnedFile("tokens.txt", 3_008L,
+                    "fab0943d8b8fb8f121771eb78172dfb7d036de2d3cfa8305c9b64fb24584efb0"),
             ),
         ),
         sherpa(
