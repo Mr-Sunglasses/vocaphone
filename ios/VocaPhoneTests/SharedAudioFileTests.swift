@@ -315,7 +315,7 @@ struct SharedAudioFileTests {
         for file in [stale, staleTmp, current, unrelated] { try Data([1]).write(to: file) }
 
         let found = SharedAudioFile.abandonedIncomingCopies(
-            documents: documents, temporary: temporary, keeping: current, minimumAge: 0
+            documents: documents, temporary: temporary, keeping: [current], minimumAge: 0
         ).map(\.lastPathComponent).sorted()
         #expect(found == ["old.m4a", "old.opus"])
     }
@@ -339,10 +339,98 @@ struct SharedAudioFileTests {
         let found = SharedAudioFile.abandonedIncomingCopies(
             documents: documents,
             temporary: root.appendingPathComponent("tmp"),
-            keeping: nil,
+            keeping: [],
             minimumAge: SharedAudioFile.abandonedIncomingAge,
             now: now
         ).map(\.lastPathComponent)
         #expect(found == ["old.opus"])
+    }
+
+    @Test func everyQueuedRequestsCopyIsKept() throws {
+        let root = try makeDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let documents = root.appendingPathComponent("Documents", isDirectory: true)
+        let inbox = documents.appendingPathComponent("Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let names = ["running.m4a", "queued.opus", "orphan.opus"]
+        for name in names { try Data([1]).write(to: inbox.appendingPathComponent(name)) }
+        let found = SharedAudioFile.abandonedIncomingCopies(
+            documents: documents,
+            temporary: root.appendingPathComponent("tmp"),
+            keeping: [inbox.appendingPathComponent("running.m4a"), inbox.appendingPathComponent("queued.opus")],
+            minimumAge: 0
+        ).map(\.lastPathComponent)
+        #expect(found == ["orphan.opus"])
+    }
+
+    /// A is running, B waits for it, C is opened (cancelling B). When A ends,
+    /// B must not sweep, and must not delete C's newly delivered copy.
+    @Test @MainActor func aCancelledQueuedRequestTouchesOnlyItsOwnCopy() async {
+        let queue = SharedAudioQueue()
+        let a = URL(fileURLWithPath: "/inbox/a.m4a")
+        let b = URL(fileURLWithPath: "/inbox/b.m4a")
+        let c = URL(fileURLWithPath: "/inbox/c.m4a")
+        var sweeps: [[URL]] = []
+        var discarded: [URL] = []
+        var ran: [URL] = []
+        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        let (started, didStart) = AsyncStream.makeStream(of: Void.self)
+
+        queue.enqueue(a, sweep: { sweeps.append($0) }, discard: { discarded.append($0) }, work: {
+            ran.append(a)
+            didStart.yield()
+            // A finishes its window regardless of B and C arriving.
+            for await _ in gate { break }
+        })
+        for await _ in started { break }
+        queue.enqueue(b, sweep: { sweeps.append($0) }, discard: { discarded.append($0) }, work: { ran.append(b) })
+        let last = queue.enqueue(c, sweep: { sweeps.append($0) }, discard: { discarded.append($0) }, work: { ran.append(c) })
+        open.yield()
+        open.finish()
+        await last.value
+
+        #expect(ran == [a, c])
+        #expect(discarded == [b])
+        // A's own sweep ran before B and C existed; C's keeps only C.
+        #expect(sweeps == [[a], [c]])
+        #expect(queue.inFlight.isEmpty)
+    }
+
+    @Test @MainActor func aFailedGatewayTranscriptionDeletesItsSession() async throws {
+        let id = UUID()
+        let deleted = AsyncStream.makeStream(of: UUID.self)
+        await #expect(throws: SharedAudioError.noSpeech) {
+            try await SharedAudioFile.withGatewaySession(id, delete: { deleted.continuation.yield($0) }) {
+                throw SharedAudioError.noSpeech
+            }
+        }
+        var iterator = deleted.stream.makeAsyncIterator()
+        #expect(await iterator.next() == id)
+    }
+
+    @Test @MainActor func aCancelledGatewayTranscriptionDeletesItsSession() async throws {
+        let id = UUID()
+        let deleted = AsyncStream.makeStream(of: UUID.self)
+        let task = Task { @MainActor in
+            try await SharedAudioFile.withGatewaySession(id, delete: { deleted.continuation.yield($0) }) {
+                try await Task.sleep(for: .seconds(60))
+            }
+        }
+        task.cancel()
+        _ = await task.result
+        var iterator = deleted.stream.makeAsyncIterator()
+        #expect(await iterator.next() == id)
+    }
+
+    @Test @MainActor func aSuccessfulGatewayTranscriptionKeepsItsSession() async throws {
+        var deletes = 0
+        let deleted = AsyncStream.makeStream(of: UUID.self)
+        let result = try await SharedAudioFile.withGatewaySession(UUID(), delete: { deleted.continuation.yield($0) }) {
+            "hello"
+        }
+        deleted.continuation.finish()
+        for await _ in deleted.stream { deletes += 1 }
+        #expect(result == "hello")
+        #expect(deletes == 0)
     }
 }

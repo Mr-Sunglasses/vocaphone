@@ -36,10 +36,6 @@ final class SharedAudioTranscription {
     @ObservationIgnored private var language = "auto"
     @ObservationIgnored private var style = WritingStyle.casual.rawValue
 
-    /// One shared file at a time: they would queue on the same engine, and a
-    /// second one's sweep must not reach the first one's audio.
-    private static var running: Task<Void, Never>?
-
     init(request: SharedAudioRequest, coordinator: RecordingCoordinator) {
         self.request = request
         self.coordinator = coordinator
@@ -53,21 +49,21 @@ final class SharedAudioTranscription {
 
     func start() {
         guard task == nil else { return }
-        let previous = Self.running
-        previous?.cancel()
         let url = request.url
-        task = Task { [weak self] in
-            await previous?.value
+        task = SharedAudioQueue.shared.enqueue(
+            url,
             // Copies an earlier run never deleted (iOS ended the app while it
-            // transcribed) go now; this one is the only file in use.
-            SharedAudioFile.sweepIncomingCopies(keeping: url, minimumAge: 0)
-            guard let self else {
-                SharedAudioFile.removeIncomingCopy(url)
-                return
+            // transcribed) go now, and only now that this one runs.
+            sweep: { SharedAudioFile.sweepIncomingCopies(keeping: $0, minimumAge: 0) },
+            discard: { SharedAudioFile.removeIncomingCopy($0) },
+            work: { [weak self] in
+                guard let self else {
+                    SharedAudioFile.removeIncomingCopy(url)
+                    return
+                }
+                await self.run(url)
             }
-            await self.run(url)
-        }
-        Self.running = task
+        )
     }
 
     func cancel() {
@@ -236,9 +232,16 @@ final class SharedAudioTranscription {
             )
         }
         let sessionID = UUID()
-        _ = try await client.createSession(id: sessionID, language: language, style: style)
-        let uploaded = try await client.uploadAudio(sessionID: sessionID, fileURL: wav, finishOnUpload: true)
-        let finished = try await client.finishUploaded(sessionID: sessionID, uploaded: uploaded)
+        let language = self.language
+        let style = self.style
+        let finished = try await SharedAudioFile.withGatewaySession(
+            sessionID,
+            delete: { try? await client.delete(sessionID: $0) }
+        ) {
+            _ = try await client.createSession(id: sessionID, language: language, style: style)
+            let uploaded = try await client.uploadAudio(sessionID: sessionID, fileURL: wav, finishOnUpload: true)
+            return try await client.finishUploaded(sessionID: sessionID, uploaded: uploaded)
+        }
         guard let raw = finished.transcript, !raw.isEmpty else { throw SharedAudioError.noSpeech }
         let text = DictatedTranscript.finished(
             raw,

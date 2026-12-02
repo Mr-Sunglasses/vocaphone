@@ -58,13 +58,17 @@ internal class SherpaRecognizer private constructor(
      * made of the user's vocabulary for this family, or null. Every window
      * decodes with it.
      */
-    fun transcribe(samples: FloatArray, hotwords: String? = null): SherpaTranscript {
+    fun transcribe(
+        samples: FloatArray,
+        hotwords: String? = null,
+        isCancelled: () -> Boolean = { false },
+    ): SherpaTranscript {
         var transcript = SherpaTranscript.EMPTY
         var previousEnd = 0
         var loudestSoFar = 0.0
         // Whether the cut that ended the previous window was made in speech.
         var previousCutInSpeech = false
-        SherpaLongAudio.chunks(samples).forEach { chunk ->
+        SherpaLongAudio.chunksUntilCancelled(samples, isCancelled).forEach { chunk ->
             // Whether a short empty answer is ordinary is a question about the
             // audio this window did not inherit from the one before it. A final
             // window that is only the retained overlap has nothing new in it,

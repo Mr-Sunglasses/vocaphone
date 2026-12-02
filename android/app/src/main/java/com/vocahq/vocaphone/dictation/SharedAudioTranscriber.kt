@@ -18,12 +18,16 @@ import com.vocahq.vocaphone.settings.VocaPhoneSettings
 import com.vocahq.vocaphone.writing.PosTagger
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Where a shared file is on its way to text, for the screen. */
 sealed interface SharedAudioPhase {
@@ -73,11 +77,75 @@ internal object SharedAudioScratch {
         }
     }
 
+    /**
+     * Removes what a killed process left in [directory]: the decoded WAV of a
+     * file whose transcription never finished. Under the lock, so a process
+     * started by a share cannot sweep the WAV its own transcription is writing.
+     */
+    suspend fun sweepLeftovers(directory: File) = lock.withLock { sweep(directory) }
+
     /** Removes everything under [directory], keeping the directory. */
     fun sweep(directory: File) {
         directory.listFiles()?.forEach { it.deleteRecursively() }
     }
 }
+
+/**
+ * One shared file at a time, the newest first: a file shared while another is
+ * still transcribing cancels that one, which stops at its next window instead
+ * of making the new file wait for the whole of it. The superseded screen is
+ * told why rather than left spinning.
+ */
+internal class SharedAudioTurns {
+    private var current: Job? = null
+
+    @Synchronized
+    fun claim(job: Job) {
+        current?.takeIf { it != job }?.cancel(SupersededException())
+        current = job
+    }
+
+    @Synchronized
+    fun release(job: Job) {
+        if (current == job) current = null
+    }
+
+    companion object {
+        val shared = SharedAudioTurns()
+    }
+}
+
+/** Why a shared file's transcription stopped: a newer one took its place. */
+class SupersededException : CancellationException("Another recording was opened")
+
+/**
+ * Whether this cancellation is [SupersededException], directly or as the cause
+ * a suspension point wrapped it in.
+ */
+internal fun CancellationException.isSuperseded(): Boolean =
+    generateSequence<Throwable>(this) { it.cause.takeIf { cause -> cause !== it } }
+        .take(8)
+        .any { it is SupersededException }
+
+/**
+ * Runs [block] against gateway session [id] and, if it fails or is cancelled,
+ * deletes that session so the gateway drops the audio it may already hold.
+ * Bounded, so a gateway that went away cannot hold the next file for long.
+ */
+internal suspend fun <T> withGatewaySession(
+    id: UUID,
+    delete: suspend (UUID) -> Unit,
+    block: suspend () -> T,
+): T = try {
+    block()
+} catch (error: Throwable) {
+    withContext(NonCancellable) {
+        withTimeoutOrNull(GATEWAY_CLEANUP_MILLIS) { runCatching { delete(id) } }
+    }
+    throw error
+}
+
+internal const val GATEWAY_CLEANUP_MILLIS = 5_000L
 
 /**
  * Turns an audio file shared to VocaPhone into a transcript, with the route the
@@ -196,9 +264,11 @@ class SharedAudioTranscriber(
         }
         val sessionId = UUID.randomUUID()
         val language = configuration.effectiveLanguage.wireValue
-        client.createSession(sessionId, language, configuration.style.wireValue)
-        val uploaded = client.uploadAudio(sessionId, wav, finishOnUpload = true)
-        val session = client.finishUploaded(sessionId, uploaded)
+        val session = withGatewaySession(sessionId, client::delete) {
+            client.createSession(sessionId, language, configuration.style.wireValue)
+            val uploaded = client.uploadAudio(sessionId, wav, finishOnUpload = true)
+            client.finishUploaded(sessionId, uploaded)
+        }
         val text = finish(session.transcript, configuration, language = language, styledUpstream = true)
         return SharedAudioTranscript(text, language, configuration.style.wireValue, true)
     }

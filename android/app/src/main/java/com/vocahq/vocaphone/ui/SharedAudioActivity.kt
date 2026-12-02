@@ -40,6 +40,8 @@ import com.vocahq.vocaphone.audio.SharedAudioException
 import com.vocahq.vocaphone.dictation.SharedAudioPhase
 import com.vocahq.vocaphone.dictation.SharedAudioTranscriber
 import com.vocahq.vocaphone.dictation.SharedAudioTranscript
+import com.vocahq.vocaphone.dictation.SharedAudioTurns
+import com.vocahq.vocaphone.dictation.isSuperseded
 import com.vocahq.vocaphone.gateway.GatewayException
 import com.vocahq.vocaphone.ui.theme.VocaPhoneTheme
 import java.util.UUID
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 /**
@@ -157,18 +160,28 @@ class SharedAudioViewModel(application: Application) : AndroidViewModel(applicat
         }
         _state.value = SharedAudioState.Working(SharedAudioPhase.Reading(null))
         job = viewModelScope.launch {
-            _state.value = try {
-                SharedAudioState.Done(
-                    transcriber.transcribe(uri) { phase -> _state.value = SharedAudioState.Working(phase) },
-                )
+            val run = coroutineContext.job
+            SharedAudioTurns.shared.claim(run)
+            try {
+                val transcript = transcriber.transcribe(uri) { phase ->
+                    // A cancelled run's last progress must not overwrite the
+                    // run that replaced it.
+                    if (run.isActive) _state.value = SharedAudioState.Working(phase)
+                }
+                _state.value = SharedAudioState.Done(transcript)
             } catch (error: CancellationException) {
-                throw error
+                // Closed or replaced by onNewIntent: nothing to show. Replaced
+                // by a share in another task: say so instead of spinning.
+                if (!error.isSuperseded()) throw error
+                _state.value = SharedAudioState.Failed(SUPERSEDED)
             } catch (error: SharedAudioException) {
-                SharedAudioState.Failed(error.message ?: GENERIC_FAILURE)
+                _state.value = SharedAudioState.Failed(error.message ?: GENERIC_FAILURE)
             } catch (error: GatewayException) {
-                SharedAudioState.Failed(error.userMessage)
+                _state.value = SharedAudioState.Failed(error.userMessage)
             } catch (error: Throwable) {
-                SharedAudioState.Failed(error.message ?: GENERIC_FAILURE)
+                _state.value = SharedAudioState.Failed(error.message ?: GENERIC_FAILURE)
+            } finally {
+                SharedAudioTurns.shared.release(run)
             }
         }
     }
@@ -192,6 +205,7 @@ class SharedAudioViewModel(application: Application) : AndroidViewModel(applicat
 
     private companion object {
         const val GENERIC_FAILURE = "VocaPhone could not transcribe this recording."
+        const val SUPERSEDED = "Stopped: another recording was opened in VocaPhone."
     }
 }
 

@@ -591,4 +591,25 @@ class SherpaLongAudioTest {
 
         assertEquals("We should move the meeting to Friday afternoon.", transcript.text)
     }
+
+    @Test
+    fun aCancelledDecodeStopsBeforeTheNextWindow() {
+        val samples = FloatArray(60 * SherpaLongAudio.SAMPLE_RATE)
+        val all = SherpaLongAudio.chunks(samples)
+        assertTrue(all.size > 2)
+        var cancelled = false
+        val decoded = SherpaLongAudio.chunksUntilCancelled(samples) { cancelled }
+            .onEach { cancelled = true }
+            .toList()
+        assertEquals(listOf(all.first()), decoded)
+    }
+
+    @Test
+    fun anUncancelledDecodeGetsEveryWindow() {
+        val samples = FloatArray(60 * SherpaLongAudio.SAMPLE_RATE)
+        assertEquals(
+            SherpaLongAudio.chunks(samples),
+            SherpaLongAudio.chunksUntilCancelled(samples) { false }.toList(),
+        )
+    }
 }

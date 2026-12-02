@@ -15,6 +15,8 @@ import com.vocahq.vocaphone.data.recentProcessExits
 import com.vocahq.vocaphone.data.UsageStatsRepository
 import com.vocahq.vocaphone.data.VocaPhoneDatabase
 import com.vocahq.vocaphone.dictation.DictationController
+import com.vocahq.vocaphone.dictation.SharedAudioScratch
+import com.vocahq.vocaphone.dictation.SharedAudioTranscriber
 import com.vocahq.vocaphone.grammar.GrammarCorrector
 import com.vocahq.vocaphone.ime.KeyboardLanguages
 import com.vocahq.vocaphone.ime.VoiceShortcutIme
@@ -312,6 +314,11 @@ class VocaPhoneApplication : Application() {
         // Audio kept for a retry that never happened must not outlive its window,
         // including across a process that was killed mid-dictation.
         container.purgeExpiredAudio()
+        // The decoded copy of a shared file whose transcription the process
+        // died in; nothing else would ever delete it.
+        container.workScope.launch {
+            SharedAudioScratch.sweepLeftovers(File(cacheDir, SharedAudioTranscriber.SCRATCH_DIRECTORY))
+        }
         // Runs for every process start, which for this app is every time the
         // keyboard is brought up after the last one was reclaimed — so a crash
         // is explained in the log the user pastes, not only after they manage

@@ -1044,9 +1044,14 @@ final class RecordingCoordinator {
         // still in the inbox, and nothing would ever open it again. One
         // delivered with this launch is minutes old at most and is kept.
         SharedAudioFile.sweepIncomingCopies(
-            keeping: sharedAudioRequest?.url,
+            keeping: SharedAudioQueue.shared.inFlight + [sharedAudioRequest?.url].compactMap { $0 },
             minimumAge: SharedAudioFile.abandonedIncomingAge
         )
+        // And the WAV decoded from it, which only the next shared file would
+        // otherwise sweep.
+        if SharedAudioQueue.shared.inFlight.isEmpty, !isTranscribingSharedAudio {
+            SharedAudioFile.sweep(SharedAudioFile.scratchDirectory)
+        }
         let recovered = try? store.mostRecent()
         // A Live Activity belongs to the system and outlives its app, so a
         // jetsam kill or a crash mid-recording strands one in the Dynamic

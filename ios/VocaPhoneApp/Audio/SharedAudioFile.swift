@@ -256,23 +256,23 @@ enum SharedAudioFile {
 
     /// Incoming copies a transcription never got to delete: iOS ended the app
     /// mid-transcription, or it never opened the file. Everything in the
-    /// inboxes except [keeping], and only what is older than [minimumAge]
+    /// inboxes except [keeping] (every request still queued or running), and only what is older than [minimumAge]
     /// (zero for all), so a file iOS has just delivered at launch, whose
     /// `onOpenURL` has not arrived yet, is left for it.
     static func abandonedIncomingCopies(
         documents: URL?,
         temporary: URL,
-        keeping: URL?,
+        keeping: [URL],
         minimumAge: TimeInterval,
         now: Date = Date()
     ) -> [URL] {
-        let kept = keeping?.standardizedFileURL.resolvingSymlinksInPath().path
+        let kept = Set(keeping.map { $0.standardizedFileURL.resolvingSymlinksInPath().path })
         return incomingDirectories(documents: documents, temporary: temporary).flatMap { directory in
             (try? FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
             )) ?? []
         }.filter { file in
-            guard file.standardizedFileURL.resolvingSymlinksInPath().path != kept else { return false }
+            guard !kept.contains(file.standardizedFileURL.resolvingSymlinksInPath().path) else { return false }
             guard minimumAge > 0 else { return true }
             let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?
                 .contentModificationDate ?? .distantPast
@@ -282,7 +282,7 @@ enum SharedAudioFile {
 
     /// Deletes ``abandonedIncomingCopies``. Files opened in place from Files
     /// are never in these folders, so they are never touched.
-    static func sweepIncomingCopies(keeping: URL?, minimumAge: TimeInterval) {
+    static func sweepIncomingCopies(keeping: [URL], minimumAge: TimeInterval) {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         for file in abandonedIncomingCopies(
             documents: documents,
@@ -294,11 +294,75 @@ enum SharedAudioFile {
         }
     }
 
+    /// Runs [body] against gateway session [id] and, if it throws or is
+    /// cancelled, deletes that session so the gateway drops the audio it may
+    /// already hold. The delete is not awaited: cancelled, this task's own
+    /// requests would fail at once, and the next file should not wait on a
+    /// gateway that has gone away.
+    static func withGatewaySession<T>(
+        _ id: UUID,
+        isolation: isolated (any Actor)? = #isolation,
+        delete: @escaping @Sendable (UUID) async -> Void,
+        _ body: () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await body()
+        } catch {
+            Task.detached(priority: .utility) { await delete(id) }
+            throw error
+        }
+    }
+
     /// Removes the incoming file if it is a copy iOS made for this app.
     static func removeIncomingCopy(_ url: URL) {
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         guard isAppOwnedCopy(url, documents: documents, temporary: FileManager.default.temporaryDirectory)
         else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+}
+
+/// Shared files run one at a time, the newest first. Opening a file while
+/// another is queued or running cancels that one; the newest waits for the
+/// one before it to stop (a decode stops at its next window).
+///
+/// Only a request that is actually about to run sweeps the inboxes, and it
+/// keeps every request still queued or running. A cancelled request that was
+/// waiting deletes its own copy and nothing else, so it cannot reach a newer
+/// file iOS has just delivered.
+@MainActor
+final class SharedAudioQueue {
+    static let shared = SharedAudioQueue()
+
+    private var running: Task<Void, Never>?
+    /// Incoming copies of every request queued or running, oldest first.
+    private(set) var inFlight: [URL] = []
+
+    @discardableResult
+    func enqueue(
+        _ url: URL,
+        sweep: @escaping @MainActor ([URL]) -> Void,
+        discard: @escaping @MainActor (URL) -> Void,
+        work: @escaping @MainActor () async -> Void
+    ) -> Task<Void, Never> {
+        let previous = running
+        previous?.cancel()
+        inFlight.append(url)
+        let task = Task { @MainActor in
+            await previous?.value
+            defer { self.finish(url) }
+            guard !Task.isCancelled else {
+                discard(url)
+                return
+            }
+            sweep(self.inFlight)
+            await work()
+        }
+        running = task
+        return task
+    }
+
+    private func finish(_ url: URL) {
+        if let index = inFlight.firstIndex(of: url) { inFlight.remove(at: index) }
     }
 }
