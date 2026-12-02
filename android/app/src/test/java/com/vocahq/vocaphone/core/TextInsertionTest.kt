@@ -181,16 +181,23 @@ class TextInsertionTest {
         // #476: WhatsApp on Samsung accepted SET_TEXT and kept its placeholder,
         // which fieldContents reads as empty.
         val plan = TextInsertion.plan("", 0, 0, "See you at six.")!!
-        assertFalse(TextInsertion.landed(fieldNow = "", inserted = plan.inserted))
-        assertFalse(TextInsertion.landed(fieldNow = "Hi", inserted = plan.inserted))
+        assertFalse(TextInsertion.landed(before = "", fieldNow = "", inserted = plan.inserted))
+        assertFalse(TextInsertion.landed(before = "", fieldNow = "Hi", inserted = plan.inserted))
+    }
+
+    @Test
+    fun theSameWordsAlreadyInTheFieldDoNotConfirmADroppedWrite() {
+        val plan = TextInsertion.plan("Hello.", 6, 6, "Hello.")!!
+        assertFalse(TextInsertion.landed(before = "Hello.", fieldNow = "Hello.", inserted = plan.inserted))
+        assertTrue(TextInsertion.landed(before = "Hello.", fieldNow = plan.updatedText, inserted = plan.inserted))
     }
 
     @Test
     fun aWriteInTheFieldIsConfirmedEvenWithItsSpacingTrimmed() {
         val plan = TextInsertion.plan("Hello", 5, 5, "there")!!
-        assertTrue(TextInsertion.landed(fieldNow = plan.updatedText, inserted = plan.inserted))
+        assertTrue(TextInsertion.landed(before = "Hello", fieldNow = plan.updatedText, inserted = plan.inserted))
         // The editor dropped the space this service added before the words.
-        assertTrue(TextInsertion.landed(fieldNow = "Hellothere", inserted = plan.inserted))
-        assertTrue(TextInsertion.landed(fieldNow = "", inserted = "  "))
+        assertTrue(TextInsertion.landed(before = "Hello", fieldNow = "Hellothere", inserted = plan.inserted))
+        assertTrue(TextInsertion.landed(before = "", fieldNow = "", inserted = "  "))
     }
 }

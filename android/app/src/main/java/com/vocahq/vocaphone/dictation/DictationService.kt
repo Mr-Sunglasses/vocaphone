@@ -13,7 +13,6 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.vocahq.vocaphone.NotificationIds
@@ -47,15 +46,6 @@ class DictationService : Service() {
     private var microphoneForeground = false
     private val promoteRetry = Runnable { promoteMicrophoneForeground() }
 
-    /**
-     * Held from the moment a dictation starts until this service stops (#403).
-     * The microphone keeps the CPU up while it records, but once Finish (or a
-     * screen turning off) ends the capture, a phone with its screen off is
-     * free to suspend, and an on-device decode or a gateway reply would stall
-     * until the next unlock: the dictation looked lost. Bounded, in case a
-     * stop is ever missed.
-     */
-    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -113,7 +103,6 @@ class DictationService : Service() {
         if (enterMicrophoneForeground()) {
             pendingSource = null
             promoteFailures = 0
-            holdWakeLock()
             VocaPhoneApplication.container(this).dictation.start(source)
             observeUntilIdle()
             return
@@ -209,25 +198,7 @@ class DictationService : Service() {
         next.start()
     }
 
-    private fun holdWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        wakeLock = runCatching {
-            getSystemService(PowerManager::class.java)
-                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
-                ?.apply {
-                    setReferenceCounted(false)
-                    acquire(WAKE_LOCK_LIMIT_MILLIS)
-                }
-        }.getOrNull()
-    }
-
-    private fun releaseWakeLock() {
-        wakeLock?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
-        wakeLock = null
-    }
-
     private fun stopForegroundAndSelf() {
-        releaseWakeLock()
         observer?.cancel()
         observer = null
         pendingSource = null
@@ -239,7 +210,6 @@ class DictationService : Service() {
     }
 
     override fun onDestroy() {
-        releaseWakeLock()
         mainHandler.removeCallbacks(promoteRetry)
         pendingSource = null
         microphoneForeground = false
@@ -345,10 +315,6 @@ class DictationService : Service() {
         const val ACTION_CANCEL = "com.vocahq.vocaphone.CANCEL"
         const val EXTRA_SOURCE = "source"
         private const val CHANNEL_ID = "vocaphone.recording"
-        private const val WAKE_LOCK_TAG = "vocaphone:dictation"
-
-        /** Past the longest recording plus a long on-device decode. */
-        private const val WAKE_LOCK_LIMIT_MILLIS = 45L * 60L * 1000L
         private const val NOTIFICATION_ID = NotificationIds.DICTATION
 
         /**

@@ -135,6 +135,7 @@ class DictationController(
     private val awaitSettingsMigration: suspend () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(DictationState())
+    private val wakeLock = DictationWakeLock(context)
     val state: StateFlow<DictationState> = _state.asStateFlow()
 
     /** Set by the IME while the keyboard service is connected. */
@@ -448,6 +449,7 @@ class DictationController(
             queueSessionStart(pipeline) { start(source) }
             return
         }
+        pipeline?.let { wakeLock.holdWhile(it, until = startupRepairSignal) }
         lastPipelineSettled(pipeline, generation)
     }
 
@@ -863,6 +865,7 @@ class DictationController(
             return
         }
         val retryJob = pipeline
+        retryJob?.let { wakeLock.holdWhile(it) }
         retryJob?.invokeOnCompletion {
             synchronized(sessionLock) {
                 if (pipeline === retryJob) retryingSessionId = null

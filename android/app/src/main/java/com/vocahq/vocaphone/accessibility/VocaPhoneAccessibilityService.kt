@@ -381,7 +381,7 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
                     insertionStart = plan.insertionStart,
                     inserted = plan.inserted,
                 )
-                if (!confirmLanded(node, plan.inserted)) {
+                if (!confirmLanded(node, existing, plan.inserted)) {
                     // Kept as the undo candidate, in case the words did land
                     // where this read could not see them: Undo still checks
                     // the exact text before removing anything.
@@ -432,7 +432,11 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
      * Some editors take a moment to publish their new text, so a miss is
      * read once more after a short wait before it counts.
      */
-    private suspend fun confirmLanded(node: AccessibilityNodeInfo, inserted: String): Boolean {
+    private suspend fun confirmLanded(
+        node: AccessibilityNodeInfo,
+        before: String,
+        inserted: String,
+    ): Boolean {
         repeat(CONFIRM_READS) { attempt ->
             if (attempt > 0) delay(CONFIRM_RETRY_MILLIS)
             if (!node.refresh()) return@repeat
@@ -441,7 +445,7 @@ class VocaPhoneAccessibilityService : AccessibilityService(), TranscriptInserter
                 showingHintText = node.isShowingHintText,
                 hintText = node.hintText?.toString(),
             )
-            if (TextInsertion.landed(now, inserted)) return true
+            if (TextInsertion.landed(before, now, inserted)) return true
         }
         return false
     }
