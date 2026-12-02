@@ -1,0 +1,90 @@
+{
+  "about": "The typing layouts both keyboards offer, in the order Settings lists them. Android reads this in KeyboardLanguages.kt, iOS in TypingLayout (KeyboardPreferences.swift). rows: unshifted letter rows, top to bottom. accents: what a hold on a letter offers first in this language (Android; iOS keeps one general table in KeyAlternatives.swift). alphabet: every letter the language writes; tests check each is on a key or behind one. checkerLanguage: the UITextChecker dictionary on iOS. Adding a layout is a new entry here; word-list suggestions, autocorrect and swipe stay on the English layout (id en) only.",
+  "version": 1,
+  "layouts": [
+    {
+      "id": "en",
+      "shortName": "EN",
+      "displayName": "English",
+      "flag": "🇺🇸",
+      "checkerLanguage": "en_US",
+      "rows": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+      "alphabet": "abcdefghijklmnopqrstuvwxyz",
+      "accents": {}
+    },
+    {
+      "id": "es",
+      "shortName": "ES",
+      "displayName": "Español",
+      "flag": "🇪🇸",
+      "checkerLanguage": "es_ES",
+      "rows": ["qwertyuiop", "asdfghjklñ", "zxcvbnm"],
+      "alphabet": "abcdefghijklmnopqrstuvwxyzáéíóúüñ",
+      "accents": {
+        "a": ["á"], "e": ["é"], "i": ["í"], "o": ["ó"], "u": ["ú", "ü"], "n": ["ñ"]
+      }
+    },
+    {
+      "id": "pt",
+      "shortName": "PT",
+      "displayName": "Português",
+      "flag": "🇧🇷",
+      "checkerLanguage": "pt_BR",
+      "rows": ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+      "alphabet": "abcdefghijklmnopqrstuvwxyzáâãàçéêíóôõú",
+      "accents": {
+        "a": ["á", "â", "ã", "à"], "c": ["ç"], "e": ["é", "ê"],
+        "i": ["í"], "o": ["ó", "ô", "õ"], "u": ["ú", "ü"]
+      }
+    },
+    {
+      "id": "fr",
+      "shortName": "FR",
+      "displayName": "Français",
+      "flag": "🇫🇷",
+      "checkerLanguage": "fr_FR",
+      "rows": ["azertyuiop", "qsdfghjklm", "wxcvbn"],
+      "alphabet": "abcdefghijklmnopqrstuvwxyzàâçéèêëîïôùûü",
+      "accents": {
+        "a": ["à", "â", "æ"], "c": ["ç"], "e": ["é", "è", "ê", "ë"],
+        "i": ["î", "ï"], "o": ["ô", "œ"], "u": ["ù", "û", "ü"], "y": ["ÿ"]
+      }
+    },
+    {
+      "id": "de",
+      "shortName": "DE",
+      "displayName": "Deutsch",
+      "flag": "🇩🇪",
+      "checkerLanguage": "de_DE",
+      "rows": ["qwertzuiop", "asdfghjkl", "yxcvbnm"],
+      "alphabet": "abcdefghijklmnopqrstuvwxyzäöüß",
+      "accents": {
+        "a": ["ä"], "o": ["ö"], "u": ["ü"], "s": ["ß"]
+      }
+    },
+    {
+      "id": "ru",
+      "shortName": "РУ",
+      "displayName": "Русский",
+      "flag": "🇷🇺",
+      "checkerLanguage": "ru_RU",
+      "rows": ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
+      "alphabet": "абвгдеёжзийклмнопрстуфхцчшщъыьэюя",
+      "accents": {
+        "е": ["ё"], "ь": ["ъ"]
+      }
+    },
+    {
+      "id": "uk",
+      "shortName": "УК",
+      "displayName": "Українська",
+      "flag": "🇺🇦",
+      "checkerLanguage": "uk_UA",
+      "rows": ["йцукенгшщзхї", "фівапролджє", "ячсмитьбю"],
+      "alphabet": "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя",
+      "accents": {
+        "г": ["ґ"]
+      }
+    }
+  ]
+}

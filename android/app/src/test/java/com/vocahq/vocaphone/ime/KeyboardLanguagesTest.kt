@@ -19,6 +19,105 @@ class KeyboardLanguagesTest {
         "uk" to "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя",
     )
 
+    /**
+     * The table as it was written in Kotlin before it moved to
+     * `assets/keyboard/layouts/layouts.json`. The shared file must say
+     * exactly this, so moving the data changed nothing anyone can see.
+     */
+    private val legacy: List<TypingLayout> = run {
+        val top = "qwertyuiop"
+        val home = "asdfghjkl"
+        listOf(
+            TypingLayout("en", "EN", "English", listOf(top, home, "zxcvbnm")),
+            TypingLayout(
+                "es", "ES", "Español", listOf(top, "asdfghjklñ", "zxcvbnm"),
+                mapOf(
+                    "a" to listOf("á"), "e" to listOf("é"), "i" to listOf("í"),
+                    "o" to listOf("ó"), "u" to listOf("ú", "ü"), "n" to listOf("ñ"),
+                ),
+            ),
+            TypingLayout(
+                "pt", "PT", "Português", listOf(top, home, "zxcvbnm"),
+                mapOf(
+                    "a" to listOf("á", "â", "ã", "à"), "c" to listOf("ç"), "e" to listOf("é", "ê"),
+                    "i" to listOf("í"), "o" to listOf("ó", "ô", "õ"), "u" to listOf("ú", "ü"),
+                ),
+            ),
+            TypingLayout(
+                "fr", "FR", "Français", listOf("azertyuiop", "qsdfghjklm", "wxcvbn"),
+                mapOf(
+                    "a" to listOf("à", "â", "æ"), "c" to listOf("ç"), "e" to listOf("é", "è", "ê", "ë"),
+                    "i" to listOf("î", "ï"), "o" to listOf("ô", "œ"), "u" to listOf("ù", "û", "ü"),
+                    "y" to listOf("ÿ"),
+                ),
+            ),
+            TypingLayout(
+                "de", "DE", "Deutsch", listOf("qwertzuiop", home, "yxcvbnm"),
+                mapOf("a" to listOf("ä"), "o" to listOf("ö"), "u" to listOf("ü"), "s" to listOf("ß")),
+            ),
+            TypingLayout(
+                "ru", "РУ", "Русский", listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
+                mapOf("е" to listOf("ё"), "ь" to listOf("ъ")),
+            ),
+            TypingLayout(
+                "uk", "УК", "Українська", listOf("йцукенгшщзхї", "фівапролджє", "ячсмитьбю"),
+                mapOf("г" to listOf("ґ")),
+            ),
+        )
+    }
+
+    @Test
+    fun theSharedFileSaysWhatTheOldTableDid() {
+        assertEquals(legacy, KeyboardLanguages.catalogue.map { it.copy(alphabet = "") })
+    }
+
+    @Test
+    fun dataDrivenQwertyBuildsTheSameKeysAsTheOldOne() {
+        val old = legacy.first()
+        val loaded = KeyboardLanguages.ENGLISH
+        assertEquals(listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), loaded.rows)
+        val editors = listOf(
+            KeyboardEditorConfig.empty(),
+            KeyboardEditorConfig.empty().copy(returnKey = ReturnKeyKind.SEARCH),
+        )
+        for (editor in editors) {
+            for (layer in listOf(KeyboardLayer.LETTERS, KeyboardLayer.NUMBERS, KeyboardLayer.SYMBOLS)) {
+                for (numberRow in listOf(false, true)) {
+                    for (languageKey in listOf(false, true)) {
+                        assertEquals(
+                            "$layer numberRow=$numberRow languageKey=$languageKey",
+                            KeyboardLayouts.rows(layer, editor, numberRow, old, languageKey),
+                            KeyboardLayouts.rows(layer, editor, numberRow, loaded, languageKey),
+                        )
+                    }
+                }
+            }
+        }
+        // And the default every older call site relies on is the loaded one.
+        assertEquals(
+            KeyboardLayouts.rows(KeyboardLayer.LETTERS, KeyboardEditorConfig.empty(), layout = old),
+            KeyboardLayouts.rows(KeyboardLayer.LETTERS, KeyboardEditorConfig.empty()),
+        )
+        assertEquals(old.positionalSymbols, loaded.positionalSymbols)
+    }
+
+    @Test
+    fun theSharedFileCarriesTheSameAlphabetsIosChecks() {
+        KeyboardLanguages.catalogue.forEach { layout ->
+            assertEquals(layout.id, alphabets.getValue(layout.id), layout.alphabet)
+        }
+    }
+
+    @Test
+    fun aLayoutIsDataOnly() {
+        val json = """{"layouts": [{"id": "xx", "shortName": "XX", "displayName": "Test",
+            "rows": ["abc", "de", "f"], "accents": {"a": ["ä"]}, "alphabet": "abcdefä"}]}"""
+        val parsed = KeyboardLanguages.parse(json).single()
+        assertEquals(listOf("abc", "de", "f"), parsed.rows)
+        assertEquals(mapOf("a" to listOf("ä")), parsed.accents)
+        assertFalse(parsed.isEnglish)
+    }
+
     @Test
     fun sameSevenLayoutsAsIos() {
         assertEquals(listOf("en", "es", "pt", "fr", "de", "ru", "uk"), KeyboardLanguages.catalogue.map { it.id })

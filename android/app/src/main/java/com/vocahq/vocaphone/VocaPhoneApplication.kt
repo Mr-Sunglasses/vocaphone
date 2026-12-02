@@ -16,6 +16,7 @@ import com.vocahq.vocaphone.data.UsageStatsRepository
 import com.vocahq.vocaphone.data.VocaPhoneDatabase
 import com.vocahq.vocaphone.dictation.DictationController
 import com.vocahq.vocaphone.grammar.GrammarCorrector
+import com.vocahq.vocaphone.ime.KeyboardLanguages
 import com.vocahq.vocaphone.ime.VoiceShortcutIme
 import com.vocahq.vocaphone.local.DeviceProfile
 import com.vocahq.vocaphone.local.GrammarModelCatalog
@@ -332,6 +333,13 @@ class VocaPhoneApplication : Application() {
             if (container.settings.current().chineseScript != ChineseScript.UNCHANGED) {
                 runCatching { TraditionalChinese.warm() }
             }
+        }
+        // The typing layouts (assets/keyboard/layouts/layouts.json): a few
+        // kilobytes, parsed once here so neither the keyboard's first frame
+        // nor Settings reads the file.
+        KeyboardLanguages.bind(assets)
+        container.workScope.launch {
+            runCatching { KeyboardLanguages.catalogue }
         }
         // Same process/UID as the IME (see AppContainer). Setup already opens
         // the companion app, so this runs without VocaPhone being the typing IME.

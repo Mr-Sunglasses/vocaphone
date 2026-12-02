@@ -1,11 +1,13 @@
 package com.vocahq.vocaphone.ime
 
+import android.content.res.AssetManager
 import com.vocahq.vocaphone.settings.VocaPhoneSettings
+import org.json.JSONObject
 
 /**
  * One typing layout: the three letter rows and what a hold on a letter
- * offers in that language. The same seven as iOS's `TypingLayout.catalogue`
- * (ios/VocaPhoneShared/KeyboardPreferences.swift), with the same rows.
+ * offers in that language. Read from `assets/keyboard/layouts/layouts.json`,
+ * the same file iOS's `TypingLayout.catalogue` reads.
  */
 internal data class TypingLayout(
     val id: String,
@@ -21,6 +23,8 @@ internal data class TypingLayout(
      * (ё, ъ, ґ) are here too: for them a hold is the only way to type them.
      */
     val accents: Map<String, List<String>> = emptyMap(),
+    /** Every letter the language writes; tests check each is on a key or behind one. */
+    val alphabet: String = "",
 ) {
     /**
      * The English word list, swipe typing, autocorrect and the suggestion
@@ -28,7 +32,7 @@ internal data class TypingLayout(
      * this (or [KeyboardLanguages.isEnglishLayout]) rather than guessing
      * from the text.
      */
-    val isEnglish: Boolean get() = id == KeyboardLanguages.ENGLISH.id
+    val isEnglish: Boolean get() = id == KeyboardLanguages.ENGLISH_ID
 
     /**
      * Hold-for-symbols by position, so AZERTY's `a` (top row, first key)
@@ -61,80 +65,82 @@ internal data class TypingLayout(
 }
 
 internal object KeyboardLanguages {
-    private const val QWERTY_TOP = "qwertyuiop"
-    private const val QWERTY_HOME = "asdfghjkl"
-
-    val ENGLISH = TypingLayout(
-        id = "en",
-        shortName = "EN",
-        displayName = "English",
-        rows = listOf(QWERTY_TOP, QWERTY_HOME, "zxcvbnm"),
-    )
+    /** Under `assets/keyboard/`, shared with iOS. */
+    const val ASSET_PATH = "layouts/layouts.json"
 
     /**
-     * The layouts, in the order Settings lists them. Same set as iOS: seven,
-     * each with its own rows and accents.
+     * The unit-test classpath carries `assets/keyboard/layouts/` as resources
+     * (app/build.gradle.kts), so the JVM tests read the very file the APK ships.
      */
-    val catalogue: List<TypingLayout> = listOf(
-        ENGLISH,
-        TypingLayout(
-            id = "es",
-            shortName = "ES",
-            displayName = "Español",
-            // ñ is a letter in Spanish, so it has a key, as on iOS and Gboard.
-            rows = listOf(QWERTY_TOP, "asdfghjklñ", "zxcvbnm"),
-            accents = mapOf(
-                "a" to listOf("á"), "e" to listOf("é"), "i" to listOf("í"),
-                "o" to listOf("ó"), "u" to listOf("ú", "ü"), "n" to listOf("ñ"),
-            ),
-        ),
-        TypingLayout(
-            id = "pt",
-            shortName = "PT",
-            displayName = "Português",
-            rows = listOf(QWERTY_TOP, QWERTY_HOME, "zxcvbnm"),
-            accents = mapOf(
-                "a" to listOf("á", "â", "ã", "à"), "c" to listOf("ç"), "e" to listOf("é", "ê"),
-                "i" to listOf("í"), "o" to listOf("ó", "ô", "õ"), "u" to listOf("ú", "ü"),
-            ),
-        ),
-        TypingLayout(
-            id = "fr",
-            shortName = "FR",
-            displayName = "Français",
-            rows = listOf("azertyuiop", "qsdfghjklm", "wxcvbn"),
-            accents = mapOf(
-                "a" to listOf("à", "â", "æ"), "c" to listOf("ç"), "e" to listOf("é", "è", "ê", "ë"),
-                "i" to listOf("î", "ï"), "o" to listOf("ô", "œ"), "u" to listOf("ù", "û", "ü"),
-                "y" to listOf("ÿ"),
-            ),
-        ),
-        TypingLayout(
-            id = "de",
-            shortName = "DE",
-            displayName = "Deutsch",
-            rows = listOf("qwertzuiop", QWERTY_HOME, "yxcvbnm"),
-            accents = mapOf(
-                "a" to listOf("ä"), "o" to listOf("ö"), "u" to listOf("ü"), "s" to listOf("ß"),
-            ),
-        ),
-        TypingLayout(
-            id = "ru",
-            shortName = "РУ",
-            displayName = "Русский",
-            // 33 letters over 31 keys: ё behind е and ъ behind ь, as on iOS.
-            rows = listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю"),
-            accents = mapOf("е" to listOf("ё"), "ь" to listOf("ъ")),
-        ),
-        TypingLayout(
-            id = "uk",
-            shortName = "УК",
-            displayName = "Українська",
-            // ї has a key; ґ is rare enough to sit behind г, as on iOS.
-            rows = listOf("йцукенгшщзхї", "фівапролджє", "ячсмитьбю"),
-            accents = mapOf("г" to listOf("ґ")),
-        ),
+    private const val RESOURCE_PATH = "layouts.json"
+
+    const val ENGLISH_ID = "en"
+
+    @Volatile
+    private var assets: AssetManager? = null
+
+    /**
+     * Called from `VocaPhoneApplication.onCreate`, before any keyboard or
+     * Settings screen exists. The file is read once, on first use (warmed off
+     * the main thread there), never per keystroke.
+     */
+    fun bind(assets: AssetManager) {
+        this.assets = assets
+    }
+
+    /**
+     * The layouts, in the order Settings lists them: `assets/keyboard/layouts/layouts.json`,
+     * the same file iOS reads. Adding a layout is a new entry there.
+     */
+    val catalogue: List<TypingLayout> by lazy {
+        val json = runCatching { readBundled() }.getOrNull()
+        json?.let { runCatching { parse(it) }.getOrNull() }?.takeIf { list -> list.any { it.id == ENGLISH_ID } }
+            ?: listOf(FALLBACK_ENGLISH)
+    }
+
+    val ENGLISH: TypingLayout by lazy { catalogue.first { it.id == ENGLISH_ID } }
+
+    /**
+     * Only if the bundled file is unreadable: a keyboard that cannot type is
+     * worse than one with a single layout. Tests pin the file's contents.
+     */
+    private val FALLBACK_ENGLISH = TypingLayout(
+        id = ENGLISH_ID,
+        shortName = "EN",
+        displayName = "English",
+        rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"),
     )
+
+    private fun readBundled(): String? {
+        assets?.let { manager ->
+            return manager.open(ASSET_PATH).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }
+        return KeyboardLanguages::class.java.classLoader
+            ?.getResourceAsStream(RESOURCE_PATH)
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readText() }
+    }
+
+    /** `layouts.json` to layouts; ignores the fields only iOS reads (flag, checkerLanguage). */
+    fun parse(json: String): List<TypingLayout> {
+        val array = JSONObject(json).getJSONArray("layouts")
+        return List(array.length()) { index ->
+            val entry = array.getJSONObject(index)
+            val rows = entry.getJSONArray("rows")
+            require(rows.length() == 3) { "${entry.optString("id")}: a layout has three letter rows" }
+            val accents = entry.optJSONObject("accents")
+            TypingLayout(
+                id = entry.getString("id"),
+                shortName = entry.getString("shortName"),
+                displayName = entry.getString("displayName"),
+                rows = List(rows.length()) { rows.getString(it) },
+                accents = accents?.keys()?.asSequence()?.associateWith { letter ->
+                    accents.getJSONArray(letter).let { list -> List(list.length()) { list.getString(it) } }
+                }.orEmpty(),
+                alphabet = entry.optString("alphabet"),
+            )
+        }
+    }
 
     fun layout(id: String): TypingLayout? = catalogue.firstOrNull { it.id == id }
 

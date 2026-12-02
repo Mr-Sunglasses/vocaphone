@@ -73,7 +73,7 @@ not load `gateway/.env` into the shell (that is the Compose bearer token).
 | `android/` | Kotlin IME, foreground mic service, on-device engines, unit tests. Read [android/AGENTS.md](android/AGENTS.md) before changing the keyboard |
 | `ios/` | Swift app, keyboard extension, Live Activity, shared App Group state, tests |
 | `gateway/` | Pinned vocagateway checkout (not developed as a first-class tree here) |
-| `assets/keyboard/` | Shared word list, bigrams, emoji catalog (both keyboards), Writing check rules and spelling dictionary (both keyboards and apps), Traditional Chinese tables (both apps' transcript funnel) |
+| `assets/keyboard/` | Shared word list, bigrams, emoji catalog, typing layouts (`layouts/layouts.json`; both keyboards), Writing check rules and spelling dictionary (both keyboards and apps), Traditional Chinese tables (both apps' transcript funnel) |
 | `assets/dictation/` | Shared test fixtures for finished dictation (one JSON file per feature, e.g. `capitals.json`), read from the repository by both apps' unit tests; not shipped |
 | `web/` | Static marketing site (vocaphone.vocahq.com) |
 | `docs/` | Architecture, privacy, device setup, releasing — not marketing |

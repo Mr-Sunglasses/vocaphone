@@ -212,6 +212,10 @@ targets:
     sources:
       - VocaPhoneTests
       - VocaPhoneShared
+      # The typing layouts, so `TypingLayout.catalogue` reads the same file
+      # here that the app and the keyboard ship (and Android reads).
+      - path: ../assets/keyboard/layouts/layouts.json
+        buildPhase: resources
       - path: VocaPhoneApp/Models/WhisperTranscription.swift
       # How a dictation's settings and custom vocabulary become decoding
       # options, so the accuracy benchmark prompts Whisper as the app does.

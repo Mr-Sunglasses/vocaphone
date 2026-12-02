@@ -509,6 +509,76 @@ struct KeyboardSurfaceTests {
         }
     }
 
+    /// The table as it was written in Swift before it moved to
+    /// `assets/keyboard/layouts/layouts.json`, which Android reads too. The
+    /// file must say exactly this, so the move changed nothing on screen.
+    private static let legacyCatalogue: [TypingLayout] = {
+        let latin = "abcdefghijklmnopqrstuvwxyz"
+        let qwerty = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+        return [
+            TypingLayout(id: "en", shortName: "EN", displayName: "English", flag: "🇺🇸",
+                         checkerLanguage: "en_US", rows: qwerty, alphabet: latin),
+            TypingLayout(id: "es", shortName: "ES", displayName: "Español", flag: "🇪🇸",
+                         checkerLanguage: "es_ES", rows: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"],
+                         alphabet: latin + "áéíóúüñ"),
+            TypingLayout(id: "pt", shortName: "PT", displayName: "Português", flag: "🇧🇷",
+                         checkerLanguage: "pt_BR", rows: qwerty, alphabet: latin + "áâãàçéêíóôõú"),
+            TypingLayout(id: "fr", shortName: "FR", displayName: "Français", flag: "🇫🇷",
+                         checkerLanguage: "fr_FR", rows: ["azertyuiop", "qsdfghjklm", "wxcvbn"],
+                         alphabet: latin + "àâçéèêëîïôùûü"),
+            TypingLayout(id: "de", shortName: "DE", displayName: "Deutsch", flag: "🇩🇪",
+                         checkerLanguage: "de_DE", rows: ["qwertzuiop", "asdfghjkl", "yxcvbnm"],
+                         alphabet: latin + "äöüß"),
+            TypingLayout(id: "ru", shortName: "РУ", displayName: "Русский", flag: "🇷🇺",
+                         checkerLanguage: "ru_RU", rows: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
+                         alphabet: "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"),
+            TypingLayout(id: "uk", shortName: "УК", displayName: "Українська", flag: "🇺🇦",
+                         checkerLanguage: "uk_UA", rows: ["йцукенгшщзхї", "фівапролджє", "ячсмитьбю"],
+                         alphabet: "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"),
+        ]
+    }()
+
+    @Test func theSharedLayoutFileSaysWhatTheSwiftTableDid() {
+        #expect(TypingLayout.catalogue == Self.legacyCatalogue)
+        #expect(TypingLayout.fallback == Self.legacyCatalogue[0])
+    }
+
+    /// QWERTY from the file builds exactly the keys the literal did, with
+    /// every option the letters plane takes.
+    @Test func dataDrivenQwertyBuildsTheSameKeys() {
+        let old = Self.legacyCatalogue[0]
+        #expect(TypingLayout.fallback.rows == ["qwertyuiop", "asdfghjkl", "zxcvbnm"])
+        for globe in [false, true] {
+            for layoutSwitch in [false, true] {
+                for numberRow in [false, true] {
+                    for prominent in [false, true] {
+                        let fromFile = KeyLayout.rows(
+                            for: .letters, layout: .fallback, includesGlobe: globe,
+                            includesLayoutSwitch: layoutSwitch, returnIsProminent: prominent,
+                            numberRow: numberRow
+                        )
+                        let literal = KeyLayout.rows(
+                            for: .letters, layout: old, includesGlobe: globe,
+                            includesLayoutSwitch: layoutSwitch, returnIsProminent: prominent,
+                            numberRow: numberRow
+                        )
+                        #expect(fromFile == literal)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func aLayoutIsAnEntryInTheFile() throws {
+        let json = #"""
+        {"layouts": [{"id": "xx", "shortName": "XX", "displayName": "Test", "flag": "",
+            "checkerLanguage": "xx_XX", "rows": ["abc", "de", "f"], "alphabet": "abcdef", "accents": {}}]}
+        """#
+        let parsed = try TypingLayout.parse(Data(json.utf8))
+        #expect(parsed.map(\.id) == ["xx"])
+        #expect(parsed.first?.rows == ["abc", "de", "f"])
+    }
+
     /// The one question the spacebar label, the key and the gesture all ask.
     @Test func steppingThroughLayoutsWrapsBothWaysAndStopsAtOne() {
         let all = TypingLayout.catalogue
