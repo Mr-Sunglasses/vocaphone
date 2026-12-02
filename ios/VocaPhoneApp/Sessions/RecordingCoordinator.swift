@@ -971,6 +971,9 @@ final class RecordingCoordinator {
             message = "Could not cancel the session."
         }
         pollingTask?.cancel()
+        // The pipeline cancelled above would have scheduled this on its way
+        // out; cancelled, it never gets there.
+        scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .canceled))
     }
 
     /// Housekeeping runs in the containing app rather than the extension, which
@@ -1093,6 +1096,13 @@ final class RecordingCoordinator {
         defer {
             startingSessionID = nil
             recordingStartFeedback = nil
+            // A start that ended without recording (refused, expired,
+            // withdrawn, failed) never reaches a pipeline to schedule the
+            // release cancelled above, so it schedules it here. One that is
+            // recording leaves it to its pipeline.
+            if !recorder.isRecording, pipelineTask == nil {
+                scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .abandoned))
+            }
         }
 
         do {
@@ -1413,7 +1423,7 @@ final class RecordingCoordinator {
             guard self.pipelineSessionID == record.sessionID else { return }
             self.pipelineSessionID = nil
             self.pipelineTask = nil
-            self.scheduleLocalEngineRelease()
+            self.scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .pipelineFinished))
         }
     }
 
@@ -1426,9 +1436,7 @@ final class RecordingCoordinator {
     /// wanted — the system says so, or the keyboard says so, or the standby
     /// window it belonged to has ended — and this is only the long stop for a
     /// window that stays armed all day with nothing happening in it.
-    private static let localEngineIdleRelease: Duration = .seconds(10 * 60)
-
-    private func scheduleLocalEngineRelease(after delay: Duration = localEngineIdleRelease) {
+    private func scheduleLocalEngineRelease(after delay: Duration) {
         localEngineReleaseTask?.cancel()
         localEngineReleaseTask = Task { [weak self] in
             try? await Task.sleep(for: delay)

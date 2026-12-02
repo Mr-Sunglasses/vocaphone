@@ -149,4 +149,24 @@ struct EngineWarmPolicyTests {
         let r14 = warmUp.finish(loaded: false, dictationOwnsModel: false)
         #expect(r14 == .nothingToRelease)
     }
+
+    // MARK: - Every way a dictation ends releases the model
+
+    @Test func everyWayADictationEndsSchedulesARelease() {
+        // Starting a dictation cancels any pending release. A cancelled or
+        // abandoned one used to schedule nothing, so a model warmed for
+        // standby stayed for the rest of the window.
+        for end in EngineWarmPolicy.SessionEnd.allCases {
+            let delay = EngineWarmPolicy.release(after: end)
+            #expect(delay > .zero, "\(end)")
+            #expect(delay <= EngineWarmPolicy.idleRelease, "\(end)")
+        }
+    }
+
+    @Test func aCancelledDictationKeepsTheModelNoLongerThanAFinishedOne() {
+        #expect(
+            EngineWarmPolicy.release(after: .canceled)
+                == EngineWarmPolicy.release(after: .pipelineFinished)
+        )
+    }
 }

@@ -40,6 +40,33 @@ enum EngineWarmPolicy {
     /// sooner.
     static let standbyHold: Duration = .seconds(3 * 60)
 
+    /// The long stop for a model a dictation used: see
+    /// `RecordingCoordinator.scheduleLocalEngineRelease`.
+    static let idleRelease: Duration = .seconds(10 * 60)
+
+    /// How a dictation stopped owning the model.
+    enum SessionEnd: CaseIterable {
+        /// Its transcript was produced, or it failed, through the pipeline.
+        case pipelineFinished
+        /// The user (or the keyboard) cancelled it.
+        case canceled
+        /// It ended before recording properly began: expired, refused,
+        /// or the request was withdrawn.
+        case abandoned
+    }
+
+    /// When the model goes after a dictation ends. Starting a dictation cancels
+    /// any pending release (the model must not be dropped under it), so every
+    /// way of ending one has to schedule a release again, or a model that was
+    /// warmed for standby stays for the rest of the window. Exhaustive on
+    /// purpose: a new way to end a session has to choose.
+    static func release(after end: SessionEnd) -> Duration {
+        switch end {
+        case .pipelineFinished, .canceled, .abandoned:
+            idleRelease
+        }
+    }
+
     /// The model to load when Quick Dictation arms, or nil for none: on-device
     /// transcription is the route, a model is chosen and on disk, and no
     /// dictation is already loading it its own way.
