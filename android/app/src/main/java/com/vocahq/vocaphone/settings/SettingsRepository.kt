@@ -1178,6 +1178,91 @@ class SettingsRepository(private val context: Context) {
         return learnedIt
     }
 
+    /**
+     * Applies an imported settings file in one edit: [change] gets what is
+     * stored now and returns it with the file merged in. Only what a backup
+     * carries is written (see [BackupSettings]); the gateway, its token,
+     * onboarding and telemetry consent are never touched.
+     */
+    suspend fun restoreBackup(change: (VocaPhoneSettings) -> VocaPhoneSettings) {
+        context.dataStore.edit { preferences ->
+            val current = preferences.toSettings()
+            val next = change(current)
+            preferences[Keys.LANGUAGE] = next.language.wireValue
+            preferences[Keys.TRANSLATE_TO] = next.translateTo.wireValue
+            preferences[Keys.STYLE] = next.style.wireValue
+            preferences[Keys.REPAIR_SPEECH] = next.repairSpeech
+            preferences[Keys.NUMBERS_AS_DIGITS] = next.numbersAsDigits
+            preferences[Keys.SMALL_NUMBERS_AS_WORDS] = next.smallNumbersAsWords
+            preferences[Keys.SPOKEN_EMOJI] = next.spokenEmoji
+            preferences[Keys.SPOKEN_PUNCTUATION] = next.spokenPunctuation
+            preferences[Keys.STOP_AFTER_PAUSE] = next.stopAfterPause
+            preferences[Keys.MAXIMUM_RECORDING_MINUTES] = next.maximumRecordingLength.minutes
+            preferences[Keys.CHINESE_SCRIPT] = next.chineseScript.storedValue
+            preferences[Keys.USE_NEARBY_TEXT] = next.useNearbyText
+            preferences[Keys.TRANSCRIPTION_QUALITY] = next.transcriptionQuality.storedValue
+            preferences[Keys.GRAMMAR_SURE_ONLY] = next.grammarSureOnly
+            preferences[Keys.SUGGESTIONS] = next.suggestionsEnabled
+            preferences[Keys.CORRECTIONS] = next.correctionsEnabled
+            preferences[Keys.AUTOCORRECT_STRENGTH] = next.autocorrectStrength.storedValue
+            preferences[Keys.AUTO_CAPITALIZE] = next.autoCapitalizeEnabled
+            preferences[Keys.SWIPE_TYPING] = next.swipeTypingEnabled
+            preferences[Keys.QUICK_ACCENTS] = next.quickAccentsEnabled
+            preferences[Keys.EMOJI_SUGGESTIONS] = next.emojiSuggestionsEnabled
+            preferences[Keys.SUGGEST_SWEAR_WORDS] = next.suggestSwearWords
+            preferences[Keys.SPACE_CURSOR] = next.spaceCursorEnabled
+            preferences[Keys.NUMBER_ROW] = next.numberRowEnabled
+            preferences[Keys.KEY_HAPTICS] = next.keyHapticsEnabled
+            preferences[Keys.KEYBOARD_HEIGHT] = next.keyboardHeight.storedValue
+            preferences[Keys.ONE_HANDED] = next.oneHandedMode.storedValue
+            preferences[Keys.CLIPBOARD_HISTORY_ENABLED] = next.clipboardHistoryEnabled
+            preferences[Keys.CLIPBOARD_RETENTION] = next.clipboardRetention.storedValue
+            if (next.keyboardLayouts != current.keyboardLayouts) {
+                preferences[Keys.KEYBOARD_LAYOUTS] = next.keyboardLayouts.joinToString(",")
+                if (next.activeKeyboardLayout !in next.keyboardLayouts) preferences.remove(Keys.ACTIVE_KEYBOARD_LAYOUT)
+            }
+            preferences[Keys.TYPING_GRAMMAR] = next.typingGrammar
+            preferences[Keys.WRITING_CLARITY] = next.writingClarity
+            preferences[Keys.WRITING_ENGAGEMENT] = next.writingEngagement
+            preferences[Keys.WRITING_DELIVERY] = next.writingDelivery
+            preferences[Keys.WRITING_SERIAL_COMMA] = next.writingSerialComma
+            preferences[Keys.WRITING_TONE] = next.writingTone
+            preferences[Keys.TYPO_AUTO_FIX] = next.typoAutoFix
+            preferences[Keys.DICTATION_TONE] = next.dictationTone.id
+            preferences[Keys.RETENTION_HOURS] = next.audioRetention.hours
+            preferences[Keys.MODEL_IDLE_TIMEOUT] = next.modelIdleTimeout.storedValue
+            preferences[Keys.SYNC_WHISPER_DICTIONARY] = next.syncWhisperDictionary
+            preferences[Keys.DOUBLE_SPACE_PERIOD] = next.doubleSpacePeriod
+            preferences[Keys.NUMBER_KEY_HINTS] = next.numberKeyHintsEnabled
+            preferences[Keys.LONG_PRESS_SYMBOLS] = next.longPressSymbolsEnabled
+            preferences[Keys.KEY_SOUND] = next.keySoundEnabled
+            preferences[Keys.KEY_POPUP] = next.keyPopupEnabled
+            preferences[Keys.SPLIT_KEYBOARD] = next.splitKeyboard.storedValue
+            preferences[Keys.DYNAMIC_COLOR] = next.dynamicColorEnabled
+            preferences[Keys.ASCII_EMOJI] = next.asciiEmojiEnabled
+            preferences[Keys.CLIPBOARD_CHIP] = next.clipboardChipEnabled
+            preferences[Keys.LEARN_TYPING_FIXES] = next.learnTypingFixes
+            preferences[Keys.EMOJI_SKIN_TONE] = next.emojiSkinTone.coerceIn(0, 5)
+            preferences[Keys.AUTOMATIC_INSERTION] = next.automaticInsertion
+            preferences[Keys.BUBBLE_BEHAVIOR] = next.bubbleBehavior.name
+            preferences[Keys.EXCLUDED_PACKAGES] = next.excludedPackages
+            preferences[Keys.CUSTOM_VOCABULARY] = next.customVocabulary
+            preferences[Keys.PERSONAL_DICTIONARY] = next.personalDictionary
+            if (next.blockedSuggestions.isEmpty()) {
+                preferences.remove(Keys.BLOCKED_SUGGESTIONS)
+            } else {
+                preferences[Keys.BLOCKED_SUGGESTIONS] = next.blockedSuggestions
+            }
+            preferences[Keys.SNIPPETS] = Snippet.encode(next.snippets)
+            preferences[Keys.REPLACEMENTS] = WordReplacement.encode(next.replacements)
+            if (next.localModelId != current.localModelId) {
+                preferences[Keys.LOCAL_MODEL_ID] = next.localModelId
+                preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
+            }
+            preferences[Keys.LOCAL_TRANSCRIPTION_ENABLED] = next.localTranscriptionEnabled
+        }
+    }
+
     suspend fun setTelemetryEnabled(enabled: Boolean) = put(Keys.TELEMETRY_ENABLED, enabled)
 
     suspend fun setTelemetryAsked(asked: Boolean) = put(Keys.TELEMETRY_ASKED, asked)

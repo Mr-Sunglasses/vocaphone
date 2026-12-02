@@ -242,6 +242,8 @@ targets:
       # Both halves of "Check grammar while typing": the app answering through
       # the App Group, and the keyboard asking.
       - path: VocaPhoneApp/Models/TypedGrammarResponder.swift
+      # Export and Import settings, tested against the shared file format.
+      - path: VocaPhoneApp/App/SettingsBackup.swift
       - path: VocaPhoneKeyboard/WritingCheckClient.swift
       # The keyboard's own gateway dictation: its WAV and 16 kHz chunks, and
       # the rules it follows (failure states, liveness, audio cleanup).

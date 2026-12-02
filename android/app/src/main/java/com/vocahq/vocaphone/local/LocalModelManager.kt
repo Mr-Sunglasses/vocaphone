@@ -244,6 +244,13 @@ class LocalModelManager(
         appContext.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
         DeviceMemory.advertisedGB(info.totalMem)
     }
+
+    /**
+     * Whether this build and phone can run [model]: the same test the model
+     * picker filters by (sherpa compiled in, enough memory).
+     */
+    fun canRun(model: LocalModelDescriptor): Boolean = LocalModelCatalog.isUsableOnDevice(model, totalRamGB)
+
     private var whisperContext: WhisperContext? = null
     private var sherpaRecognizer: SherpaRecognizer? = null
     private var loadedModelID: String? = null

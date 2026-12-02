@@ -10,8 +10,10 @@ import Foundation
 /// 1. **Never `UITextChecker.learnWord(_:)`.** That writes into the user's
 ///    system-wide dictionary and changes behaviour in every other app on the
 ///    phone. A keyboard doing that silently is a bug whatever its intentions.
-/// 2. **Nothing here is ever logged, exported, or listed.** The UI shows a
-///    count and a reset button; the words themselves are not a feature.
+/// 2. **Nothing here is ever logged or listed.** The UI shows a count and a
+///    reset button; the words themselves are not a feature. The one way out
+///    is the settings file the person exports themselves (`SettingsBackup`),
+///    saved where they choose.
 ///
 /// Without Full Access there is no App Group, so the store degrades to memory
 /// for the lifetime of the keyboard instance — and the Keyboard settings screen
@@ -243,6 +245,28 @@ struct LearnedWords: Codable, Equatable, Sendable {
         return known.fix
     }
 
+    /// Every fix space applies today, typo → fix, for the settings file the
+    /// person exports.
+    var learnedFixes: [(typed: String, fix: String)] {
+        (fixes ?? [:]).keys.sorted().compactMap { typo in learnedFix(for: typo).map { (typo, $0) } }
+    }
+
+    /// Whether `typo` has been fixed by hand before, whichever way. An
+    /// imported fix never overrides this iPhone's own history for a typo.
+    func hasFixHistory(for typo: String) -> Bool {
+        fixes?[Self.key(typo)] != nil
+    }
+
+    /// Whether some typo fix on this iPhone produces `word`. Blocking the word
+    /// forgets those fixes, so an imported block must not land on it.
+    func isFixTarget(_ word: String) -> Bool {
+        let key = Self.key(word)
+        return fixes?.values.contains { Self.key($0.fix) == key } ?? false
+    }
+
+    /// Typos with a fix history, learned or not: what ``fixCapacity`` bounds.
+    var fixHistoryCount: Int { fixes?.count ?? 0 }
+
     var learnedFixCount: Int {
         fixes?.values.count { !$0.conflicted && $0.count >= Self.fixesBeforeLearning } ?? 0
     }
@@ -354,9 +378,19 @@ final class LearnedWordStore: @unchecked Sendable {
         rewrite { $0.removeAllBlocked() }
     }
 
+    /// Merges an imported settings file (`SettingsRestore`) the same way as
+    /// the resets: starting from the file, on disk before it returns.
+    ///
+    /// Returns whether the file was written. Import tells the user what it
+    /// added, so a full disk or a missing App Group must not read as success.
+    func restore(_ change: (inout LearnedWords) -> Void) -> Bool {
+        rewrite(change)
+    }
+
     /// Applies `change` to the file as it is now and writes the result,
     /// behind any write already queued so an older list cannot land after.
-    private func rewrite(_ change: (inout LearnedWords) -> Void) {
+    @discardableResult
+    private func rewrite(_ change: (inout LearnedWords) -> Void) -> Bool {
         writer.sync {
             let onDisk = Self.read(from: fileURL)
             let remaining = queue.sync { () -> LearnedWords in
@@ -366,7 +400,7 @@ final class LearnedWordStore: @unchecked Sendable {
                 pending = nil
                 return words
             }
-            write(remaining)
+            return write(remaining)
         }
     }
 
@@ -391,10 +425,17 @@ final class LearnedWordStore: @unchecked Sendable {
         }
     }
 
-    private func write(_ words: LearnedWords) {
-        guard let fileURL else { return }
-        guard let data = try? JSONEncoder().encode(words) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+    /// Whether `words` reached the file. Without one (no Full Access) there
+    /// is nothing to write to, which counts as not written.
+    @discardableResult
+    private func write(_ words: LearnedWords) -> Bool {
+        guard let fileURL, let data = try? JSONEncoder().encode(words) else { return false }
+        do {
+            try data.write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private static func read(from fileURL: URL?) -> LearnedWords? {

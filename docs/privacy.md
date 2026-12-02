@@ -487,6 +487,8 @@ The iOS keyboard completes, corrects and predicts entirely on the device.
   capped at 2 000 and evicted least-recently-used. They are never written to the
   system-wide dictionary that other apps read, never listed in the interface
   beyond a count, and are erased by "Reset learned words" or by deleting the app.
+  The one way they leave the iPhone is a settings file the user exports
+  (see [Exporting and importing settings](#exporting-and-importing-settings)).
 - **Learned typo fixes.** With Learn as I type on, a word the user fixes by
   hand — picking a correction in the suggestion row, or deleting into a word
   and retyping it as a near spelling — is stored as the pair (typed, fixed) in
@@ -688,7 +690,9 @@ the **seven most recent days** that have one. No transcript text and no audio.
 They are written to an app-private DataStore file of their own, separate from the
 file holding settings and the gateway token, so a damaged statistics file costs
 counters rather than a working setup. `allowBackup="false"` applies to the whole
-app, so they are not carried off the phone by Android backup or device transfer.
+app, so they are not carried off the phone by Android backup or device transfer,
+and the settings file a user can export leaves them out too
+(see [Exporting and importing settings](#exporting-and-importing-settings)).
 Nothing here is transmitted: no usage-reporting event carries any of it, and it
 is absent from the diagnostics export, which stays a closed vocabulary of state
 and lifecycle events.
@@ -916,6 +920,38 @@ its seven-calendar-day chart without storing additional events.
 
 Only dictations that were actually inserted are counted. A transcript that is
 produced and then abandoned never becomes a statistic.
+
+## Exporting and importing settings
+
+Settings › Export and Import (iOS) and Settings › Export and import (Android)
+write one JSON file the user can open on a new phone or after reinstalling,
+on either platform. The format is in
+[settings-backup.md](settings-backup.md).
+
+- **Where it goes.** Only where the user chooses: Android's system file picker
+  (Storage Access Framework, `CreateDocument` / `OpenDocument`) and iOS's
+  `fileExporter` / `fileImporter`. The app writes no copy of its own, keeps
+  none, uses no network for it, and asks for no storage permission: the picker
+  grants access to the one file chosen. Where the file ends up next (a cloud
+  drive, a message, a USB stick) is the user's decision, and it is not
+  encrypted, so it should be treated like any personal note.
+- **What it holds.** Custom words, the personal dictionary (Android) or learned
+  words (iOS), blocked suggestions, learned typing fixes as (typed, fixed)
+  pairs, replacements, snippets, the id of the selected voice model, and the
+  dictation and keyboard settings listed in the format document.
+- **What it never holds.** The gateway address, its bearer token or anything
+  the gateway reported; transcripts, History or recordings; the clipboard
+  history; usage statistics, telemetry consent or diagnostics; onboarding
+  state; the microphone choice; and the voice model files themselves. A test
+  on each platform fails if an export ever carries a gateway address.
+- **Importing.** The file is checked before anything changes: it must say it is
+  a VocaPhone settings file, with a schema version this app understands, and
+  is capped at 2 MB. Import merges: words, replacements, snippets and typing
+  fixes are added and nothing on the phone is removed; each setting the file
+  names replaces the phone's, and settings or keys the app does not know are
+  ignored. A voice model named in the file is selected but not downloaded; the
+  page says which model to download. A file from a phone that used a gateway
+  leaves the voice model alone, and the user sets the gateway up again.
 
 ## Diagnostics export
 

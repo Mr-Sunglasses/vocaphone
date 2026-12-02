@@ -56,6 +56,31 @@ internal data class AutocorrectMemory(
         return next
     }
 
+    /** How many more typos the memory holds before it drops the oldest. */
+    val room: Int get() = (CAPACITY - picks.size).coerceAtLeast(0)
+
+    /** Every typo with a history here, learned or not: [withLearnedFix] leaves each alone. */
+    val typos: Set<String> get() = picks.keys
+
+    /** Every fix space makes today, typed → fix, for a settings backup. */
+    fun learnedFixes(): List<Pair<String, String>> =
+        picks.keys.mapNotNull { typed -> learnedFix(typed)?.let { typed to it } }
+
+    /**
+     * [typed] → [fix] learned outright, as an imported settings file asks.
+     * A typo this phone has its own history for keeps it.
+     */
+    fun withLearnedFix(typed: String, fix: String): AutocorrectMemory {
+        val typedKey = key(typed)
+        val fixKey = key(fix)
+        if (typedKey.isEmpty() || fixKey.isEmpty() || typedKey == fixKey || typedKey in picks) return this
+        // Full: the import skips it rather than push out a fix this phone learned.
+        if (picks.size >= CAPACITY) return this
+        val next = LinkedHashMap(picks)
+        next[typedKey] = mapOf(fixKey to LEARNED_AFTER)
+        return copy(picks = next)
+    }
+
     fun withPick(typed: String, picked: String): AutocorrectMemory {
         val typedKey = key(typed)
         val pickedKey = key(picked)

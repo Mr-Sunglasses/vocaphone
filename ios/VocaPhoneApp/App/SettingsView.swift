@@ -73,6 +73,12 @@ struct SettingsView: View {
                     detail: nil,
                     symbol: "clock.arrow.circlepath"
                 ) { TranscriptHistoryView() }
+
+                destination(
+                    "Export and Import",
+                    detail: nil,
+                    symbol: "square.and.arrow.up.on.square"
+                ) { SettingsBackupView() }
             }
 
             Section("Privacy and help") {

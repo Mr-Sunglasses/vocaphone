@@ -107,6 +107,7 @@ enum class SettingsPage(val title: String) {
     DICTATION("Dictation"),
     SNIPPETS("Snippets"),
     DICTIONARY("Personal dictionary"),
+    BACKUP("Export and import"),
     CONNECTION("Speech"),
     STATS("Stats"),
     PRIVACY("Privacy"),
@@ -122,6 +123,7 @@ enum class SettingsPage(val title: String) {
             "dictation" -> DICTATION
             "snippets" -> SNIPPETS
             "dictionary" -> DICTIONARY
+            "backup" -> BACKUP
             "connection" -> CONNECTION
             "stats" -> STATS
             "privacy" -> PRIVACY
@@ -226,6 +228,7 @@ fun SettingsScreen(
     onToggleExcludedApp: (String) -> Unit = {},
     onToggleAllowedApp: (String) -> Unit = {},
     defaultSmsPackage: String? = null,
+    backup: SettingsBackupActions = SettingsBackupActions(),
     page: SettingsPage,
     onPageChange: (SettingsPage) -> Unit,
     openLanguagePicker: Boolean = false,
@@ -374,6 +377,13 @@ fun SettingsScreen(
                         supporting = countLabel(PersonalDictionary.terms(settings.personalDictionary).size, "word"),
                         icon = R.drawable.ic_dictionary,
                         onClick = { onPageChange(SettingsPage.DICTIONARY) },
+                    )
+                    SettingsDivider(inset = true)
+                    SettingsNavRow(
+                        title = "Export and import",
+                        supporting = "Move your words and settings to another phone",
+                        icon = R.drawable.ic_share,
+                        onClick = { onPageChange(SettingsPage.BACKUP) },
                     )
                     SettingsDivider(inset = true)
                     SettingsNavRow(
@@ -882,6 +892,14 @@ fun SettingsScreen(
                         }
                     }
                 }
+            }
+
+            SettingsPage.BACKUP -> {
+                SettingsBackupPage(
+                    actions = backup,
+                    downloadedModels = localModels.downloaded,
+                    onOpenModels = { onPageChange(SettingsPage.MODELS) },
+                )
             }
 
             SettingsPage.PRIVACY -> {
