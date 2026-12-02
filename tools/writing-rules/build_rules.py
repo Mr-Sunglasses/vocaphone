@@ -64,7 +64,6 @@ MESSAGES = {
   "punctuation.add_other": "Add “{replacement}” here.",
   "punctuation.remove": "Remove the extra “{original}”.",
   "punctuation.comma_splice": "These are two sentences joined by a comma. End the first with a full stop: “{replacement}”.",
-  "punctuation.run_on": "These are two sentences run together. End the first with a full stop: “{replacement}”.",
   "punctuation.space_before": "Remove the space before the comma.",
   "pronoun.subject": "Use the subject form “{replacement}” here.",
   "pronoun.object": "Use the object form “{replacement}” here.",
@@ -797,93 +796,39 @@ RULES.append(r("he's|she's|they're|you're interesting in {!interesting_in}", "$1
 # ── Packs from the 2026-12 category audit ────────────────────────────────
 # tools/grammar-eval/categories_en.jsonl scores the check per kind of mistake
 # (docs/writing-check-coverage.md). These close the weakest kinds: word
-# order, pronoun case, countable nouns, apostrophes, missing "be", and the
-# confusables the model leaves alone. Closed lists and fixed neighbours, as
-# everywhere above: a rule fires only on words it names. They go first, ahead
+# order, pronoun case, countable nouns, apostrophes and the confusables the
+# model leaves alone. Closed lists and fixed neighbours, as everywhere above: a
+# rule fires only on words it names, and only where no correct sentence reads
+# the same (review dropped every rule that changed one). They go first, ahead
 # of the older rules, so "When you will arrive?" is reordered rather than
 # losing its "will", and "Me and her sister" is not read as "me and her".
 END_MARKS = [".", "!", "?", ","]
 WORD_ORDER = "Put the words in this order: “{replacement}”."
-MISSING_BE = "It looks like a verb is missing: “{replacement}”."
-PROFESSIONS = """teacher doctor nurse student engineer lawyer artist architect actor actress accountant designer
-developer programmer manager writer singer dancer chef cook driver farmer pilot dentist scientist journalist
-photographer waiter waitress musician painter plumber electrician mechanic officer soldier editor economist analyst
-assistant consultant""".split()
 # Nouns with no plural, after "many" or "a few" ("too many sugar"). Not "time"
 # ("many time zones" is right, "many time" means "many times"), nor "work".
 MASS = "money water milk sugar traffic noise information advice homework furniture luggage fun coffee food rice bread salt".split()
 MASS_NEXT = "do does did is was left in on for at to today tonight now this that you we they i he she".split()
-# What a pronoun and the verbs that take a person as their object come before
-# in "to John and I" / "invited my sister and I". Not "said", "thought" or
-# "like", which a subject can follow ("I said John and I would go").
-OBJECT_LEAD = """to for with from at about of behind near by invited invite told tell asked ask called call gave give
-praised praise thanked thank helped help met meet joined join sent send visited visit took take brought bring showed
-show taught teach paid pay""".split()
-# What may follow "… and I" when it is an object: the end, or a word that
-# cannot start a clause. Not a verb: "We went to Paris and I loved it".
-OBJECT_NEXT = "to for at in on about with everything something anything".split()
-# Words that may start a new clause after "… and I" ("We spoke to John and I
-# later called Mary"), so they mark an object only at the end.
-OBJECT_END = "tonight today tomorrow yesterday now later too both again".split()
 OWNED = """car house phone bag book idea job dog cat jacket keys coat seat money pen laptop umbrella room desk shoes
 birthday cooking bone toys name wedding party office mom dad wife husband food bike computer hair clothes number email
 address garden kitchen account dinner opinion voice team turn mother father sister brother parents kids son daughter""".split()
 # The things of OWNED, without people: "you're mom now" is right.
 OWNED_THING = """car house phone bag book idea job dog cat jacket keys coat seat money pen laptop umbrella room desk shoes
 birthday name wedding party office food bike computer hair clothes number email address account opinion voice team turn""".split()
-# Owners typed as plurals where the possessive is meant: "my sisters car".
-OWNERS = [("sisters","sister's"),("brothers","brother's"),("moms","mom's"),("mums","mum's"),("dads","dad's"),
-          ("mothers","mother's"),("fathers","father's"),("teachers","teacher's"),("dogs","dog's"),("cats","cat's"),
-          ("friends","friend's"),("husbands","husband's"),("parents","parents'"),("neighbors","neighbor's"),
-          ("neighbours","neighbour's"),("uncles","uncle's"),("aunts","aunt's"),("cousins","cousin's"),
-          ("grandmas","grandma's"),("grandpas","grandpa's"),("bosses","boss's")]
-# What an owner's thing is when "my friends X" is a possessive: nouns that
-# are not also verbs ("My friends book tickets online" is right).
-OWNER_THING = """car idea job jacket keys laptop umbrella birthday wedding computer clothes kitchen
-dinner opinion mom dad wife husband sister brother son daughter office""".split()
-# Owned things that are also verbs ("book", "house", "name"): a possessive
-# only when a verb or the end follows, which an object cannot be.
-OWNED_AMBIGUOUS = [w for w in OWNED if w not in OWNER_THING]
+# After "you're car": a verb, so "you're" cannot be right ("You're number one" is).
 OWNER_FOLLOW = "is was are were isn't wasn't has had will would can could looks seems".split()
-# Verbs that take two objects: "I gave my friends money" is right.
-TWO_OBJECTS = """gave give gives giving bought buy sent send lent lend owe owed paid pay showed show told tell brought bring
-get got made make cost costs taught teach offered offer""".split()
 # Nouns whose plural is often typed with an apostrophe: "the apple's are".
 APOSTROPHE_PLURALS = """apple banana orange cat dog friend brother sister phone car book kid student teacher parent idea photo
 picture game ticket egg cookie computer laptop shoe key bag movie song thing customer user employee member girl boy guy""".split()
-PROFESSION_COMPOUND = """council president loan loans visa visas body union housing card id athlete assistant practitioner
-training friendly teaching nursing studying working driving""".split()
-# "What's she doing?", "Where're they going?": a helper already contracted
-# onto the question word.
-WH_CONTRACTED = """what's how's where's who's why's when's whats hows wheres whos whys there's here's that's
-what're where're who're how're why're""".split()
-# A singular verb after "X and me": a title or a fragment ("Marley and Me is").
-SINGULAR_NEXT = "is was has does isn't wasn't hasn't doesn't".split()
-# What follows "too tired" and the like: not a noun ("It is to young people that…").
-TOO_NEXT = "to for and now today tonight anyway already again lately right , !".split()
-NOT_BE = "am is are was were be been being isn't aren't wasn't weren't will would can could should did does do".split()
 CLASSES.update({
   "aux_verb": "am is are was were be been being have has had do does did get got gets said says say think thought know knew mean means meant".split(),
-  "profession": PROFESSIONS,
   "mass": MASS,
-  "object_lead": OBJECT_LEAD,
   "owned": OWNED,
-  "owner_thing": OWNER_THING,
-  "owned_ambiguous": OWNED_AMBIGUOUS,
   "owned_thing": OWNED_THING,
   "language": "english french spanish german italian chinese japanese korean hindi arabic russian portuguese dutch".split(),
-  "enough_adj": "old young big tall strong good smart fast warm cold rich close safe brave mature experienced qualified long".split(),
-  # Not "been": "I've been to hot springs".
-  "too_lead": "is was are were it's i'm you're he's she's they're we're that's be".split(),
-  # Not words that are verbs too: "the store is to close at 5".
-  "too_adj": """tired late early busy much many hot cold expensive far big small hard difficult good young old bad loud
-tight soon full heavy short sick lazy scared afraid shy dangerous risky""".split(),
   "best_noun": "student player teacher singer runner driver cook team part thing way choice option".split(),
-  "group_noun": "girls guys boys kids women men ladies folks".split(),
-  "device": "phone car laptop computer internet wifi app printer tv bus train website screen camera mic charger".split(),
-  "room_like": "room house building office classroom kitchen hall car".split(),
-  "place_noun": "station airport hotel office house city destination school border village town home".split(),
 })
+# A verb right after a joined subject that shows it is one: "Him and I went".
+JOINED_VERBS = [("{simple_past}", "past"), ("are|were|have|had", "plural")]
 PACK = [
   # Word order in a question: "Where you are going?", "When you will arrive?".
   dict(r("^ {wh} {subject} am|is|are|was|were", "$1 $3 $2", "word_order", WORD_ORDER, rid="q-order-be"),
@@ -901,52 +846,27 @@ PACK = [
     "word_order", "In a reported question, the verb comes after the subject: “{replacement}”.", rid="indirect-order"),
   r("{indirect} what time is it", "$1 $2 $3 it is", "word_order",
     "In a reported question, the verb comes after the subject: “{replacement}”.", rid="indirect-order-time"),
-  # Adverbs of frequency go after "be" and before other verbs.
-  # Not "never was" or "always were", which are fine ("I never was good at it").
-  dict(r("{subject} always|usually|sometimes|often|rarely|seldom am|is|are", "$1 $3 $2", "word_order",
-         "“{3}” goes before words like “{2}”: “{replacement}”.", rid="adverb-after-be"), notBefore=END_MARKS),
+  # Adverbs of frequency go before the verb.
   dict(r("{subject} {verb_inflected&!aux_verb} always|usually|never|rarely|seldom", "$1 $3 $2", "word_order",
          "Words like “{3}” go before the verb: “{replacement}”.", rid="adverb-before-verb"),
-       notBefore=END_MARKS + ["and", "but", "or", "so", "because", "to"]),
+       notBefore=END_MARKS + ["and", "but", "or", "so", "because", "to", "again", "ever", "more", "mind"]),
   dict(r("{subject} {verb_base&!aux_verb} always|usually|never|rarely|seldom", "$1 $3 $2", "word_order",
          "Words like “{3}” go before the verb: “{replacement}”.", rid="adverb-before-base"),
-       notBefore=END_MARKS + ["and", "but", "or", "so", "because", "to"]),
+       notBefore=END_MARKS + ["and", "but", "or", "so", "because", "to", "again", "ever", "more", "mind"]),
   r("have|has|had {participle} never|always", "$1 $3 $2", "word_order", "“{3}” goes between “{1}” and “{2}”.", rid="adverb-in-perfect"),
   r("^ never {subject} have|has|had|am|was|will|can|could|would|did|do", "$2 $3 never", "word_order", WORD_ORDER, rid="never-first"),
   r("speak|speaks|spoke|speaking very well {language}", "$1 $4 $2 $3", "word_order", WORD_ORDER, rid="speak-well-language"),
   r("speak|speaks|spoke|speaking well {language}", "$1 $3 $2", "word_order", WORD_ORDER, rid="speak-well-language-short"),
-  r("like|love|enjoy|liked|loved|enjoyed|likes|loves|enjoys very much {word} $", "$1 $4 $2 $3", "word_order", WORD_ORDER, rid="like-very-much"),
-  r("enough {enough_adj} to", "$2 $1 $3", "word_order", "“Enough” goes after the word it describes: “{replacement}”.", rid="enough-after"),
-  r("enough {enough_adj} $", "$2 $1", "word_order", "“Enough” goes after the word it describes: “{replacement}”.", rid="enough-after-end"),
-  # Pronoun case in a joined subject or object.
-  r("^ {object_pronoun} and i", "${subject:1} and I", "pronoun", "pronoun.subject", rid="him-and-i"),
-  *[r(f"^ me and you {{{verb}}}", "You and I $4", "pronoun", "Use the subject forms when they start the sentence: “{replacement}”.",
-      rid=f"me-and-you-{verb}") for verb in ("verb_inflected", "verb_base")],
-  r("^ me and you are|were|have|had|will|would|can|could|should|did|do|both|always|never", "You and I $4", "pronoun",
-    "Use the subject forms when they start the sentence: “{replacement}”.", rid="me-and-you-helper"),
-  *[r(f"^ him|her|them and his|her|their|my|our|your {{word}} {{{verb}}}", "${subject:1} and $3 $4 $5", "pronoun", "pronoun.subject",
-      rid=f"him-and-his-{verb}") for verb in ("verb_inflected", "verb_base")],
-  r("^ him|her|them and his|her|their|my|our|your {word} are|were|have|had|will|would|can|could|should|did|do|both|always|never",
-    "${subject:1} and $3 $4 $5", "pronoun", "pronoun.subject", rid="him-and-his-helper"),
-  dict(r("^ him|her|them and {name}", "${subject:1} and $3", "pronoun", "pronoun.subject", rid="him-and-name"), notBefore=END_MARKS + SINGULAR_NEXT),
-  *[r(f"^ me and my|his|her|our|their|your {{word}} {{{verb}}}", "$3 $4 and I $5", "pronoun",
-      "Use “I” when it is part of the subject, and put yourself last: “{replacement}”.", rid=f"me-and-my-{verb}")
-    for verb in ("verb_inflected", "verb_base")],
-  *[r(f"^ me and the {{word}} {{{verb}}}", "The $4 and I $5", "pronoun",
-      "Use “I” when it is part of the subject, and put yourself last: “{replacement}”.", rid=f"me-and-the-{verb}")
-    for verb in ("verb_inflected", "verb_base")],
-  dict(r("^ {name&!object_pronoun} and me", "$1 and I", "pronoun", "pronoun.subject", rid="name-and-me"), notBefore=END_MARKS + SINGULAR_NEXT),
-  dict(r("^ my|his|her|our|their|your {word} and me", "$1 $2 and I", "pronoun", "pronoun.subject", rid="my-x-and-me"), notBefore=END_MARKS + SINGULAR_NEXT),
-  r("{object_lead} {name} and|or i $", "$1 $2 $3 me", "pronoun", "pronoun.object", rid="name-and-i-object-end"),
-  r("{object_lead} {name} and|or i " + "|".join(OBJECT_NEXT), "$1 $2 $3 me $5", "pronoun", "pronoun.object", rid="name-and-i-object"),
-  r("{object_lead} {name} and|or i " + "|".join(OBJECT_END) + " $", "$1 $2 $3 me $5", "pronoun", "pronoun.object",
-    rid="name-and-i-object-time"),
-  r("{object_lead} my|his|her|our|their|your {word} and|or i $", "$1 $2 $3 $4 me", "pronoun", "pronoun.object", rid="my-x-and-i-object-end"),
-  r("{object_lead} my|his|her|our|their|your {word} and|or i " + "|".join(OBJECT_NEXT), "$1 $2 $3 $4 me $6", "pronoun", "pronoun.object",
-    rid="my-x-and-i-object"),
-  r("{object_lead} my|his|her|our|their|your {word} and|or i " + "|".join(OBJECT_END) + " $", "$1 $2 $3 $4 me $6", "pronoun",
-    "pronoun.object", rid="my-x-and-i-object-time"),
-  r("^ us {group_noun}", "We $2", "pronoun", "pronoun.subject", rid="us-girls"),
+  # Pronoun case in a joined subject, only where a verb that needs a plural
+  # subject follows at once: a simple past ("went") or "are", "were", "have"…
+  # Not fragments, titles or asides ("Me and my big mouth", "Marley and Me").
+  *[r(f"^ him|her|them and i {verb}", "${subject:1} and I $4", "pronoun", "pronoun.subject", rid=f"him-and-i-{rid}")
+    for verb, rid in JOINED_VERBS],
+  *[r(f"^ me and my|his|her|our|their|your {{word}} {verb}", "$3 $4 and I $5", "pronoun",
+      "Use “I” when it is part of the subject, and put yourself last: “{replacement}”.", rid=f"me-and-my-{rid}")
+    for verb, rid in JOINED_VERBS],
+  *[r(f"^ him|her|them and his|her|their|my|our|your {{word}} {verb}", "${subject:1} and $3 $4 $5", "pronoun", "pronoun.subject",
+      rid=f"him-and-his-{rid}") for verb, rid in JOINED_VERBS],
   # Countable and uncountable.
   dict(r("too|so|how much {plural_count}", "$1 many $3", "word_choice", "“Many” is for things you can count, like “{3}”.", rid="much-many"),
        notAfter=["thanks", "thank", "you"]),
@@ -962,20 +882,10 @@ PACK = [
        after="is are was were be been even much way getting get got".split()),
   r("gooder", "better", "word_choice", "The comparative of “good” is “better”.", rid="gooder"),
   r("bestest", "best", "word_choice", "“Best” is already the most; “bestest” isn't needed.", rid="bestest"),
-  r("more {comparative_er} now|today|lately|already|nowadays|online", "$2 $3", "comparison", rid="more-comparative-adverb"),
   # Confusables in contexts the model leaves alone.
-  r("{neg_do_modal} loose", "$1 lose", "confused_words", rid="dont-loose"),
-  r("{modal} loose the|my|your|his|her|our|their|it|them|him|me|us|weight|money|time|track|interest|everything|a|this|that",
-    "$1 lose $3", "confused_words", rid="will-loose"),
-  r("{modal} loose $", "$1 lose", "confused_words", rid="will-loose-end"),
-  dict(r("to loose", "to lose", "confused_words", rid="to-loose"),
-       after="want wants wanted going gonna need needs afford hate try tried trying not able".split()),
   r("{neg_do_modal} effect {object_any}", "$1 affect $3", "confused_words", rid="doesnt-effect"),
   r("{modal} effect {object_any}", "$1 affect $3", "confused_words", rid="will-effect"),
   r("i|he|she|we|they past the|my|his|her|their|our|your|it|me|him|them|us|this|that|a", "$1 passed $3", "confused_words", rid="past-passed"),
-  r("want|wants|wanted|need|needs|needed|going|went|try|tried|forgot|remember|decided|able|afford|plan|planning to by",
-    "$1 $2 buy", "confused_words", rid="to-by"),
-  r("wanna|gonna by", "$1 buy", "confused_words", rid="wanna-by"),
   r("can|could|did|do|didn't|don't|can't|couldn't i|you|we|they|he|she here me|us|them|him|her|that|it|this|what|the",
     "$1 $2 hear $4", "confused_words", rid="you-here-me"),
   r("don't|doesn't|didn't no", "$1 know", "confused_words", rid="dont-no"),
@@ -984,77 +894,26 @@ PACK = [
   r("weather or not", "whether or not", "confused_words", rid="weather-or-not"),
   r("we|they where", "$1 were", "confused_words", rid="we-where"),
   dict(r("^ me to $", "Me too", "confused_words", rid="me-to"), notBefore=["?"]),
-  dict(r("love|miss|thank|thanks you to $", "$1 $2 too", "confused_words", rid="you-to"), notBefore=["?"],
-       notAfter="i'd we'd he'd she'd they'd you'd id wed would".split()),
-  r("{too_lead} to {too_adj} $", "$1 too $3", "confused_words", rid="to-too-end"),
-  r("{too_lead} to {too_adj} " + "|".join(TOO_NEXT), "$1 too $3 $4", "confused_words", rid="to-too"),
-  r("^ there {owned_thing}", "Their $2", "confused_words", rid="there-car"),
-  # Not "stood there, phone in hand": only verbs that take the thing as their object.
-  r("lost|found|took|forgot|sold|bought|washed|fixed|broke|borrowed|stole|parked|drove|used|cleaned|lose|find|take|forget|sell|buy|wash|fix|borrow|park|drive|use|clean there {owned_thing}",
-    "$1 their $3", "confused_words", rid="lost-there-keys"),
-  # Not "You're number one", "You're team captain": only before a verb, or at the end after a verb or preposition.
+  # Not "You're number one", "You're team captain": only before a verb.
   r("you're {owned_thing} " + "|".join(OWNER_FOLLOW), "your $2 $3", "confused_words", rid="youre-car"),
-  dict(r("you're {owned_thing} $", "your $2", "confused_words", rid="youre-car-end"),
-       after="in on at with for from to of about take took get got use used love like need see saw found lost bring brought".split()),
-  r("^ is|was that|this you're {owned_thing}", "$1 $2 your $4", "confused_words", rid="is-that-youre-car"),
   # Apostrophes: possessives typed as plurals, plurals typed as possessives.
   r("childrens {owned}", "children's $2", "apostrophe", rid="childrens-owned"),
   r("^ lets go|get|do|see|talk|meet|try|just|not|make|eat|play|have|find|start|keep|grab|hang|call|wait|chat|catch|move|take|say|think|focus|be|celebrate|check|order|watch|hope",
     "Let's $2", "apostrophe", rid="lets", bare_forms=False),
-  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owner_thing}}", f"$1 {poss} $3", "apostrophe", rid=f"owner-{pl}", bare_forms=False),
-         notAfter=TWO_OBJECTS, notBefore=CLASSES["object_any"] + ["pool", "pools", "pooling"])
-    for pl, poss in OWNERS],
-  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owned_ambiguous}} " + "|".join(OWNER_FOLLOW), f"$1 {poss} $3 $4", "apostrophe",
-           rid=f"owner-{pl}-verb", bare_forms=False), notAfter=TWO_OBJECTS)
-    for pl, poss in OWNERS],
-  *[dict(r(f"the|my|your|his|her|our|their {pl} {{owned_ambiguous}} $", f"$1 {poss} $3", "apostrophe",
-           rid=f"owner-{pl}-end", bare_forms=False), notAfter=TWO_OBJECTS)
-    for pl, poss in OWNERS],
   *[r(f"the|my|your|his|her|our|their|these|those|some|all|many {n}'s are|were|aren't|weren't", f"$1 {n}s $3", "apostrophe",
       "A plural takes no apostrophe: “{replacement}”.", rid=f"plural-apostrophe-{n}", bare_forms=False)
     for n in APOSTROPHE_PLURALS],
   *[r(f"{{count}} {n}'s", f"$1 {n}s", "apostrophe", "A plural takes no apostrophe: “{replacement}”.",
       rid=f"count-apostrophe-{n}", bare_forms=False)
     for n in APOSTROPHE_PLURALS],
-  # A missing "be" or "have".
-  # As typed text writes them: "I'm going", "she's been" (typed_en.jsonl).
-  *[dict(r(f"{p} {{verb_ing&!be}}", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-going"), notAfter=NOT_BE + WH + JOINED + WH_CONTRACTED)
-    for p, c in (("i", "I'm"), ("he", "he's"), ("she", "she's"), ("we", "we're"), ("they", "they're"))],
-  *[dict(r(f"{p} been", f"{c} been", "missing_word", "It looks like “has” is missing: “{replacement}”.", rid=f"{p}-has-been"),
-         notAfter=JOINED + CLASSES["have_aux"] + CLASSES["modal"] + WH + WH_CONTRACTED)
-    for p, c in (("he", "he's"), ("she", "she's"), ("it", "it's"))],
-  *[dict(r(f"{p} not here|there|home|ready|sure|happy|available|coming|going|working|feeling|well|okay|ok|done|good|bad|true|right",
-           f"{c} not $3", "missing_word", MISSING_BE, rid=f"{p}-not-here"), notAfter=NOT_BE + WH + JOINED + WH_CONTRACTED)
-    for p, c in (("he", "he's"), ("she", "she's"), ("it", "it's"))],
-  dict(r("my|the|this|our|your {device} not {verb_ing}", "$1 $2 is not $4", "missing_word", "missing_word.verb", rid="phone-not-working"),
-       notAfter=NOT_BE + WH + WH_CONTRACTED),
-  # Not "She a doctor? No way.": a question without its verb is casual, not a mistake.
-  *[dict(r(f"^ {p} a|an", f"{c} $2", "missing_word", MISSING_BE, rid=f"{p}-a"), unlessLater=["?"])
-    for p, c in (("he", "he's"), ("she", "she's"))],
   # Prepositions.
-  dict(r("born at {year}", "$1 in $3", "preposition", "Use “in” with a year.", rid="born-in"), notBefore=["am", "pm", "o'clock"]),
-  r("angry|mad on me|him|her|us|them|you", "$1 with $3", "preposition", "You are angry “with” someone.", rid="angry-with"),
+  r("angry on me|him|her|us|them|you", "$1 with $3", "preposition", "You are angry “with” someone.", rid="angry-with"),
   r("congratulations|congrats for", "$1 on", "preposition", "It's congratulations “on” something.", rid="congratulations-on"),
-  dict(r("wait|waiting|waited|waits {object_any}", "$1 for $2", "preposition", "You wait “for” someone.", rid="wait-for"),
-       notBefore="out to for know said mean guys all two both turn turns".split()),
   r("responsible of", "$1 for", "preposition", "You are responsible “for” something.", rid="responsible-for"),
-  r("enter|entered|entering|enters in the|a|my|his|her|our|their {room_like}", "$1 $3 $4", "preposition",
-    "You “enter” a place; “in” isn't needed.", rid="enter-in"),
-  r("reach|reached|reaching|reaches to the|my|his|her|our|their {place_noun}", "$1 $3 $4", "preposition",
-    "You “reach” a place; “to” isn't needed.", rid="reach-to"),
   r("consist|consists|consisted|consisting from", "$1 of", "preposition", "Something consists “of” its parts.", rid="consist-of"),
   r("look|looks|looked|looking forward for", "$1 $2 to", "preposition", "You look forward “to” something.", rid="forward-to"),
   # Articles.
-  # Not before another noun: "I was student president", "she's nurse practitioner".
-  *[dict(r(lead + f" {{profession&{sound}}}", f"{refs} {art} ${n}", "article", "article.missing", rid=f"{rid}-{art}-profession"),
-         notBefore=PROFESSION_COMPOUND + ["and", "of"])
-    for lead, refs, n, rid in (("i|he|she|you am|is|are|was|were", "$1 $2", 3, "is"), ("i'm|he's|she's|you're", "$1", 2, "contraction"))
-    for sound, art in (("consonant_sound", "a"), ("vowel_sound", "an"))],
   r("is|was|are|were {superlative} {best_noun}", "$1 the $2 $3", "article", "article.missing", rid="the-best"),
-  dict(r("close|open|lock|shut|closed|opened|locked door|window|gate", "$1 the $2", "article", "article.missing", rid="close-the-door"),
-       notAfter="a an the this that my your his her our their".split(), notBefore="policy policies meeting meetings session".split()),
-  r("go|goes|going|went to the bed early|late|now|tonight|soon|after|before|at", "$1 $2 $4 $5", "article", "article.extra", rid="to-bed"),
-  r("go|goes|going|went to the bed $", "$1 $2 $4", "article", "article.extra", rid="to-bed-end"),
 ]
 RULES[0:0] = PACK
 APOSTROPHES += [("todays","today's"),("tomorrows","tomorrow's"),("everyones","everyone's"),("someones","someone's"),

@@ -41,20 +41,20 @@ grammar model at the KEEP bias of a check the user asked for. "Before" is
 |---|---|---|---|
 | Subject–verb agreement | 80% → 80% | 100% → 100% | 0 → 0 of 10 |
 | Verb tense and form | 90% → 90% | 100% → 100% | 0 → 0 of 10 |
-| Articles | 70% → **90%** | 100% → 100% | 0 → 0 of 10 |
+| Articles | 70% → 70% | 100% → 100% | 0 → 0 of 10 |
 | Prepositions | 90% → 90% | 90% → 90% | 0 → 0 of 10 |
-| Confusables (its/it's, then/than…) | 50% → **70%** | 100% → 100% | 0 → 0 of 10 |
-| Pronoun case | 20% → **60%** | 20% → **60%** | 0 → 0 of 10 |
+| Confusables (its/it's, then/than…) | 50% → 50% | 100% → 100% | 0 → 0 of 10 |
+| Pronoun case | 20% → 20% | 20% → 20% | 0 → 0 of 10 |
 | Countable and uncountable | 50% → **70%** | 50% → **70%** | 0 → 0 of 10 |
 | Comparatives and superlatives | 70% → 70% | 70% → 70% | 1 → 1 of 10 |
 | Double negatives | 70% → **90%** | 70% → **90%** | 0 → 0 of 10 |
-| Apostrophes (plural, possessive) | 30% → **80%** | 40% → **90%** | 0 → 0 of 10 |
-| Missing and repeated words | 40% → **100%** | 40% → **100%** | 1 → 1 of 10 |
-| Word order | 0% → **90%** | 0% → **90%** | 0 → 0 of 10 |
+| Apostrophes (plural, possessive) | 30% → **50%** | 40% → **50%** | 0 → 0 of 10 |
+| Missing and repeated words | 40% → 40% | 40% → 40% | 1 → 1 of 10 |
+| Word order | 0% → **80%** | 0% → **80%** | 0 → 0 of 10 |
 | Capitalisation | 80% → 80% | 80% → 80% | 0 → 0 of 10 |
 | Punctuation (question mark, commas) | 20% → **80%** | 20% → **80%** | 0 → 0 of 10 |
-| Run-ons and comma splices | 0% → **60%** | 0% → **60%** | 0 → 0 of 10 |
-| **All** | **50.7% → 80.0%** | **58.7% → 85.3%** | **2 → 2 of 150** |
+| Run-ons and comma splices | 0% → **40%** | 0% → **40%** | 0 → 0 of 10 |
+| **All** | **50.7% → 66.7%** | **58.7% → 74.0%** | **2 → 2 of 150** |
 
 The two correct lines flagged were flagged before too: "Wait wait, say that
 again." (repeated word) and "We need more bigger rooms booked." (the model).
@@ -65,20 +65,20 @@ again." (repeated word) and "We need more bigger rooms booked." (the model).
 |---|---|---|---|
 | Subject–verb agreement | 88% → 88% | 96% → 96% | 1 → 1 of 15 |
 | Verb tense and form | 76% → 76% | 92% → 92% | 1 → 0 of 15 |
-| Articles | 80% → 100% | 88% → 100% | 0 → 0 of 15 |
-| Prepositions | 64% → 100% | 68% → 100% | 0 → 0 of 15 |
-| Confusables | 44% → 92% | 76% → 96% | 0 → 0 of 15 |
-| Pronoun case | 28% → 88% | 32% → 88% | 0 → 0 of 15 |
-| Countable and uncountable | 52% → 100% | 56% → 96% | 0 → 0 of 15 |
-| Comparatives and superlatives | 68% → 100% | 76% → 100% | 1 → 1 of 15 |
-| Double negatives | 76% → 100% | 76% → 100% | 2 → 0 of 15 |
-| Apostrophes | 36% → 88% | 40% → 88% | 0 → 0 of 15 |
-| Missing and repeated words | 60% → 96% | 60% → 92% | 0 → 0 of 15 |
-| Word order | 8% → 88% | 8% → 88% | 0 → 0 of 15 |
+| Articles | 80% → **84%** | 88% → **92%** | 0 → 0 of 15 |
+| Prepositions | 64% → **84%** | 68% → **84%** | 0 → 0 of 15 |
+| Confusables (its/it's, then/than…) | 44% → **68%** | 76% → **88%** | 0 → 0 of 15 |
+| Pronoun case | 28% → **40%** | 32% → **40%** | 0 → 0 of 15 |
+| Countable and uncountable | 52% → **100%** | 56% → **96%** | 0 → 0 of 15 |
+| Comparatives and superlatives | 68% → **88%** | 76% → **96%** | 1 → 1 of 15 |
+| Double negatives | 76% → **100%** | 76% → **100%** | 2 → 0 of 15 |
+| Apostrophes (plural, possessive) | 36% → **68%** | 40% → **68%** | 0 → 0 of 15 |
+| Missing and repeated words | 60% → 60% | 60% → 60% | 0 → 0 of 15 |
+| Word order | 8% → **72%** | 8% → **72%** | 0 → 0 of 15 |
 | Capitalisation | 88% → 88% | 88% → 88% | 0 → 0 of 15 |
-| Punctuation | 32% → 96% | 32% → 96% | 0 → 0 of 15 |
-| Run-ons and comma splices | 0% → 64% | 0% → 64% | 0 → 0 of 15 |
-| **All** | **53.3% → 90.9%** | **59.2% → 92.3%** | **5 → 2 of 225** |
+| Punctuation (question mark, commas) | 32% → **96%** | 32% → **96%** | 0 → 0 of 15 |
+| Run-ons and comma splices | 0% → **48%** | 0% → **48%** | 0 → 0 of 15 |
+| **All** | **53.3% → 77.3%** | **59.2% → 81.1%** | **5 → 2 of 225** |
 
 These numbers flatter the rules (they were written to this set); read the
 held-out table for what a user can expect.
@@ -90,88 +90,83 @@ flagged before.
 
 | Set | No model | Thorough | Correct lines flagged (no model / thorough) |
 |---|---|---|---|
-| everyday (70) | 75.7% → 78.6% | 85.7% → 85.7% | – |
-| heldout (200) | 71.0% → 75.0% | 82.0% → 84.5% | – |
-| typed (193) | 67.4% → 72.5% | 82.4% → 85.0% | – |
-| dictation errors (163) | 65.0% → 73.0% | 86.5% → 90.8% | 0% → 0%, 0% → 0% of 174 |
+| everyday (70) | 75.7% → 78.6% | 85.7% → 87.1% | – |
+| heldout (200) | 71.0% → 73.5% | 82.0% → 83.5% | – |
+| typed (193) | 67.4% → 68.9% | 82.4% → 82.9% | – |
+| dictation errors (163) | 65.0% → 67.5% | 86.5% → 87.7% | 0% → 0%, 0% → 0% of 174 |
 | clean (300), heldout_clean (150) | – | – | unchanged: 0%, 0% / 0.7%, 0.7% |
 
 ## What changed
 
+Do no harm comes before recall. Review found correct sentences that the
+first version of this work changed ("You're number one", "US women won
+gold", "Has he not done enough?", "My friends book tickets online"), so every
+rule that changed a correct sentence in any round was dropped rather than
+narrowed again, along with every rule that rewrote on one trigger word and
+an open list of nouns. What is left fires only on word sequences that no
+correct sentence has.
+
 - **Rules** (`tools/writing-rules/build_rules.py`, the "2026-12 category
   audit" pack, both ports read it): word order in questions ("Where you are
   going?"), in reported questions ("Do you know where is the station?") and of
-  frequency adverbs ("He drives always fast", "I have seen never"); joined
-  subjects and objects ("Me and my brother play", "invited my sister and I");
-  "much"/"many" and "a few"/"a little"; "more cheaper", "badder", "bestest";
-  confusables in fixed contexts ("don't loose", "doesn't effect me", "to by",
-  "is to tired"); possessives typed as plurals ("my sisters car") and plurals
-  typed with an apostrophe ("the cat's are"); a missing "be" or "have" ("He
-  going", "She been"); a dozen preposition collocations; a missing article
-  before a job ("He is engineer"). The pack runs ahead of the older rules. A
-  new kind, `word_order`, groups its reorderings.
+  frequency adverbs ("He drives always fast", "I have seen never"); a joined
+  subject before a verb that needs one ("Him and I went", "Me and my brother
+  went"); "much"/"many" and "a few"/"a little" with listed nouns; "badder",
+  "bestest", "more cheaper"; confusables in fixed contexts ("doesn't effect
+  me", "can you here me", "don't no", "know weather he", "you're car is");
+  plurals typed with an apostrophe ("the cat's are"); a few preposition
+  collocations ("angry on me", "responsible of", "consist from", "look
+  forward for"); "the" before a superlative ("is best player"). A new kind,
+  `word_order`, groups the reorderings.
 - **Tagger checks** (`WritingAgreement`, Kotlin and Swift): a question that
-  ends in a full stop ("Can you help me." → "?"); a comma splice or two
-  clauses run together after an adjective ("It was late, we went home", "The
-  test was easy I passed"), both left alone in text typed in lower case; a
-  space before a comma. Agreement no longer treats "lay" as a present tense
-  ("She lay on the couch") or reads across a run-on.
+  ends in a full stop ("Can you help me." → "?"); a comma splice ("It was
+  late, we went home"), left alone in text typed in lower case; a space
+  before a comma. Agreement no longer treats "lay" as a present tense ("She
+  lay on the couch").
 - **Double negatives** no longer touch "say no" ("I didn't say no to him").
 
-## Precision rules each check keeps
+Dropped after review: a missing "be" or "have" ("He going"), joined objects
+("invited my sister and I"), possessives typed as plurals ("my sisters
+car"), "us girls", "to" for "too", "loose" for "lose", "there" for "their",
+"enough good", "born at 1990", a missing article before a job, "wait me",
+"enter in", "reach to", "close door", "go to the bed", and two clauses run
+together without a comma ("The test was easy I passed"), which reads the same
+as "It's funny you say that".
 
-What each new check deliberately leaves alone, so a correct sentence is not
-flagged:
+## Precision rules each check keeps
 
 - **Question mark**: only when the sentence has no comma; "do" only before a
   pronoun and a verb ("Do it now." is an order); "had" never ("Had we
   known…"); "should" not before a second verb ("Should you need anything let
-  me know."); a question word only when its helper is not followed by another
-  ("What is done is done."), the word it skips is no verb ("What matters
-  is…"), and no verb, adjective or participle after the helper starts a
-  statement ("What is left belongs to you.").
+  me know."); "may" only before "I" or "we" ("May you be happy." is a wish);
+  a question word only when its helper is not followed by another ("What is
+  done is done."), the word it skips is no verb ("What matters is…"), and no
+  verb, adjective or participle after the helper starts a statement ("What is
+  left belongs to you.").
 - **Comma splice**: the sentence starts with its subject; the comma is its
   only one; not after a two-word lead-in ("I know, I know", "I mean, it's
-  fine"), a verb of saying, or a short reply ("You're right, I was wrong",
-  "That's fine, I'll go"); not when the second part is an aside ("…, I think").
-- **Run-on without a comma**: only after an adjective that takes no clause
-  ("I'm sure I can" is right) and is not after "so" or "such" ("so cold I
-  left"); never after a verb such as "realize" or "know" that takes the next
-  clause ("I've realized now she's working").
-- **Joined objects** ("to John and I"): only when "I" ends the sentence or a
-  word that cannot start a clause follows ("We went to Paris and I loved it"
-  is right); a time word such as "later" counts only at the end ("We spoke
-  to John and I later called Mary" is right).
-- **Missing "be"** ("He going"): not after "and" or "or" ("Are John and I
-  going together?").
-- **"born at"**: only before a year ("born at 32 weeks" is right).
-- **Missing article before a job**: not before a word that makes it a
-  compound ("I am student teaching this year").
-- **Possessives** ("my sisters car"): not after a verb with two objects ("I
-  gave my friends money"); a thing that is also a verb ("book", "house",
-  "name") only before "is", "was" and the like, or at the end ("My friends
-  book tickets online" is right).
+  fine"), "is" ("The thing is, we're late"), a verb of saying, or a short
+  reply ("You're right, I was wrong", "That's fine, I'll go"); not when the
+  second part is an aside ("…, I think", "…, she said").
+- **Joined subjects**: only straight before a simple past or "are", "were",
+  "have", "had" ("Me and my big mouth", "Marley and Me" and "Him and his sister
+  both at home" are left alone).
 
-A sweep of about 165 correct sentences aimed at the new rules' trigger
-words (wishes such as "May you be happy", "You're number one", "Me and my
-big mouth", "Marley and Me", "He stood there phone in hand", "It is to young
-people that…", "What's she doing?") is in the shared fixtures, and none of
-them is changed. Each rule that touched one was narrowed: "you're" before a
-noun only before a verb or at the end after a verb or preposition, a joined
-pronoun only before a plural verb, "May" a question only before "I" or "we",
-and "to" for "too" only before the end, "to", "for" and the like.
+About 165 correct sentences aimed at the rules' trigger words (wishes,
+titles, fragments, slang, idioms: "You're number one", "Me and you against
+the world", "He stood there phone in hand", "What's she doing?") are in the
+shared fixtures (`assets/grammar/writing_fixtures.json`), and both ports must
+leave every one of them unchanged.
 
 ## What it still misses
 
-From the held-out set: agreement across "to the car" and collective nouns
-("The keys to the car is"); "I've wrote"; "married with"; "your right";
-"between him and I"; "us parents"; mass nouns outside the list ("too many
-work"); superlatives outside the list ("most kindest"); a capital after a
-full stop in otherwise mixed text ("…time. thanks again"); "may" the month;
-comma splices after a negative or an opening clause ("I can't come tonight, I
-have to work"). Run-ons after a noun ("I love this song it makes me happy")
-are left alone on purpose: "the song it plays" and "the way it works" look
-the same to the tagger.
+Everything dropped above, and from the held-out set: agreement across "to
+the car" and collective nouns ("The keys to the car is"); "I've wrote";
+"married with"; "your right"; "between him and I"; mass nouns outside the
+list ("too many work"); superlatives outside the list ("most kindest"); a
+capital after a full stop in otherwise mixed text ("…time. thanks again");
+"may" the month; comma splices after a negative or an opening clause ("I
+can't come tonight, I have to work").
 
 ## Caveats
 

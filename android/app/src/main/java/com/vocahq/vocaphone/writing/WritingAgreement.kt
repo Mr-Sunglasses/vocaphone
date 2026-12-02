@@ -126,17 +126,18 @@ internal class WritingAgreement(
     // ── two sentences run together ──────────────────────────────────────
 
     /**
-     * "It was late, we went home" (a comma splice) and "The test was easy I
-     * passed" (a run-on): a clause with its own subject and verb, then a
-     * pronoun that starts another. Both become two sentences. Only a
-     * sentence that starts with its subject (a pronoun, or "the", "my" and
-     * the like) and has no word such as "because" or "if" before the join;
-     * a comma splice only where that comma is the sentence's only one, and
-     * not after "I think", a verb of saying or a short reply ("I know, I
-     * know", "He said, it's fine", "You're right, I was wrong"); a run-on only after an adjective, not one that takes a
-     * clause ("I'm sure I can") or follows "so" ("so tired I left"). Not
-     * before "I think" and the like, which may be an aside. Returns the
-     * suggestion and the token where the second sentence starts.
+     * "It was late, we went home" (a comma splice): a clause with its own
+     * subject and verb, a comma, then a pronoun that starts another. It
+     * becomes two sentences. Only a sentence that starts with its subject (a
+     * pronoun, or "the", "my" and the like) and has no word such as "because"
+     * or "if" before the comma; only where that comma is the sentence's only
+     * one; not after "I think", "is", a verb of saying or a short reply ("I
+     * know, I know", "The thing is, we're late", "He said, it's fine",
+     * "You're right, I was wrong"); and not before "I think", "she said" and
+     * the like, which are asides. Two clauses with no comma between them are
+     * left alone: "It's funny you say that" reads the same as "The test was
+     * easy I passed". Returns the suggestion and the token where the second
+     * sentence starts.
      */
     private fun runOn(text: String, s: Tagged, free: (Int) -> Boolean): Pair<WritingSuggestion, Int>? {
         val first = s.sentence.first
@@ -144,28 +145,16 @@ internal class WritingAgreement(
         val opener = s.key(first)
         if (opener !in CLAUSE_OPENERS && opener !in RIGHT_SUBJECTS) return null
         val commas = (first..last).filter { s.tokens[it].text in CLAUSE_PUNCTUATION }
-        val boundary = if (commas.isNotEmpty()) {
-            val c = commas.singleOrNull()?.takeIf { s.tokens[it].text == "," } ?: return null
-            if (c - first < 2 || c + 1 > last) return null
-            if (!secondClause(s, c + 1)) return null
-            // "I know, I know"; "I mean, it's fine"; "He said, it's fine".
-            val left = (first until c).map { s.key(it) }
-            if (left == (c + 1..minOf(last, c + left.size)).map { s.key(it) }) return null
-            if (left.size == 2 && left[1] in LEAD_IN_VERBS) return null
-            if (left.last() in REPORTING_VERBS) return null
-            // "You're right, I was wrong", "That's fine, I'll go": a reply that opens the sentence.
-            if (left.size <= 3 && left.last() in REPLY_WORDS) return null
-            c
-        } else {
-            val b = (first + 2 until last).firstOrNull { p ->
-                val before = s.key(p - 1)
-                val adjective = s.tag(p - 1) == "JJ" && before !in CLAUSE_ADJECTIVES && s.key(p - 2) !in DEGREE_WORDS
-                (adjective || before in TIME_ADVERBS) && secondClause(s, p)
-            }?.let { it - 1 } ?: return null
-            // "I've realized now she's working": a verb that takes the next clause as its object.
-            if ((first until b).any { clauseVerb(s.key(it)) }) return null
-            b
-        }
+        val boundary = commas.singleOrNull()?.takeIf { s.tokens[it].text == "," } ?: return null
+        if (boundary - first < 2 || boundary + 1 > last) return null
+        if (!secondClause(s, boundary + 1)) return null
+        // "I know, I know"; "I mean, it's fine"; "He said, it's fine"; "The thing is, we're late".
+        val left = (first until boundary).map { s.key(it) }
+        if (left == (boundary + 1..minOf(last, boundary + left.size)).map { s.key(it) }) return null
+        if (left.size == 2 && left[1] in LEAD_IN_VERBS) return null
+        if (left.last() in REPORTING_VERBS || left.last() in BE_HELPERS) return null
+        // "You're right, I was wrong", "That's fine, I'll go": a reply that opens the sentence.
+        if (left.size <= 3 && left.last() in REPLY_WORDS) return null
         val start = boundary + 1
         // The first clause: a verb of its own, and nothing that makes it part of the second.
         if ((first until boundary).none { s.tag(it) in FINITE_TAGS || s.key(it) in CONTRACTED_CLAUSES }) return null
@@ -177,30 +166,22 @@ internal class WritingAgreement(
         } else {
             pronoun.replaceFirstChar(Char::uppercaseChar)
         }
-        val comma = s.tokens[boundary].text == ","
-        val suggestion = if (comma) {
-            rangeSuggestion(
-                text, s, boundary, start + 1, ". $capital", "punctuation",
-                rules.messages["punctuation.comma_splice"] ?: "Two sentences are joined by a comma here.", "comma-splice",
-            )
-        } else {
-            rangeSuggestion(
-                text, s, boundary, start + 1, "${s.tokens[boundary].text}. $capital", "punctuation",
-                rules.messages["punctuation.run_on"] ?: "Two sentences run together here.", "run-on",
-            )
-        }
+        val suggestion = rangeSuggestion(
+            text, s, boundary, start + 1, ". $capital", "punctuation",
+            rules.messages["punctuation.comma_splice"] ?: "Two sentences are joined by a comma here.", "comma-splice",
+        )
         return suggestion to start
     }
-
-    private fun clauseVerb(key: String): Boolean =
-        key in CLAUSE_VERBS || rules.verbs.lemma(key) in CLAUSE_VERBS
 
     /** Whether a clause of its own starts at [i]: a subject pronoun and then its verb. */
     private fun secondClause(s: Tagged, i: Int): Boolean {
         val key = s.key(i)
-        if (key in CONTRACTED_CLAUSES) return s.inside(i + 1) && s.tokens[i + 1].isWord && s.key(i + 1) !in ASIDE_VERBS
+        val next = if (s.inside(i + 1)) s.key(i + 1) else ""
+        // "…, I think", "…, she said": an aside, not a sentence of its own.
+        val aside = next in ASIDE_VERBS || next in REPORTING_VERBS
+        if (key in CONTRACTED_CLAUSES) return s.inside(i + 1) && s.tokens[i + 1].isWord && !aside
         if (key !in RIGHT_SUBJECTS || !s.inside(i + 1)) return false
-        return s.tag(i + 1) in FINITE_TAGS && s.key(i + 1) !in ASIDE_VERBS
+        return s.tag(i + 1) in FINITE_TAGS && !aside
     }
 
     // ── a space before a comma ───────────────────────────────────────────
@@ -762,15 +743,6 @@ internal class WritingAgreement(
             "because", "cause", "if", "when", "whenever", "while", "although", "though", "since", "unless", "until",
             "till", "as", "whereas", "after", "before", "once", "so", "that", "which", "who", "where", "and", "but", "or",
         )
-        /** Adjectives that take a clause: "I'm sure I can", "glad you came". */
-        val CLAUSE_ADJECTIVES = setOf(
-            "sure", "glad", "afraid", "sorry", "happy", "aware", "certain", "confident", "worried", "sad", "proud",
-            "surprised", "amazed", "shocked", "thankful", "grateful", "lucky", "first", "last", "next", "only", "same",
-            "other", "whole", "own", "possible", "likely", "true", "clear", "obvious", "important", "good", "fine",
-        )
-        /** "so tired I left": "so" or "such" before the adjective joins the two. */
-        val DEGREE_WORDS = setOf("so", "such", "too", "as", "how", "more", "less", "most")
-        val TIME_ADVERBS = setOf("now", "today", "tonight", "already", "anyway", "again")
         val REPLY_WORDS = setOf("right", "wrong", "true", "fine", "okay", "ok", "sure", "correct", "fair")
     }
 }

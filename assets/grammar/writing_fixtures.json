@@ -2885,20 +2885,20 @@
     92
    ],
    "tones": [],
-   "name": "a missing helper verb: the rule speaks before the model",
+   "name": "a missing helper verb",
    "model": {"I going to the store.": "I am going to the store."},
    "suggestions": [{
-    "original": "I",
+    "original": "",
     "kind": "missing_word",
-    "start": 0,
-    "rule": "i-going",
+    "start": 1,
+    "rule": null,
     "mechanical": false,
     "end": 1,
-    "label": "I \u2192 I'm",
-    "source": "rule",
+    "label": "Add \u201cam\u201d",
+    "source": "model",
     "category": "correctness",
-    "message": "It looks like a verb is missing: \u201cI'm\u201d.",
-    "replacement": "I'm",
+    "message": "A verb seems to be missing: add \u201cam\u201d.",
+    "replacement": " am",
     "mark": [
      0,
      1
@@ -3263,7 +3263,7 @@
     "original": "Her",
     "kind": "pronoun",
     "start": 0,
-    "rule": "him-and-i",
+    "rule": "him-and-i-past",
     "mechanical": false,
     "end": 3,
     "label": "Her → She",
@@ -7307,18 +7307,6 @@
    "text": "He drives always fast."
   },
   {
-   "expected": "My brother and I play chess.",
-   "name": "a joined subject takes I",
-   "options": {"categories": ["correctness"]},
-   "text": "Me and my brother play chess."
-  },
-  {
-   "expected": "They invited my sister and me to dinner.",
-   "name": "a joined object takes me",
-   "options": {"categories": ["correctness"]},
-   "text": "They invited my sister and I to dinner."
-  },
-  {
    "expected": "We went to Paris and I loved it.",
    "name": "and I starting a clause is left alone",
    "options": {"categories": ["correctness"]},
@@ -7337,28 +7325,10 @@
    "text": "There was many traffic today."
   },
   {
-   "expected": "I borrowed my sister's car.",
-   "name": "a possessive typed as a plural",
-   "options": {"categories": ["correctness"]},
-   "text": "I borrowed my sisters car."
-  },
-  {
    "expected": "The cats are sleeping.",
    "name": "a plural typed with an apostrophe",
    "options": {"categories": ["correctness"]},
    "text": "The cat's are sleeping."
-  },
-  {
-   "expected": "He's going to the gym.",
-   "name": "a missing be",
-   "options": {"categories": ["correctness"]},
-   "text": "He going to the gym."
-  },
-  {
-   "expected": "He is an engineer at a startup.",
-   "name": "a missing article before a job",
-   "options": {"categories": ["correctness"]},
-   "text": "He is engineer at a startup."
   },
   {
    "expected": "Can you help me?",
@@ -7377,12 +7347,6 @@
    "name": "a comma splice",
    "options": {"categories": ["correctness"]},
    "text": "It was late, we went home."
-  },
-  {
-   "expected": "The test was easy. I passed.",
-   "name": "two clauses run together",
-   "options": {"categories": ["correctness"]},
-   "text": "The test was easy I passed."
   },
   {
    "expected": "I know, I know.",
@@ -7473,12 +7437,6 @@
    "name": "a year after “born in”",
    "options": {"categories": ["correctness"]},
    "text": "She was born in 1990."
-  },
-  {
-   "expected": "He was born in 1985.",
-   "name": "“born at” before a year",
-   "options": {"categories": ["correctness"]},
-   "text": "He was born at 1985."
   },
   {
    "expected": "You're number one.",
@@ -8435,46 +8393,16 @@
    "text": "Look, I'm sorry."
   },
   {
-   "expected": "You and I are friends.",
-   "name": "narrowed rule still fixes: Me and you are friends.",
-   "options": {"categories": ["correctness"]},
-   "text": "Me and you are friends."
-  },
-  {
    "expected": "He and his brother went home.",
    "name": "narrowed rule still fixes: Him and his brother went home.",
    "options": {"categories": ["correctness"]},
    "text": "Him and his brother went home."
   },
   {
-   "expected": "I love your car.",
-   "name": "narrowed rule still fixes: I love you're car.",
-   "options": {"categories": ["correctness"]},
-   "text": "I love you're car."
-  },
-  {
    "expected": "Your car is outside.",
    "name": "narrowed rule still fixes: You're car is outside.",
    "options": {"categories": ["correctness"]},
    "text": "You're car is outside."
-  },
-  {
-   "expected": "I lost their keys.",
-   "name": "narrowed rule still fixes: I lost there keys.",
-   "options": {"categories": ["correctness"]},
-   "text": "I lost there keys."
-  },
-  {
-   "expected": "I'm too tired to go.",
-   "name": "narrowed rule still fixes: I'm to tired to go.",
-   "options": {"categories": ["correctness"]},
-   "text": "I'm to tired to go."
-  },
-  {
-   "expected": "Is that your car outside?",
-   "name": "narrowed rule still fixes: Is that you're car outside?",
-   "options": {"categories": ["correctness"]},
-   "text": "Is that you're car outside?"
   },
   {
    "expected": "He and his wife are visiting.",
@@ -8487,6 +8415,60 @@
    "name": "left alone: I know that you're number one.",
    "options": {"categories": ["correctness"]},
    "text": "I know that you're number one."
+  },
+  {
+   "expected": "US women won gold.",
+   "name": "left alone: US women won gold.",
+   "options": {"categories": ["correctness"]},
+   "text": "US women won gold."
+  },
+  {
+   "expected": "Has he not done enough?",
+   "name": "left alone: Has he not done enough?",
+   "options": {"categories": ["correctness"]},
+   "text": "Has he not done enough?"
+  },
+  {
+   "expected": "There is enough good to outweigh the bad.",
+   "name": "left alone: There is enough good to outweigh the bad.",
+   "options": {"categories": ["correctness"]},
+   "text": "There is enough good to outweigh the bad."
+  },
+  {
+   "expected": "You can loose the dogs.",
+   "name": "left alone: You can loose the dogs.",
+   "options": {"categories": ["correctness"]},
+   "text": "You can loose the dogs."
+  },
+  {
+   "expected": "Him and his sister both at home.",
+   "name": "left alone: Him and his sister both at home.",
+   "options": {"categories": ["correctness"]},
+   "text": "Him and his sister both at home."
+  },
+  {
+   "expected": "The nurse went to the bed at the end of the ward.",
+   "name": "left alone: The nurse went to the bed at the end of the ward.",
+   "options": {"categories": ["correctness"]},
+   "text": "The nurse went to the bed at the end of the ward."
+  },
+  {
+   "expected": "It's funny you say that.",
+   "name": "left alone: It's funny you say that.",
+   "options": {"categories": ["correctness"]},
+   "text": "It's funny you say that."
+  },
+  {
+   "expected": "The thing is, we're late.",
+   "name": "left alone: The thing is, we're late.",
+   "options": {"categories": ["correctness"]},
+   "text": "The thing is, we're late."
+  },
+  {
+   "expected": "It was late, she said.",
+   "name": "left alone: It was late, she said.",
+   "options": {"categories": ["correctness"]},
+   "text": "It was late, she said."
   }
  ]
 }

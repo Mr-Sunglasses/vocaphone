@@ -123,40 +123,26 @@ struct WritingAgreement: Sendable {
 
     // MARK: - Two sentences run together
 
-    /// "It was late, we went home" (a comma splice) and "The test was easy I
-    /// passed" (a run-on) become two sentences. See `WritingAgreement.kt` for
-    /// what is left alone. Returns the suggestion and the token where the
-    /// second sentence starts.
+    /// "It was late, we went home" (a comma splice) becomes two sentences.
+    /// Two clauses with no comma between them are left alone. See
+    /// `WritingAgreement.kt` for what else is left alone. Returns the
+    /// suggestion and the token where the second sentence starts.
     private func runOn(_ text: String, _ s: Tagged, _ free: (Int) -> Bool) -> (suggestion: WritingSuggestion, start: Int)? {
         let first = s.sentence.first
         let last = s.sentence.last
         let opener = s.key(first)
         guard Self.clauseOpeners.contains(opener) || Self.rightSubjects.contains(opener) else { return nil }
         let commas = (first...last).filter { Self.clausePunctuation.contains(s.tokens[$0].text) }
-        let boundary: Int
-        if !commas.isEmpty {
-            guard commas.count == 1, let c = commas.first, s.tokens[c].text == ",", c - first >= 2, c + 1 <= last,
-                  secondClause(s, c + 1) else { return nil }
-            // "I know, I know"; "I mean, it's fine"; "He said, it's fine".
-            let left = (first..<c).map { s.key($0) }
-            let right = (c + 1...min(last, c + left.count)).map { s.key($0) }
-            if left == right { return nil }
-            if left.count == 2, Self.leadInVerbs.contains(left[1]) { return nil }
-            if let end = left.last, Self.reportingVerbs.contains(end) { return nil }
-            // "You're right, I was wrong", "That's fine, I'll go": a reply that opens the sentence.
-            if left.count <= 3, let end = left.last, Self.replyWords.contains(end) { return nil }
-            boundary = c
-        } else {
-            guard first + 2 < last, let p = (first + 2..<last).first(where: { p in
-                let before = s.key(p - 1)
-                let adjective = s.tag(p - 1) == "JJ" && !Self.clauseAdjectives.contains(before)
-                    && !Self.degreeWords.contains(s.key(p - 2))
-                return (adjective || Self.timeAdverbs.contains(before)) && secondClause(s, p)
-            }) else { return nil }
-            // "I've realized now she's working": a verb that takes the next clause as its object.
-            if (first..<(p - 1)).contains(where: { clauseVerb(s.key($0)) }) { return nil }
-            boundary = p - 1
-        }
+        guard commas.count == 1, let boundary = commas.first, s.tokens[boundary].text == ",", boundary - first >= 2,
+              boundary + 1 <= last, secondClause(s, boundary + 1) else { return nil }
+        // "I know, I know"; "I mean, it's fine"; "He said, it's fine"; "The thing is, we're late".
+        let left = (first..<boundary).map { s.key($0) }
+        let right = (boundary + 1...min(last, boundary + left.count)).map { s.key($0) }
+        if left == right { return nil }
+        if left.count == 2, Self.leadInVerbs.contains(left[1]) { return nil }
+        if let end = left.last, Self.reportingVerbs.contains(end) || Self.beHelpers.contains(end) { return nil }
+        // "You're right, I was wrong", "That's fine, I'll go": a reply that opens the sentence.
+        if left.count <= 3, let end = left.last, Self.replyWords.contains(end) { return nil }
         let start = boundary + 1
         // The first clause: a verb of its own, and nothing that makes it part of the second.
         guard (first..<boundary).contains(where: { Self.finiteTags.contains(s.tag($0)) || Self.contractedClauses.contains(s.key($0)) })
@@ -169,33 +155,24 @@ struct WritingAgreement: Sendable {
         let capital: String = pronoun.hasPrefix("i") && (key == "i" || key.hasPrefix("i'"))
             ? "I" + rest
             : pronoun.prefix(1).uppercased() + rest
-        let suggestion: WritingSuggestion
-        if s.tokens[boundary].text == "," {
-            suggestion = rangeSuggestion(
-                text, s, from: boundary, to: start + 1, inserted: ". \(capital)", kind: "punctuation",
-                message: rules.messages["punctuation.comma_splice"] ?? "Two sentences are joined by a comma here.", rule: "comma-splice"
-            )
-        } else {
-            suggestion = rangeSuggestion(
-                text, s, from: boundary, to: start + 1, inserted: "\(s.tokens[boundary].text). \(capital)", kind: "punctuation",
-                message: rules.messages["punctuation.run_on"] ?? "Two sentences run together here.", rule: "run-on"
-            )
-        }
+        let suggestion = rangeSuggestion(
+            text, s, from: boundary, to: start + 1, inserted: ". \(capital)", kind: "punctuation",
+            message: rules.messages["punctuation.comma_splice"] ?? "Two sentences are joined by a comma here.", rule: "comma-splice"
+        )
         return (suggestion, start)
     }
 
     /// Whether a clause of its own starts at `i`: a subject pronoun and then its verb.
-    private func clauseVerb(_ key: String) -> Bool {
-        Self.clauseVerbs.contains(key) || rules.verbs.lemma(key).map { Self.clauseVerbs.contains($0) } == true
-    }
-
     private func secondClause(_ s: Tagged, _ i: Int) -> Bool {
         let key = s.key(i)
+        let next = s.inside(i + 1) ? s.key(i + 1) : ""
+        // "…, I think", "…, she said": an aside, not a sentence of its own.
+        let aside = Self.asideVerbs.contains(next) || Self.reportingVerbs.contains(next)
         if Self.contractedClauses.contains(key) {
-            return s.inside(i + 1) && s.tokens[i + 1].isWord && !Self.asideVerbs.contains(s.key(i + 1))
+            return s.inside(i + 1) && s.tokens[i + 1].isWord && !aside
         }
         guard Self.rightSubjects.contains(key), s.inside(i + 1) else { return false }
-        return Self.finiteTags.contains(s.tag(i + 1)) && !Self.asideVerbs.contains(s.key(i + 1))
+        return Self.finiteTags.contains(s.tag(i + 1)) && !aside
     }
 
     // MARK: - A space before a comma
@@ -752,14 +729,5 @@ struct WritingAgreement: Sendable {
         "because", "cause", "if", "when", "whenever", "while", "although", "though", "since", "unless", "until",
         "till", "as", "whereas", "after", "before", "once", "so", "that", "which", "who", "where", "and", "but", "or",
     ]
-    /// Adjectives that take a clause: "I'm sure I can", "glad you came".
-    private static let clauseAdjectives: Set<String> = [
-        "sure", "glad", "afraid", "sorry", "happy", "aware", "certain", "confident", "worried", "sad", "proud",
-        "surprised", "amazed", "shocked", "thankful", "grateful", "lucky", "first", "last", "next", "only", "same",
-        "other", "whole", "own", "possible", "likely", "true", "clear", "obvious", "important", "good", "fine",
-    ]
-    /// "so tired I left": "so" or "such" before the adjective joins the two.
-    private static let degreeWords: Set<String> = ["so", "such", "too", "as", "how", "more", "less", "most"]
-    private static let timeAdverbs: Set<String> = ["now", "today", "tonight", "already", "anyway", "again"]
     private static let replyWords: Set<String> = ["right", "wrong", "true", "fine", "okay", "ok", "sure", "correct", "fair"]
 }

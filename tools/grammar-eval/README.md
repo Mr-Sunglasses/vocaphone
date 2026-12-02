@@ -64,12 +64,12 @@ dismisses, so a few more wrong ones are worth the many more right ones.
 
 | Set | Without the model (iOS keyboard without the app, F-Droid) | Rules and model, balanced | Rules and model, thorough |
 |---|---|---|---|
-| everyday (70) | 78.6% | 84.3% | 85.7% |
-| heldout (200) | 75.0% | 81.0% | 84.5% |
-| typed (193) | 72.5% | 82.9% | 85.0% |
-| dictation errors (163) | 73.0% | 90.2% | 90.8% |
-| categories (375 errors) | 90.9% | 92.3% | 92.3% |
-| categories_heldout (150 errors) | 80.0% | 84.0% | 85.3% |
+| everyday (70) | 78.6% | 85.7% | 87.1% |
+| heldout (200) | 73.5% | 80.0% | 83.5% |
+| typed (193) | 68.9% | 80.8% | 82.9% |
+| dictation errors (163) | 67.5% | 87.1% | 87.7% |
+| categories (375 errors) | 77.3% | 80.5% | 81.1% |
+| categories_heldout (150 errors) | 66.7% | 72.0% | 74.0% |
 | correct lines flagged: heldout_clean (150), clean (300) | 0.0%, 0.0% | 0.7%, 0.3% | 0.7%, 0.7% |
 | correct lines flagged: categories (225), categories_heldout (150) | 0.0%, 0.7% | 0.4%, 1.3% | 0.9%, 1.3% |
 
