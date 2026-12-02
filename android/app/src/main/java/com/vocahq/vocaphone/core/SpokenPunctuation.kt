@@ -239,6 +239,30 @@ object SpokenPunctuation {
 
     private val RUN = Regex("\\S+")
 
+    /**
+     * The lines of [text] whose last word is one the speaker named a full stop
+     * after, by the same count [reassert] checks: a list item keeps that stop
+     * where [SpokenLists.mark] drops the ones the styles add.
+     */
+    fun namedStopLines(marks: List<DictatedMark>, text: String): Set<Int> {
+        val stops = marks.filter { it.mark == "." }
+        if (stops.isEmpty()) return emptySet()
+        val runs = RUN.findAll(text).toList()
+        val keys = runs.map { parts(it.value).second.lowercase() }
+        val lines = HashSet<Int>()
+        for (mark in stops) {
+            if (keys.count { it == mark.word } != mark.count) continue
+            val target = keys.indices.filter { keys[it] == mark.word }.getOrNull(mark.occurrence) ?: continue
+            val end = runs[target].range.last + 1
+            val next = runs.getOrNull(target + 1)
+            // Only the line's last word: a stop inside an item is the item's own sentence.
+            if (next == null || '\n' in text.substring(end, next.range.first)) {
+                lines += text.substring(0, end).count { it == '\n' }
+            }
+        }
+        return lines
+    }
+
     /** The punctuation before a word, the word, and the punctuation after it. */
     private fun parts(piece: String): Triple<String, String, String> {
         var start = 0

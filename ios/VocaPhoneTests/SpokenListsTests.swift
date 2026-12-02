@@ -27,7 +27,8 @@ struct SpokenListsTests {
         for c in cases {
             let text = c["text"] as! String
             let finished = finish(
-                text, style: c["style"] as? String ?? "formal", language: c["language"] as? String ?? "en", lists: true
+                text, style: c["style"] as? String ?? "formal", language: c["language"] as? String ?? "en", lists: true,
+                punctuation: c["spokenPunctuation"] as? Bool ?? false
             )
             #expect(finished == c["expected"] as! String, "\(text)")
         }
@@ -82,10 +83,12 @@ struct SpokenListsTests {
         #expect(finished == "1. Buy 6 eggs\n2. Call at 5 pm")
     }
 
-    private func finish(_ text: String, style: String, language: String, lists: Bool) -> String {
+    private func finish(
+        _ text: String, style: String, language: String, lists: Bool, punctuation: Bool = false
+    ) -> String {
         DictatedTranscript.finished(
             text, style: WritingStyle(rawValue: style)!, language: language, repairSpeech: true,
-            spokenLists: lists, numbersAsDigits: false, spokenEmoji: false,
+            spokenPunctuation: punctuation, spokenLists: lists, numbersAsDigits: false, spokenEmoji: false,
             snippets: [], vocabulary: [], replacements: []
         )
     }

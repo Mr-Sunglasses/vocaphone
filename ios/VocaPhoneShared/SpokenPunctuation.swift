@@ -261,6 +261,32 @@ enum SpokenPunctuation {
 
     private static let runPattern = try? NSRegularExpression(pattern: "\\S+")
 
+    /// The lines of `text` whose last word is one the speaker named a full
+    /// stop after, by the same count `reassert` checks: a list item keeps that
+    /// stop where `SpokenLists.mark` drops the ones the styles add.
+    static func namedStopLines(_ marks: [DictatedMark], in text: String) -> Set<Int> {
+        let stops = marks.filter { $0.mark == "." }
+        guard !stops.isEmpty, let runPattern else { return [] }
+        let ns = text as NSString
+        let runs = runPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
+        let keys = runs.map { parts(of: ns.substring(with: $0)).core.lowercased() }
+        var lines = Set<Int>()
+        for mark in stops {
+            guard keys.filter({ $0 == mark.word }).count == mark.count else { continue }
+            let matches = keys.indices.filter { keys[$0] == mark.word }
+            guard mark.occurrence < matches.count else { continue }
+            let target = matches[mark.occurrence]
+            let end = runs[target].upperBound
+            // Only the line's last word: a stop inside an item is the item's own sentence.
+            if target + 1 < runs.count {
+                let gap = ns.substring(with: NSRange(location: end, length: runs[target + 1].location - end))
+                guard gap.contains("\n") else { continue }
+            }
+            lines.insert(ns.substring(to: end).filter { $0 == "\n" }.count)
+        }
+        return lines
+    }
+
     /// The punctuation before a word, the word, and the punctuation after it.
     private static func parts(of piece: String) -> (leading: String, core: String, trailing: String) {
         let characters = Array(piece)

@@ -43,7 +43,7 @@ object SpokenLists {
     fun format(text: String): String {
         val shaped = shape(text)
         val layout = shaped.layout ?: return shaped.text
-        return mark(shaped.text, layout, capitalizing = text.firstOrNull { it.isLetter() }?.isUpperCase() == true)
+        return mark(shaped.text, layout, capitalizing = text.firstOrNull { it.isLetter() }?.isUpperCase() == true, keepingStops = emptySet())
     }
 
     /** [text] with its "scratch that" commands carried out and its list, if any, split into lines. */
@@ -93,14 +93,35 @@ object SpokenLists {
         return result
     }
 
-    /** Where the sentence that [body] ends begins: after the last stop or line break before its end. */
+    /**
+     * Where the sentence that [body] ends begins: after the last stop or line
+     * break before its end. The full stop of an abbreviation or an initial
+     * ("Dr. Smith", "J. Smith") does not end a sentence.
+     */
     private fun sentenceStart(body: String): Int {
         for (index in body.length - 2 downTo 0) {
             if (body[index] == '\n') return index + 1
-            if (body[index] in TERMINATORS && body[index + 1].isWhitespace()) return index + 1
+            if (body[index] in TERMINATORS && body[index + 1].isWhitespace() && !isAbbreviation(body, index)) {
+                return index + 1
+            }
         }
         return 0
     }
+
+    /** Whether the full stop at [stop] in [text] closes an abbreviation or an initial rather than a sentence. */
+    private fun isAbbreviation(text: String, stop: Int): Boolean {
+        if (text[stop] != '.') return false
+        var start = stop
+        while (start > 0 && (text[start - 1].isLetter() || text[start - 1] == '.')) start -= 1
+        val word = text.substring(start, stop).lowercase()
+        return (word.length == 1 && word[0].isLetter()) || word in ABBREVIATIONS || ('.' in word && word.length <= 4)
+    }
+
+    /** Words written with a full stop that does not end the sentence. */
+    val ABBREVIATIONS: Set<String> = setOf(
+        "dr", "mr", "mrs", "ms", "mx", "prof", "st", "jr", "sr", "vs", "etc", "approx", "dept", "inc", "ltd",
+        "corp", "ave", "capt", "lt", "sgt", "rev",
+    )
 
     /** Whether [before] leaves a quotation open: what someone said is not a command. */
     private fun isQuoted(before: String): Boolean =
@@ -200,7 +221,8 @@ object SpokenLists {
             for (next in markers) {
                 // Each item has a word of its own: "one, two, three" counts, it lists nothing.
                 if (next.start <= run.last().end || next.family != first.family) continue
-                if (first.family != Family.BULLET && next.value != run.size + 1) continue
+                // Out of order ("first … third … second") is not a dictated list: it ends the run.
+                if (first.family != Family.BULLET && next.value != run.size + 1) break
                 run += next
             }
             if (run.size >= 2) return build(text, words, run) ?: continue
@@ -307,10 +329,11 @@ object SpokenLists {
      * [text], shaped by [shape] and finished by the rest of the funnel, with
      * the item lines [layout] names numbered or bulleted and the line before
      * them ending on a colon. A sentence stop the styles gave an item goes;
-     * a question or exclamation mark stays. Left as it is if the line count
+     * a question or exclamation mark stays, and so does a stop the speaker
+     * named on the lines in [keepingStops]. Left as it is if the line count
      * no longer matches.
      */
-    fun mark(text: String, layout: Layout, capitalizing: Boolean): String {
+    fun mark(text: String, layout: Layout, capitalizing: Boolean, keepingStops: Set<Int>): String {
         val lines = text.split("\n")
         if (lines.size != layout.firstLine + layout.count) return text
         return lines.mapIndexed { index, line ->
@@ -318,7 +341,7 @@ object SpokenLists {
                 index == layout.firstLine - 1 -> introducing(line)
                 index >= layout.firstLine -> {
                     var item = line.trim()
-                    if (item.endsWith('.') && !item.endsWith("..")) item = item.dropLast(1)
+                    if (index !in keepingStops && item.endsWith('.') && !item.endsWith("..")) item = item.dropLast(1)
                     item = item.trimEnd { it in ",;:" }
                     if (capitalizing) item = capitalized(item)
                     val position = index - layout.firstLine + 1

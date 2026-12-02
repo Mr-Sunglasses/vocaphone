@@ -33,7 +33,14 @@ class SpokenListsTest {
         assertTrue(cases.isNotEmpty())
         for (case in cases) {
             val text = case.getString("text")
-            assertEquals(text, case.getString("expected"), finished(text, case.optString("style", "formal"), case.optString("language", "en"), true))
+            val finished = finished(
+                text,
+                case.optString("style", "formal"),
+                case.optString("language", "en"),
+                true,
+                punctuation = case.optBoolean("spokenPunctuation", false),
+            )
+            assertEquals(text, case.getString("expected"), finished)
         }
     }
 
@@ -101,11 +108,20 @@ class SpokenListsTest {
         )
     }
 
-    private fun finished(text: String, style: String, language: String, lists: Boolean) = DictatedTranscript.finished(
-        text,
-        style = WritingStyle.entries.first { it.wireValue == style },
-        language = language,
-        repairSpeech = true,
-        spokenLists = lists,
-    )
+    private fun finished(text: String, style: String, language: String, lists: Boolean, punctuation: Boolean = false) =
+        DictatedTranscript.finished(
+            text,
+            style = WritingStyle.entries.first { it.wireValue == style },
+            language = language,
+            repairSpeech = true,
+            spokenPunctuation = punctuation,
+            spokenLists = lists,
+        )
+
+    /** A list that is not in order is not a list, even when an in-order run hides inside it. */
+    @Test
+    fun `out of order is left alone`() {
+        val text = "First, buy milk. Third, pay rent. Second, call mom."
+        assertEquals(text, SpokenLists.format(text))
+    }
 }

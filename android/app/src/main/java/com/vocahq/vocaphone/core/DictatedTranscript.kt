@@ -143,6 +143,8 @@ object DictatedTranscript {
         }
         val dictated = shaped.text
         val layout = shaped.layout
+        // A full stop the speaker named on an item is theirs to keep.
+        val namedStops = if (layout == null) emptySet() else SpokenPunctuation.namedStopLines(dictation.marks, dictated)
         // A dictated break or a list item is a line of its own for repair,
         // grammar and style, which each read a dictation as one line.
         val byLine = spokenPunctuation || layout != null
@@ -214,7 +216,7 @@ object DictatedTranscript {
         // Last before the snippets expand, so no stage reads "1." as a
         // sentence or a figure, and a snippet's own lines are not items.
         fun listed(text: String): String =
-            if (layout == null) text else SpokenLists.mark(text, layout, capitalizing = style != WritingStyle.VERY_CASUAL)
+            if (layout == null) text else SpokenLists.mark(text, layout, capitalizing = style != WritingStyle.VERY_CASUAL, keepingStops = namedStops)
         if (!numbersAsDigits) return SnippetExpander.expand(listed(emojified), snippets)
 
         val protected = SnippetExpander.protect(emojified, snippets)

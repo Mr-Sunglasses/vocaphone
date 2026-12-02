@@ -1,5 +1,5 @@
 {
-  "about": "SpokenLists on both ports: SpokenListsTests.swift and SpokenListsTest.kt read every case. apply is the stage on its own (SpokenLists.format: shape, then mark); unchanged are dictations the stage must leave exactly as they are; funnel is DictatedTranscript.finished with Format spoken lists and commands on, Clean up speech on, style formal and language en unless the case names one; funnelUnchanged are dictations the funnel must finish exactly as it does with the setting off.",
+  "about": "SpokenLists on both ports: SpokenListsTests.swift and SpokenListsTest.kt read every case. apply is the stage on its own (SpokenLists.format: shape, then mark); unchanged are dictations the stage must leave exactly as they are; funnel is DictatedTranscript.finished with Format spoken lists and commands on, Clean up speech on, Spoken punctuation as the case says (off unless named), style formal and language en unless the case names one; funnelUnchanged are dictations the funnel must finish exactly as it does with the setting off.",
   "apply": [
     {"text": "first buy milk second call mom third pay rent", "expected": "1. buy milk\n2. call mom\n3. pay rent"},
     {"text": "First, buy milk. Second, call mom. Third, pay rent.", "expected": "1. Buy milk\n2. Call mom\n3. Pay rent"},
@@ -28,6 +28,8 @@
     {"text": "We won. Scratch that. We lost. Scratch that. It was a draw.", "expected": "It was a draw."},
     {"text": "Call me tonight, scratch that, tomorrow works.", "expected": "Tomorrow works."},
     {"text": "Lunch is at one. Scratch that.\nSee you there.", "expected": "See you there."},
+    {"text": "Hi Sam. Meet Dr. Smith. Scratch that.", "expected": "Hi Sam."},
+    {"text": "Hi Sam. I saw J. Smith today. Scratch that. See you soon.", "expected": "Hi Sam. See you soon."},
     {"text": "Ignore this. Scratch that. First, buy milk. Second, call mom.", "expected": "1. Buy milk\n2. Call mom"}
   ],
   "unchanged": [
@@ -73,6 +75,8 @@
     "Scratch that idea, it won't work.",
     "Delete that one too.",
     "ten nine eight seven",
+    "First, buy milk. Third, pay rent. Second, call mom.",
+    "first buy milk third pay rent second call mom",
     "Step one: open the app. Step two: tap record.",
     "Who came first? Second place goes to Tom.",
     "I'll take one, two if they're small.",
@@ -95,6 +99,8 @@
     {"text": "first buy milk second call mom", "style": "casual", "expected": "1. Buy milk\n2. Call mom"},
     {"text": "I'll come at five. Scratch that. I'll come at six.", "expected": "I'll come at six."},
     {"text": "i'll come at five scratch that i'll come at six", "expected": "I'll come at five scratch that I'll come at six."},
+    {"text": "first buy milk period second call mom period", "spokenPunctuation": true, "expected": "1. Buy milk.\n2. Call mom."},
+    {"text": "first buy milk second call mom period", "spokenPunctuation": true, "expected": "1. Buy milk\n2. Call mom."},
     {"text": "first buy milk second call mom", "language": "fr", "expected": "First buy milk second call mom."},
     {"text": "First, buy milk. Second, call mom.", "style": "raw", "expected": "First, buy milk. Second, call mom."}
   ],

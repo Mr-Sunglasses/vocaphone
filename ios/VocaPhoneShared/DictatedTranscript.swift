@@ -146,6 +146,8 @@ enum DictatedTranscript {
             : (text: dictation.text, layout: nil)
         let dictated = shaped.text
         let layout = shaped.layout
+        // A full stop the speaker named on an item is theirs to keep.
+        let namedStops = layout == nil ? [] : SpokenPunctuation.namedStopLines(dictation.marks, in: dictated)
         // A dictated break or a list item is a line of its own for repair,
         // grammar and style, which each read a dictation as one line.
         let byLine = spokenPunctuation || layout != nil
@@ -239,7 +241,7 @@ enum DictatedTranscript {
             : emojified
         // Last before the snippets expand, so no stage reads "1." as a
         // sentence or a figure, and a snippet's own lines are not items.
-        let listed = layout.map { SpokenLists.mark(digited, layout: $0, capitalizing: style != .veryCasual) } ?? digited
+        let listed = layout.map { SpokenLists.mark(digited, layout: $0, capitalizing: style != .veryCasual, keepingStops: namedStops) } ?? digited
         return snippetExpander.expand(in: listed, using: snippets)
     }
 
