@@ -103,6 +103,19 @@ struct FavouriteLanguagesTests {
         )
     }
 
+    @Test func addableLanguagesNeedAModelOrAChoice() {
+        let addable = FavouriteLanguages.addableLanguages(deviceMemoryGB: 8, downloaded: [])
+        #expect(addable.contains("en"))
+        #expect(addable.contains("hi"))
+        #expect(!addable.contains("auto"))
+        // Whatever Choose model offers, a downloaded model that hears it counts.
+        let viaDownload = FavouriteLanguages.addableLanguages(deviceMemoryGB: 1, downloaded: [whisperSmall])
+        for code in TranscriptionLanguage.allCases.map(\.rawValue) where code != "auto" {
+            #expect(viaDownload.contains(code) == (LocalModelCatalog.descriptor(for: whisperSmall)!.covers(code)
+                || !LocalModelCatalog.modelChoices(deviceMemoryGB: 1, languages: [code]).isEmpty))
+        }
+    }
+
     @Test func putReplacesALanguageAndCapsAtThree() {
         let two = [english, hindi]
         let changed = FavouriteLanguages.put(FavouriteLanguage(language: "hi", modelID: whisperSmall), into: two)
@@ -111,5 +124,26 @@ struct FavouriteLanguagesTests {
         #expect(three == [english, hindi, russian])
         #expect(FavouriteLanguages.put(FavouriteLanguage(language: "fr", modelID: whisperSmall), into: three) == three)
         #expect(FavouriteLanguages.remove("hi", from: three) == [english, russian])
+    }
+
+    /// A favourite only reaches `use` when its model is downloaded, so the
+    /// stale "model missing" flag from the previous selection must not keep
+    /// blocking Dictate.
+    @Test func usingADownloadedFavouriteClearsTheMissingModelFlag() {
+        let language = KeyboardPreferences.transcriptionLanguage
+        let model = LocalTranscriptionPreferences.modelIdentifier
+        let retired = LocalTranscriptionPreferences.retiredModelReplacement
+        let unavailable = LocalTranscriptionPreferences.selectedModelUnavailable
+        defer {
+            KeyboardPreferences.transcriptionLanguage = language
+            LocalTranscriptionPreferences.modelIdentifier = model
+            LocalTranscriptionPreferences.retiredModelReplacement = retired
+            LocalTranscriptionPreferences.selectedModelUnavailable = unavailable
+        }
+        LocalTranscriptionPreferences.selectedModelUnavailable = true
+        FavouriteLanguages.use(hindi)
+        #expect(KeyboardPreferences.transcriptionLanguage == .hindi)
+        #expect(LocalTranscriptionPreferences.modelIdentifier == hindi.modelID)
+        #expect(!LocalTranscriptionPreferences.selectedModelUnavailable)
     }
 }

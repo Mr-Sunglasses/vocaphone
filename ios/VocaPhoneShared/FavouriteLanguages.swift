@@ -66,11 +66,18 @@ enum FavouriteLanguages {
     }
 
     /// The keyboard's tap: language and model, for the app to read when it
-    /// next records.
+    /// next records. Only for `.use`, whose model the app last found on this
+    /// iPhone.
+    ///
+    /// Also clears `selectedModelUnavailable`. That flag describes the
+    /// previous selection; left set after switching to a downloaded model, it
+    /// would stop the next Dictate at "Voice model needed" until the app
+    /// happened to re-read setup.
     static func use(_ favourite: FavouriteLanguage) {
         guard let language = TranscriptionLanguage(rawValue: favourite.language) else { return }
         KeyboardPreferences.transcriptionLanguage = language
         LocalTranscriptionPreferences.modelIdentifier = favourite.modelID
+        LocalTranscriptionPreferences.selectedModelUnavailable = false
     }
 
     // MARK: Logic
@@ -151,6 +158,20 @@ enum FavouriteLanguages {
     /// then offers to download.
     static func defaultModel(for language: String, downloaded: Set<String>, ranking: [String]) -> String? {
         models(for: language, downloaded: downloaded, ranking: ranking).first?.id ?? ranking.first
+    }
+
+    /// The language codes a favourite can be added for: those with a model
+    /// already downloaded that hears them, or one Choose model would offer
+    /// this iPhone. A language with neither could only be added with no model.
+    static func addableLanguages(deviceMemoryGB: Int, downloaded: Set<String>) -> Set<String> {
+        Set(TranscriptionLanguage.allCases.map(\.rawValue).filter { code in
+            code != automatic
+                && defaultModel(
+                    for: code,
+                    downloaded: downloaded,
+                    ranking: ranking(for: code, deviceMemoryGB: deviceMemoryGB)
+                ) != nil
+        })
     }
 
     /// Choose model's rows for `language`, best first: the order `models` follows.

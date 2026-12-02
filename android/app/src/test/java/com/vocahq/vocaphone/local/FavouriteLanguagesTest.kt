@@ -140,4 +140,19 @@ class FavouriteLanguagesTest {
         assertEquals(three, FavouriteLanguages.put(three, FavouriteLanguage("fr", "small-q8_0")))
         assertEquals(listOf(english, russian), FavouriteLanguages.remove(three, "hi"))
     }
+
+    /**
+     * A 4 GB phone without sherpa (the F-Droid build): only Whisper Large v3
+     * Turbo hears Cantonese and it needs 6 GB, so Cantonese cannot be added
+     * -- until that model is on the phone anyway.
+     */
+    @Test
+    fun addableLanguagesNeedAModelThisPhoneCanRunOrAlreadyHas() {
+        val profile = DeviceProfile(totalRamGB = 4, abi = "arm64-v8a", sherpaAvailable = false, language = "en")
+        val addable = FavouriteLanguages.addableLanguages(profile, emptySet())
+        assertTrue("en" in addable)
+        assertFalse("yue" in addable)
+        assertFalse("auto" in addable)
+        assertTrue("yue" in FavouriteLanguages.addableLanguages(profile, setOf("large-v3-turbo-q8_0")))
+    }
 }

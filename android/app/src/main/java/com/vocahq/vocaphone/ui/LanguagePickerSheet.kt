@@ -74,6 +74,8 @@ fun LanguagePickerSheet(
     note: String? = null,
     /** Left out of the list altogether: Automatic, or languages already chosen. */
     hidden: Set<TranscriptionLanguage> = emptySet(),
+    /** Heads the greyed languages, in place of "Needs a different model". */
+    unavailableHeader: String? = null,
     onSelect: (TranscriptionLanguage) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -153,7 +155,7 @@ fun LanguagePickerSheet(
             if (unavailable.isNotEmpty()) {
                 item {
                     Text(
-                        "Needs a different model",
+                        unavailableHeader ?: "Needs a different model",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

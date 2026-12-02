@@ -71,6 +71,9 @@ internal fun FavouriteLanguagesGroup(
                 model = model,
                 downloaded = downloaded,
                 downloading = localModels.downloading == favourite.modelId,
+                // One transfer at a time: starting another cancels the one in
+                // flight and deletes its partial files.
+                canDownload = localModels.downloading == null,
                 progress = localModels.progress,
                 onChooseModel = { choosingModelFor = favourite },
                 onDownload = { model?.let(onDownload) },
@@ -88,11 +91,18 @@ internal fun FavouriteLanguagesGroup(
     }
 
     if (adding) {
+        // Languages some model this phone can run hears, downloaded or not.
+        // The rest are greyed rather than offered and silently ignored.
+        val addable = remember(profile, localModels.downloaded) {
+            FavouriteLanguages.addableLanguages(profile, localModels.downloaded)
+        }
         LanguagePickerSheet(
             selected = TranscriptionLanguage.AUTOMATIC,
-            modelLanguages = emptySet(),
+            // An empty set would mean "no restriction" to the sheet.
+            modelLanguages = addable.ifEmpty { setOf(NOTHING_ADDABLE) },
             detectsLanguageAutomatically = false,
             title = "Add a keyboard language",
+            unavailableHeader = "No model this phone can run hears these",
             note = "Paired with the best model on this phone that hears it, or offered as a download when none does.",
             hidden = favourites.mapTo(mutableSetOf()) { TranscriptionLanguage.fromWire(it.language) } +
                 TranscriptionLanguage.AUTOMATIC,
@@ -134,6 +144,7 @@ private fun FavouriteRow(
     model: LocalModelDescriptor?,
     downloaded: Boolean,
     downloading: Boolean,
+    canDownload: Boolean,
     progress: Int,
     onChooseModel: () -> Unit,
     onDownload: () -> Unit,
@@ -167,7 +178,7 @@ private fun FavouriteRow(
             )
         }
         if (model != null && !downloaded && !downloading) {
-            TextButton(onClick = onDownload) { Text("Download") }
+            TextButton(onClick = onDownload, enabled = canDownload) { Text("Download") }
         }
         TextButton(onClick = onRemove) { Text("Remove") }
     }
@@ -217,3 +228,6 @@ private fun ModelChoiceDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
     )
 }
+
+/** Matches no language code: every row greyed. */
+private const val NOTHING_ADDABLE = "-"

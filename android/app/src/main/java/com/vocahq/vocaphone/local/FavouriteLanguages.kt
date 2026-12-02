@@ -1,5 +1,6 @@
 package com.vocahq.vocaphone.local
 
+import com.vocahq.vocaphone.core.TranscriptionLanguage
 import java.util.Locale
 
 /** One language the keyboard can switch to, with the model that hears it. */
@@ -104,6 +105,17 @@ object FavouriteLanguages {
      */
     fun defaultModel(language: String, downloaded: Set<String>, ranking: List<String>): String? =
         modelsFor(language, downloaded, ranking).firstOrNull()?.id ?: ranking.firstOrNull()
+
+    /**
+     * The language codes a favourite can be added for: those with a model
+     * already downloaded that hears them, or a model setup would offer this
+     * phone. A language with neither could only be added with no model.
+     */
+    fun addableLanguages(profile: DeviceProfile, downloaded: Set<String>): Set<String> =
+        TranscriptionLanguage.entries
+            .map { it.wireValue }
+            .filter { it != AUTOMATIC }
+            .filterTo(mutableSetOf()) { defaultModel(it, downloaded, ranking(profile, it)) != null }
 
     /** Setup's rows for [language], best first: the ranking [modelsFor] follows. */
     fun ranking(profile: DeviceProfile, language: String): List<String> =

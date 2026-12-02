@@ -42,7 +42,11 @@ struct FavouriteLanguagesSection: View {
         .sheet(isPresented: $isAdding) {
             NavigationStack {
                 FavouriteLanguagePicker(
-                    excluded: Set(favourites.map(\.language))
+                    excluded: Set(favourites.map(\.language)),
+                    addable: FavouriteLanguages.addableLanguages(
+                        deviceMemoryGB: LocalModelCatalog.deviceMemoryGB,
+                        downloaded: manager.downloadedModelIDs
+                    )
                 ) { language in
                     let code = language.rawValue
                     guard let model = FavouriteLanguages.defaultModel(
@@ -124,6 +128,9 @@ struct FavouriteLanguagesSection: View {
 /// switch to, and not one already chosen.
 private struct FavouriteLanguagePicker: View {
     let excluded: Set<String>
+    /// Languages some model this iPhone can run hears; the rest are greyed
+    /// rather than offered and silently ignored.
+    let addable: Set<String>
     let onPick: (TranscriptionLanguage) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -139,7 +146,7 @@ private struct FavouriteLanguagePicker: View {
     var body: some View {
         List {
             Section {
-                ForEach(languages) { language in
+                ForEach(languages.filter { addable.contains($0.rawValue) }) { language in
                     Button(language.displayName) {
                         onPick(language)
                         dismiss()
@@ -148,6 +155,14 @@ private struct FavouriteLanguagePicker: View {
                 }
             } footer: {
                 Text("Paired with the best model on this iPhone that hears it, or offered as a download when none does.")
+            }
+            let unavailable = languages.filter { !addable.contains($0.rawValue) }
+            if !unavailable.isEmpty {
+                Section("No model this iPhone can run hears these") {
+                    ForEach(unavailable) { language in
+                        Text(language.displayName).foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .searchable(text: $query)
