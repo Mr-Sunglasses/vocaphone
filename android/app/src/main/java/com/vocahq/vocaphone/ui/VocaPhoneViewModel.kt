@@ -19,7 +19,6 @@ import com.vocahq.vocaphone.audio.TonePreview
 import com.vocahq.vocaphone.core.WordReplacements
 import com.vocahq.vocaphone.core.ChineseScript
 import com.vocahq.vocaphone.core.DictationTone
-import com.vocahq.vocaphone.core.FloatingMicApps
 import com.vocahq.vocaphone.core.TraditionalChinese
 import com.vocahq.vocaphone.core.GatewayEndpoint
 import com.vocahq.vocaphone.core.MaximumRecordingLength
@@ -574,20 +573,13 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     }
 
     fun toggleExcludedApp(packageName: String) {
-        viewModelScope.launch {
-            val current = container.settings.current().excludedPackages
-            val updated = if (packageName in current) current - packageName else current + packageName
-            container.settings.setExcludedPackages(updated)
-        }
+        viewModelScope.launch { container.settings.toggleExcludedPackage(packageName) }
     }
 
     /** Adds or removes an app from the floating mic's allowlist (#504). */
     fun toggleAllowedApp(packageName: String) {
         viewModelScope.launch {
-            val stored = container.settings.current().bubbleAllowedPackages
-            container.settings.setBubbleAllowedPackages(
-                FloatingMicApps.toggle(stored, defaultSmsPackage(), packageName),
-            )
+            container.settings.toggleBubbleAllowedPackage(packageName, defaultSmsPackage())
         }
     }
 

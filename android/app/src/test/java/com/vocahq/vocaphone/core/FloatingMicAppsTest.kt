@@ -25,14 +25,35 @@ class FloatingMicAppsTest {
 
     @Test
     fun `the first toggle keeps the defaults and changes only the tapped app`() {
-        val removed = FloatingMicApps.toggle(stored = null, defaultSmsPackage = "com.maker.sms", packageName = "com.whatsapp")
+        val removed = FloatingMicApps.toggle(
+            stored = null, defaultSmsPackage = "com.maker.sms", excluded = emptySet(), packageName = "com.whatsapp",
+        ).allowed
         assertFalse("com.whatsapp" in removed)
         assertTrue("com.maker.sms" in removed)
         assertTrue("org.telegram.messenger" in removed)
 
-        val added = FloatingMicApps.toggle(stored = removed, defaultSmsPackage = null, packageName = "com.example.notes")
+        val added = FloatingMicApps.toggle(
+            stored = removed, defaultSmsPackage = null, excluded = emptySet(), packageName = "com.example.notes",
+        ).allowed
         assertTrue("com.example.notes" in added)
         assertFalse("com.whatsapp" in added)
+    }
+
+    @Test
+    fun `an app excluded in every-field mode is shown unticked and ticking it lifts the exclusion`() {
+        val excluded = setOf("com.whatsapp", "com.example.bank")
+        // Allowed by default, but excluded: the bubble would never come, so it is not ticked.
+        assertFalse("com.whatsapp" in FloatingMicApps.inForce(null, null, excluded))
+
+        val ticked = FloatingMicApps.toggle(null, null, excluded, "com.whatsapp")
+        assertTrue("com.whatsapp" in ticked.allowed)
+        assertEquals(setOf("com.example.bank"), ticked.excluded)
+        assertTrue("com.whatsapp" in FloatingMicApps.inForce(ticked.allowed, null, ticked.excluded))
+
+        // Unticking never adds an exclusion: insertion rules stay what the user set.
+        val unticked = FloatingMicApps.toggle(ticked.allowed, null, ticked.excluded, "com.whatsapp")
+        assertFalse("com.whatsapp" in unticked.allowed)
+        assertEquals(setOf("com.example.bank"), unticked.excluded)
     }
 
     @Test

@@ -1625,8 +1625,17 @@ private fun DictationBar(
                     )
                     .semantics {
                         role = Role.Button
-                        contentDescription = "Keyboard menu"
-                        if (!menuEnabled) disabled()
+                        // The only way to close the tile menu now (#299), so
+                        // TalkBack needs an action, not just the raw tap below.
+                        contentDescription = if (menuOpen) "Close keyboard menu" else "Keyboard menu"
+                        if (!menuEnabled) {
+                            disabled()
+                        } else {
+                            onClick {
+                                onMenuTap()
+                                true
+                            }
+                        }
                     }
                     .pointerInput(menuEnabled, menuOpen) {
                         if (!menuEnabled) return@pointerInput

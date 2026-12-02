@@ -1041,7 +1041,11 @@ private fun FloatingMicSettings(
     }
     when (settings.bubbleBehavior) {
         BubbleBehavior.ALLOWED_APPS -> {
-            val allowed = FloatingMicApps.effective(settings.bubbleAllowedPackages, defaultSmsPackage)
+            val allowed = FloatingMicApps.inForce(
+                settings.bubbleAllowedPackages,
+                defaultSmsPackage,
+                settings.excludedPackages,
+            )
             FloatingMicAppList(
                 title = "Allowed apps",
                 footer = "${installedApps.count { it.packageName in allowed }} allowed. " +

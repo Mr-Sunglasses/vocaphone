@@ -51,9 +51,33 @@ object FloatingMicApps {
             DEFAULT_MESSAGING + defaultSmsPackage
         }
 
-    /** [effective] with [packageName] added or removed, to store as the user's own list. */
-    fun toggle(stored: Set<String>?, defaultSmsPackage: String?, packageName: String): Set<String> {
-        val current = effective(stored, defaultSmsPackage)
-        return if (packageName in current) current - packageName else current + packageName
+    /**
+     * The apps the bubble really appears in. Exclusions from "every field"
+     * mode still apply (they also keep insertion out of an app), so an app
+     * that is on both lists is shown unchecked rather than as a checked app
+     * whose bubble never comes.
+     */
+    fun inForce(stored: Set<String>?, defaultSmsPackage: String?, excluded: Set<String>): Set<String> =
+        effective(stored, defaultSmsPackage) - excluded
+
+    /** Both lists after the user ticks or unticks [packageName] under "Allowed apps". */
+    data class Lists(val allowed: Set<String>, val excluded: Set<String>)
+
+    /**
+     * Unticking takes the app off the allowlist. Ticking puts it on and lifts
+     * any old exclusion of it: that is the user saying they want the mic there.
+     */
+    fun toggle(
+        stored: Set<String>?,
+        defaultSmsPackage: String?,
+        excluded: Set<String>,
+        packageName: String,
+    ): Lists {
+        val allowed = effective(stored, defaultSmsPackage)
+        return if (packageName in inForce(stored, defaultSmsPackage, excluded)) {
+            Lists(allowed - packageName, excluded)
+        } else {
+            Lists(allowed + packageName, excluded - packageName)
+        }
     }
 }

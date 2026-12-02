@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.vocahq.vocaphone.core.ChineseScript
 import com.vocahq.vocaphone.core.DictationTone
+import com.vocahq.vocaphone.core.FloatingMicApps
 import com.vocahq.vocaphone.core.MaximumRecordingLength
 import com.vocahq.vocaphone.core.MicrophonePreference
 import com.vocahq.vocaphone.core.ModelLanguageSupport
@@ -646,9 +647,32 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setBubbleBehavior(behavior: BubbleBehavior) = put(Keys.BUBBLE_BEHAVIOR, behavior.name)
 
-    suspend fun setExcludedPackages(packages: Set<String>) = put(Keys.EXCLUDED_PACKAGES, packages)
+    /**
+     * Ticks or unticks an app under "Allowed apps" (#504). Read and write in
+     * one edit, so two quick taps cannot both start from the same list and
+     * have the second write drop the first.
+     */
+    suspend fun toggleBubbleAllowedPackage(packageName: String, defaultSmsPackage: String?) {
+        context.dataStore.edit { preferences ->
+            val lists = FloatingMicApps.toggle(
+                stored = preferences[Keys.BUBBLE_ALLOWED_PACKAGES],
+                defaultSmsPackage = defaultSmsPackage,
+                excluded = preferences[Keys.EXCLUDED_PACKAGES].orEmpty(),
+                packageName = packageName,
+            )
+            preferences[Keys.BUBBLE_ALLOWED_PACKAGES] = lists.allowed
+            preferences[Keys.EXCLUDED_PACKAGES] = lists.excluded
+        }
+    }
 
-    suspend fun setBubbleAllowedPackages(packages: Set<String>) = put(Keys.BUBBLE_ALLOWED_PACKAGES, packages)
+    /** Ticks or unticks an app under "Excluded apps", in one edit for the same reason. */
+    suspend fun toggleExcludedPackage(packageName: String) {
+        context.dataStore.edit { preferences ->
+            val current = preferences[Keys.EXCLUDED_PACKAGES].orEmpty()
+            preferences[Keys.EXCLUDED_PACKAGES] =
+                if (packageName in current) current - packageName else current + packageName
+        }
+    }
 
     /**
      * Accepting also pins the bubble's behaviour if none is stored yet, in the
