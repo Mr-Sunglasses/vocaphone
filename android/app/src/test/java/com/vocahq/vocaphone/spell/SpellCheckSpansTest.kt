@@ -32,7 +32,7 @@ class SpellCheckSpansTest {
 
     @Test
     fun `an added word rides on the word before it`() {
-        assertEquals(listOf("GRAMMAR I → I am"), spans("I going home.", mapOf("I going home." to "I am going home.")))
+        assertEquals(listOf("GRAMMAR Sam → Sam is"), spans("Sam going home.", mapOf("Sam going home." to "Sam is going home.")))
     }
 
     @Test

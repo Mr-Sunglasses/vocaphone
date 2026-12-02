@@ -2885,20 +2885,20 @@
     92
    ],
    "tones": [],
-   "name": "a missing helper verb",
+   "name": "a missing helper verb: the rule speaks before the model",
    "model": {"I going to the store.": "I am going to the store."},
    "suggestions": [{
-    "original": "",
+    "original": "I",
     "kind": "missing_word",
-    "start": 1,
-    "rule": null,
+    "start": 0,
+    "rule": "i-going",
     "mechanical": false,
     "end": 1,
-    "label": "Add \u201cam\u201d",
-    "source": "model",
+    "label": "I \u2192 I'm",
+    "source": "rule",
     "category": "correctness",
-    "message": "A verb seems to be missing: add \u201cam\u201d.",
-    "replacement": " am",
+    "message": "It looks like a verb is missing: \u201cI'm\u201d.",
+    "replacement": "I'm",
     "mark": [
      0,
      1
@@ -3230,11 +3230,11 @@
     "original": ".",
     "kind": "punctuation",
     "start": 19,
-    "rule": null,
+    "rule": "question-mark",
     "mechanical": true,
     "end": 20,
     "label": ". → ?",
-    "source": "model",
+    "source": "rule",
     "category": "correctness",
     "message": "This reads like a question, so end it with a question mark.",
     "replacement": "?",
@@ -3263,11 +3263,11 @@
     "original": "Her",
     "kind": "pronoun",
     "start": 0,
-    "rule": null,
+    "rule": "him-and-i",
     "mechanical": false,
     "end": 3,
     "label": "Her → She",
-    "source": "model",
+    "source": "rule",
     "category": "correctness",
     "message": "Use the subject form \u201cShe\u201d here.",
     "replacement": "She",
@@ -6158,12 +6158,12 @@
     1,
     1,
     2,
-    100,
+    91,
     84
    ],
    "tones": [],
    "name": "a word the model adds beside a capital stays",
-   "model": {"i going home": "I am going home"},
+   "model": {"i happy here": "I am happy here"},
    "suggestions": [
     {
      "original": "i",
@@ -6201,7 +6201,7 @@
     }
    ],
    "modelPending": false,
-   "text": "i going home"
+   "text": "i happy here"
   },
   {
    "stats": [
@@ -7252,10 +7252,10 @@
    "text": "I go."
   },
   {
-   "expected": "I am going to the store.",
+   "expected": "Sam is going to the store.",
    "name": "a helper verb added",
-   "model": {"I going to the store.": "I am going to the store."},
-   "text": "I going to the store."
+   "model": {"Sam going to the store.": "Sam is going to the store."},
+   "text": "Sam going to the store."
   },
   {
    "expected": "Hi Sam, how are you?",
@@ -7287,6 +7287,138 @@
    "expected": "I didn't go there because he doesn't know",
    "name": "accepting everything leaves one fix per word",
    "text": "I didnt went there because he dont know"
+  },
+  {
+   "expected": "Where are you going?",
+   "name": "word order in a question",
+   "options": {"categories": ["correctness"]},
+   "text": "Where you are going?"
+  },
+  {
+   "expected": "Do you know where the station is?",
+   "name": "word order in a reported question",
+   "options": {"categories": ["correctness"]},
+   "text": "Do you know where is the station?"
+  },
+  {
+   "expected": "He always drives fast.",
+   "name": "an adverb of frequency before the verb",
+   "options": {"categories": ["correctness"]},
+   "text": "He drives always fast."
+  },
+  {
+   "expected": "My brother and I play chess.",
+   "name": "a joined subject takes I",
+   "options": {"categories": ["correctness"]},
+   "text": "Me and my brother play chess."
+  },
+  {
+   "expected": "They invited my sister and me to dinner.",
+   "name": "a joined object takes me",
+   "options": {"categories": ["correctness"]},
+   "text": "They invited my sister and I to dinner."
+  },
+  {
+   "expected": "We went to Paris and I loved it.",
+   "name": "and I starting a clause is left alone",
+   "options": {"categories": ["correctness"]},
+   "text": "We went to Paris and I loved it."
+  },
+  {
+   "expected": "How many books do you have?",
+   "name": "much with a count noun",
+   "options": {"categories": ["correctness"]},
+   "text": "How much books do you have?"
+  },
+  {
+   "expected": "There was much traffic today.",
+   "name": "many with a mass noun",
+   "options": {"categories": ["correctness"]},
+   "text": "There was many traffic today."
+  },
+  {
+   "expected": "I borrowed my sister's car.",
+   "name": "a possessive typed as a plural",
+   "options": {"categories": ["correctness"]},
+   "text": "I borrowed my sisters car."
+  },
+  {
+   "expected": "The cats are sleeping.",
+   "name": "a plural typed with an apostrophe",
+   "options": {"categories": ["correctness"]},
+   "text": "The cat's are sleeping."
+  },
+  {
+   "expected": "He's going to the gym.",
+   "name": "a missing be",
+   "options": {"categories": ["correctness"]},
+   "text": "He going to the gym."
+  },
+  {
+   "expected": "He is an engineer at a startup.",
+   "name": "a missing article before a job",
+   "options": {"categories": ["correctness"]},
+   "text": "He is engineer at a startup."
+  },
+  {
+   "expected": "Can you help me?",
+   "name": "a question ending in a full stop",
+   "options": {"categories": ["correctness"]},
+   "text": "Can you help me."
+  },
+  {
+   "expected": "Do it now.",
+   "name": "an order is not a question",
+   "options": {"categories": ["correctness"]},
+   "text": "Do it now."
+  },
+  {
+   "expected": "It was late. We went home.",
+   "name": "a comma splice",
+   "options": {"categories": ["correctness"]},
+   "text": "It was late, we went home."
+  },
+  {
+   "expected": "The test was easy. I passed.",
+   "name": "two clauses run together",
+   "options": {"categories": ["correctness"]},
+   "text": "The test was easy I passed."
+  },
+  {
+   "expected": "I know, I know.",
+   "name": "a repeated clause is not a splice",
+   "options": {"categories": ["correctness"]},
+   "text": "I know, I know."
+  },
+  {
+   "expected": "It was so cold I left.",
+   "name": "so before the adjective joins the clauses",
+   "options": {"categories": ["correctness"]},
+   "text": "It was so cold I left."
+  },
+  {
+   "expected": "Thanks, see you later.",
+   "name": "a space before a comma",
+   "options": {"categories": ["correctness"]},
+   "text": "Thanks , see you later."
+  },
+  {
+   "expected": "I didn't say no to him.",
+   "name": "say no is no double negative",
+   "options": {"categories": ["correctness"]},
+   "text": "I didn't say no to him."
+  },
+  {
+   "expected": "She lay on the couch all afternoon.",
+   "name": "lay can be the past of lie",
+   "options": {"categories": ["correctness"]},
+   "text": "She lay on the couch all afternoon."
+  },
+  {
+   "expected": "What matters is that you tried.",
+   "name": "a question word that starts a statement",
+   "options": {"categories": ["correctness"]},
+   "text": "What matters is that you tried."
   }
  ]
 }

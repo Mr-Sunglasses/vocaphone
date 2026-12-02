@@ -45,12 +45,16 @@ internal class WritingAgreement(
             return t.key !in keep && protected.none { t.start <= it.last && it.first < t.end } &&
                 fixed.none { it.start < t.end && t.start < it.end }
         }
+        // Two sentences run together: a verb after the join has its subject after it too.
+        val runOn = if (casual) null else runOn(text, s, ::free)
+        runOn?.let { out += it.first }
         for (v in sentence.first..sentence.last) {
             if (!tokens[v].isWord || !free(v)) continue
             val verb = verbNumber(s, v) ?: continue
             val there = inverted(s, v)
             val subject = there ?: subject(s, v) ?: continue
             if (!free(subject.head)) continue
+            if (runOn != null && subject.head < runOn.second && v >= runOn.second) continue
             val replacement = when {
                 subject.number == verb -> null
                 subject.number == Number.FIRST -> toFirst(s, v)
@@ -67,7 +71,167 @@ internal class WritingAgreement(
         pastTime(text, s, ::free)?.let { out += it }
         out += afterModal(text, s, ::free)
         if (!casual) clauseComma(text, s, ::free)?.let { out += it }
+        questionMark(text, s, ::free)?.let { out += it }
+        out += spaceBeforeComma(text, s, ::free)
         return out
+    }
+
+    // ── the end of a question ────────────────────────────────────────────
+
+    /**
+     * "Can you help me." and "Where are you.": a sentence that opens like a
+     * question but ends in one full stop. A helper verb and then its subject
+     * ("Is this seat taken."), or a question word and a helper ("How was your
+     * trip.", "What time is the meeting."). Only where nothing else is meant:
+     * no comma; "do" only before a pronoun and a verb ("Do it now." is an
+     * order); a subject other than a pronoun only after "is", "are", "was" or
+     * "were"; no "had" ("Had we known…"), no "were it not"; and no second
+     * helper after a question word ("What is done is done.").
+     */
+    private fun questionMark(text: String, s: Tagged, free: (Int) -> Boolean): WritingSuggestion? {
+        val first = s.sentence.first
+        val last = s.sentence.last
+        if (last - first < 2 || s.tokens[last].text != "." || !s.tokens[last - 1].isWord) return null
+        if ((first..last).any { s.tokens[it].text in CLAUSE_PUNCTUATION }) return null
+        val opener = s.key(first)
+        val subject = s.key(first + 1)
+        val question = when (opener) {
+            in DO_HELPERS -> subject in QUESTION_PRONOUNS && (first + 2 until last).any { s.tag(it) == "VB" }
+            in BE_HELPERS -> (subject in QUESTION_PRONOUNS || subject in QUESTION_DETERMINERS || subject == "there") &&
+                !(opener == "were" && s.key(first + 2) == "not")
+            in QUESTION_HELPERS -> subject in QUESTION_PRONOUNS &&
+                // "Should you need anything let me know": an "if" clause, then an order.
+                (opener != "should" || (first + 2 until last).count { s.tag(it).startsWith("VB") } <= 1)
+            in QUESTION_WORDS -> {
+                var h = first + 1
+                // "What time is", not "What matters is": the word skipped is no verb.
+                if (s.key(h) !in ALL_HELPERS && opener in WIDE_QUESTION_WORDS && !s.tag(h).startsWith("VB")) h++
+                h < last && s.key(h) in ALL_HELPERS && (h + 1 until last).none { s.key(it) in ALL_HELPERS }
+            }
+            else -> false
+        }
+        if (!question || !free(last)) return null
+        return rangeSuggestion(
+            text, s, last, last + 1, "?", "punctuation",
+            rules.messages["punctuation.add_question"] ?: rules.kind("punctuation").message, "question-mark",
+        )
+    }
+
+    // ── two sentences run together ──────────────────────────────────────
+
+    /**
+     * "It was late, we went home" (a comma splice) and "The test was easy I
+     * passed" (a run-on): a clause with its own subject and verb, then a
+     * pronoun that starts another. Both become two sentences. Only a
+     * sentence that starts with its subject (a pronoun, or "the", "my" and
+     * the like) and has no word such as "because" or "if" before the join;
+     * a comma splice only where that comma is the sentence's only one, and
+     * not after "I think", a verb of saying or a short reply ("I know, I
+     * know", "He said, it's fine", "You're right, I was wrong"); a run-on only after an adjective, not one that takes a
+     * clause ("I'm sure I can") or follows "so" ("so tired I left"). Not
+     * before "I think" and the like, which may be an aside. Returns the
+     * suggestion and the token where the second sentence starts.
+     */
+    private fun runOn(text: String, s: Tagged, free: (Int) -> Boolean): Pair<WritingSuggestion, Int>? {
+        val first = s.sentence.first
+        val last = s.sentence.last
+        val opener = s.key(first)
+        if (opener !in CLAUSE_OPENERS && opener !in RIGHT_SUBJECTS) return null
+        val commas = (first..last).filter { s.tokens[it].text in CLAUSE_PUNCTUATION }
+        val boundary = if (commas.isNotEmpty()) {
+            val c = commas.singleOrNull()?.takeIf { s.tokens[it].text == "," } ?: return null
+            if (c - first < 2 || c + 1 > last) return null
+            if (!secondClause(s, c + 1)) return null
+            // "I know, I know"; "I mean, it's fine"; "He said, it's fine".
+            val left = (first until c).map { s.key(it) }
+            if (left == (c + 1..minOf(last, c + left.size)).map { s.key(it) }) return null
+            if (left.size == 2 && left[1] in LEAD_IN_VERBS) return null
+            if (left.last() in REPORTING_VERBS) return null
+            // "You're right, I was wrong", "That's fine, I'll go": a reply that opens the sentence.
+            if (left.size <= 3 && left.last() in REPLY_WORDS) return null
+            c
+        } else {
+            (first + 2 until last).firstOrNull { p ->
+                val before = s.key(p - 1)
+                val adjective = s.tag(p - 1) == "JJ" && before !in CLAUSE_ADJECTIVES && s.key(p - 2) !in DEGREE_WORDS
+                (adjective || before in TIME_ADVERBS) && secondClause(s, p)
+            }?.let { it - 1 } ?: return null
+        }
+        val start = boundary + 1
+        // The first clause: a verb of its own, and nothing that makes it part of the second.
+        if ((first until boundary).none { s.tag(it) in FINITE_TAGS || s.key(it) in CONTRACTED_CLAUSES }) return null
+        if ((first until boundary).any { s.key(it) in JOINING_WORDS }) return null
+        if (!free(boundary) || !free(start)) return null
+        val pronoun = s.tokens[start].text
+        val capital = if (pronoun.firstOrNull() == 'i' && s.key(start).let { it == "i" || it.startsWith("i'") }) {
+            "I" + pronoun.drop(1)
+        } else {
+            pronoun.replaceFirstChar(Char::uppercaseChar)
+        }
+        val comma = s.tokens[boundary].text == ","
+        val suggestion = if (comma) {
+            rangeSuggestion(
+                text, s, boundary, start + 1, ". $capital", "punctuation",
+                rules.messages["punctuation.comma_splice"] ?: "Two sentences are joined by a comma here.", "comma-splice",
+            )
+        } else {
+            rangeSuggestion(
+                text, s, boundary, start + 1, "${s.tokens[boundary].text}. $capital", "punctuation",
+                rules.messages["punctuation.run_on"] ?: "Two sentences run together here.", "run-on",
+            )
+        }
+        return suggestion to start
+    }
+
+    /** Whether a clause of its own starts at [i]: a subject pronoun and then its verb. */
+    private fun secondClause(s: Tagged, i: Int): Boolean {
+        val key = s.key(i)
+        if (key in CONTRACTED_CLAUSES) return s.inside(i + 1) && s.tokens[i + 1].isWord && s.key(i + 1) !in ASIDE_VERBS
+        if (key !in RIGHT_SUBJECTS || !s.inside(i + 1)) return false
+        return s.tag(i + 1) in FINITE_TAGS && s.key(i + 1) !in ASIDE_VERBS
+    }
+
+    // ── a space before a comma ───────────────────────────────────────────
+
+    /** "Thanks , see you": a space typed before a comma, and one after it. */
+    private fun spaceBeforeComma(text: String, s: Tagged, free: (Int) -> Boolean): List<WritingSuggestion> {
+        val out = ArrayList<WritingSuggestion>()
+        for (i in s.sentence.first + 1..s.sentence.last) {
+            val comma = s.tokens[i]
+            val before = s.tokens[i - 1]
+            if (comma.text != "," || !before.hasLetter || before.end >= comma.start) continue
+            if (text.substring(before.end, comma.start).any { it != ' ' }) continue
+            // Only a comma with a space or the end after it: "Hello ,world" may be a stray comma.
+            if (text.getOrNull(comma.end)?.isWhitespace() == false || !free(i - 1)) continue
+            out += rangeSuggestion(
+                text, s, i - 1, i + 1, before.text + ",", "punctuation",
+                rules.messages["punctuation.space_before"] ?: "Remove the space before the comma.", "space-before-comma",
+            )
+        }
+        return out
+    }
+
+    /** Tokens `[from, to)` replaced by [inserted]. */
+    private fun rangeSuggestion(
+        text: String,
+        s: Tagged,
+        from: Int,
+        to: Int,
+        inserted: String,
+        kind: String,
+        message: String,
+        rule: String,
+    ): WritingSuggestion {
+        val k = rules.kind(kind)
+        val edit = WritingEdits.build(text, s.tokens, s.sentence.first, from, to, inserted)
+        val original = text.substring(edit.start, edit.end)
+        return WritingSuggestion(
+            start = edit.start, end = edit.end, original = original,
+            replacement = edit.replacement, markStart = edit.markStart, markEnd = edit.markEnd,
+            kind = k.id, category = k.category, title = k.title,
+            message = WritingEdits.format(message, mapOf("original" to original.trim(), "replacement" to edit.replacement.trim())),
+            mechanical = k.mechanical, source = WritingSuggestion.Source.RULE, rule = rule,
+        )
     }
 
     // ── the base form after a modal or "to" ──────────────────────────────
@@ -202,6 +366,8 @@ internal class WritingAgreement(
     private fun toSingular(s: Tagged, v: Int): String? {
         val key = s.key(v)
         SINGULAR_OF[key]?.let { return it }
+        // "She lay on the couch": also the past of "lie", so maybe no present at all.
+        if (key in rules.classes["past_too"].orEmpty()) return null
         if (s.tag(v) != "VBP" || !isVerbBase(key)) return null
         return rules.verbs.third(key)
     }
@@ -551,5 +717,47 @@ internal class WritingAgreement(
         )
         val PHRASE_END_TAGS = setOf("NN", "NNS", "NNP", "NNPS", "RB", "RP", "CD", "JJ", "VBN")
         val BEFORE_THEN = setOf("by", "until", "till", "since", "from", "before", "after", "around")
+
+        // A question's opening.
+        val DO_HELPERS = setOf("do", "does", "did")
+        val BE_HELPERS = setOf("is", "are", "was", "were", "am")
+        val QUESTION_HELPERS = DO_HELPERS + BE_HELPERS + setOf(
+            "can", "could", "will", "would", "should", "shall", "may", "might", "must", "have", "has",
+        )
+        val ALL_HELPERS = QUESTION_HELPERS + setOf("had")
+        val QUESTION_PRONOUNS = setOf("i", "you", "he", "she", "we", "they", "it")
+        val QUESTION_DETERMINERS = setOf("the", "this", "that", "these", "those", "my", "your", "his", "her", "our", "their")
+        val QUESTION_WORDS = setOf("what", "where", "when", "why", "who", "how", "which", "whose")
+        /** Question words that may take a word before the helper: "What time is", "How much is". */
+        val WIDE_QUESTION_WORDS = setOf("what", "which", "whose", "how")
+
+        // Two sentences run together.
+        val RIGHT_SUBJECTS = setOf("i", "you", "he", "she", "we", "they", "it")
+        val CONTRACTED_CLAUSES = setOf(
+            "i'm", "i've", "i'll", "i'd", "you're", "you've", "you'll", "he's", "she's", "it's", "we're", "we've",
+            "we'll", "they're", "they've", "they'll", "that's", "there's", "let's",
+        )
+        val CLAUSE_OPENERS = CONTRACTED_CLAUSES + QUESTION_DETERMINERS
+        /** "I think, …", "I mean, …": a clause that only leads into the next. */
+        val LEAD_IN_VERBS = setOf(
+            "think", "guess", "know", "mean", "see", "bet", "suppose", "hope", "swear", "promise", "believe", "agree", "wish",
+        )
+        val REPORTING_VERBS = setOf("said", "says", "say", "asked", "replied", "told", "thought", "wrote", "added")
+        /** "… I think", "… I guess": an aside, not a sentence of its own. */
+        val ASIDE_VERBS = setOf("think", "guess", "mean", "suppose", "bet", "know", "believe", "hope", "promise", "swear")
+        val JOINING_WORDS = setOf(
+            "because", "cause", "if", "when", "whenever", "while", "although", "though", "since", "unless", "until",
+            "till", "as", "whereas", "after", "before", "once", "so", "that", "which", "who", "where", "and", "but", "or",
+        )
+        /** Adjectives that take a clause: "I'm sure I can", "glad you came". */
+        val CLAUSE_ADJECTIVES = setOf(
+            "sure", "glad", "afraid", "sorry", "happy", "aware", "certain", "confident", "worried", "sad", "proud",
+            "surprised", "amazed", "shocked", "thankful", "grateful", "lucky", "first", "last", "next", "only", "same",
+            "other", "whole", "own", "possible", "likely", "true", "clear", "obvious", "important", "good", "fine",
+        )
+        /** "so tired I left": "so" or "such" before the adjective joins the two. */
+        val DEGREE_WORDS = setOf("so", "such", "too", "as", "how", "more", "less", "most")
+        val TIME_ADVERBS = setOf("now", "today", "tonight", "already", "anyway", "again")
+        val REPLY_WORDS = setOf("right", "wrong", "true", "fine", "okay", "ok", "sure", "correct", "fair")
     }
 }

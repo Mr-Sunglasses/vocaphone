@@ -37,6 +37,8 @@ SETS = [
     "typed_en.jsonl",
     "dictation_en.jsonl",
     "clean_en.jsonl",
+    "categories_en.jsonl",
+    "categories_heldout_en.jsonl",
 ]
 
 # Tier name → KEEP bias. Must match GrammarTagger's constants on both platforms.

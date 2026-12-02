@@ -50,11 +50,14 @@ class WritingBenchmarkTest {
         val falseAlarms: Int,
         val misses: List<String>,
         val alarms: List<String>,
-        val byType: Map<String, Pair<Int, Int>>,
+        val byType: Map<String, TypeScore>,
     ) {
         fun exactRate() = if (errors == 0) 0.0 else exact.toDouble() / errors
         fun falseAlarmRate() = if (clean == 0) 0.0 else falseAlarms.toDouble() / clean
     }
+
+    /** One `type`'s share of a set: its error lines fixed exactly and flagged, and its correct lines flagged. */
+    private data class TypeScore(val errors: Int = 0, val exact: Int = 0, val flagged: Int = 0, val clean: Int = 0, val falseAlarms: Int = 0)
 
     private fun cases(name: String): List<Case> = File(root, name).readLines().filter { it.isNotBlank() }.map {
         val o = JSONObject(it)
@@ -108,9 +111,10 @@ class WritingBenchmarkTest {
         var falseAlarms = 0
         val misses = ArrayList<String>()
         val alarms = ArrayList<String>()
-        val byType = LinkedHashMap<String, Pair<Int, Int>>()
+        val byType = LinkedHashMap<String, TypeScore>()
         for (case in cases) {
             val (out, suggestions) = accepted(case.input, model)
+            val type = case.type?.let { byType[it] ?: TypeScore() }
             if (case.input == case.expected) {
                 clean++
                 val wrong = suggestions.filter { it.category == WritingCategory.CORRECTNESS }
@@ -118,16 +122,23 @@ class WritingBenchmarkTest {
                     falseAlarms++
                     alarms += "- `${case.input}`: ${wrong.joinToString { "${it.label} (${it.rule ?: it.source.name.lowercase()})" }}"
                 }
+                if (type != null) {
+                    byType[case.type] = type.copy(clean = type.clean + 1, falseAlarms = type.falseAlarms + if (wrong.isEmpty()) 0 else 1)
+                }
                 continue
             }
             errors++
-            if (suggestions.any { it.category == WritingCategory.CORRECTNESS || it.category == WritingCategory.CLARITY }) flagged++
+            val raised = suggestions.any { it.category == WritingCategory.CORRECTNESS || it.category == WritingCategory.CLARITY }
+            if (raised) flagged++
             val hit = out == case.expected
             if (hit) exact++ else misses += "- `${case.input}` → `$out` (expected `${case.expected}`)"
             if (!hit && distance(out, case.expected) > distance(case.input, case.expected)) worse++
-            case.type?.let { t ->
-                val (n, k) = byType[t] ?: (0 to 0)
-                byType[t] = (n + 1) to (k + if (hit) 1 else 0)
+            if (type != null) {
+                byType[case.type] = type.copy(
+                    errors = type.errors + 1,
+                    exact = type.exact + if (hit) 1 else 0,
+                    flagged = type.flagged + if (raised) 1 else 0,
+                )
             }
         }
         return Score(errors, exact, flagged, worse, clean, falseAlarms, misses, alarms, byType)
@@ -150,8 +161,10 @@ class WritingBenchmarkTest {
         }
         for ((key, s) in results) {
             if (s.byType.isNotEmpty()) {
-                report.append("\n## $key, by type\n\n| Type | Fixed exactly |\n|---|---|\n")
-                s.byType.forEach { (t, v) -> report.append("| $t | ${cell(v.second, v.first)} |\n") }
+                report.append("\n## $key, by type\n\n| Type | Fixed exactly | Flagged | Correct lines flagged |\n|---|---|---|---|\n")
+                s.byType.forEach { (t, v) ->
+                    report.append("| $t | ${cell(v.exact, v.errors)} | ${cell(v.flagged, v.errors)} | ${cell(v.falseAlarms, v.clean)} |\n")
+                }
             }
         }
         for ((key, s) in results) {
@@ -219,6 +232,8 @@ class WritingBenchmarkTest {
             "typed_en.jsonl",
             "dictation_en.jsonl",
             "clean_en.jsonl",
+            "categories_en.jsonl",
+            "categories_heldout_en.jsonl",
         )
 
         /** Configuration name → the answers.json tier the model reads, or null for none. */
@@ -232,18 +247,24 @@ class WritingBenchmarkTest {
 
         /** Share of error lines that must come out exactly as meant: what each configuration reached. */
         val FLOORS = mapOf(
-            "everyday · rules" to 0.757,
-            "everyday · balanced" to 0.842,
+            "everyday · rules" to 0.786,
+            "everyday · balanced" to 0.843,
             "everyday · thorough" to 0.857,
-            "heldout · rules" to 0.710,
-            "heldout · balanced" to 0.780,
-            "heldout · thorough" to 0.820,
-            "typed · rules" to 0.673,
-            "typed · balanced" to 0.797,
-            "typed · thorough" to 0.823,
-            "dictation · rules" to 0.650,
-            "dictation · balanced" to 0.852,
-            "dictation · thorough" to 0.865,
+            "heldout · rules" to 0.750,
+            "heldout · balanced" to 0.810,
+            "heldout · thorough" to 0.845,
+            "typed · rules" to 0.725,
+            "typed · balanced" to 0.829,
+            "typed · thorough" to 0.850,
+            "dictation · rules" to 0.730,
+            "dictation · balanced" to 0.902,
+            "dictation · thorough" to 0.908,
+            "categories · rules" to 0.909,
+            "categories · balanced" to 0.923,
+            "categories · thorough" to 0.923,
+            "categories_heldout · rules" to 0.800,
+            "categories_heldout · balanced" to 0.840,
+            "categories_heldout · thorough" to 0.853,
         )
 
         /** Share of correct lines that may get a correctness suggestion. */
@@ -257,6 +278,12 @@ class WritingBenchmarkTest {
             "dictation · rules" to 0.02,
             "dictation · balanced" to 0.02,
             "dictation · thorough" to 0.02,
+            "categories · rules" to 0.02,
+            "categories · balanced" to 0.02,
+            "categories · thorough" to 0.02,
+            "categories_heldout · rules" to 0.02,
+            "categories_heldout · balanced" to 0.02,
+            "categories_heldout · thorough" to 0.02,
         )
     }
 }
