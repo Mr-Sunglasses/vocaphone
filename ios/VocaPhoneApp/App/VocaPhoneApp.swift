@@ -70,6 +70,11 @@ struct VocaPhoneApp: App {
             )
                 .environment(coordinator)
                 .tint(.brand)
+                // The screen sleeping mid-dictation in the app ended it
+                // (#403). Off again the moment the session is not busy.
+                .onChange(of: coordinator.activeRecord?.state.keepsScreenOn == true, initial: true) { _, keep in
+                    UIApplication.shared.isIdleTimerDisabled = keep
+                }
                 .onOpenURL { url in
                     guard url.scheme == AppConfiguration.urlScheme else {
                         coordinator.handleDeepLink(url)

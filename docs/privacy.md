@@ -665,7 +665,11 @@ need:
   phone and are never reported.
 
 Because insertion is `ACTION_SET_TEXT`, the transcript lands atomically and
-does not go through any keyboard's composing state or clipboard.
+does not go through any keyboard's composing state or clipboard. After the
+write the service reads the field once or twice more, only to confirm the
+transcript is in it; nothing from that read is kept. When it cannot confirm
+it, the bubble offers **Copy**: the transcript goes on the clipboard only if
+you tap it, and is never pasted for you.
 
 ## Android recording notification: Copy last
 

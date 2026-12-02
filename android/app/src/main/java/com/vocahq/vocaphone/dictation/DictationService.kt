@@ -46,6 +46,7 @@ class DictationService : Service() {
     private var microphoneForeground = false
     private val promoteRetry = Runnable { promoteMicrophoneForeground() }
 
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {

@@ -1075,6 +1075,23 @@ Because Android only binds one accessibility service per app, insertion never
 goes through an `InputConnection` here — the text arrives as one atomic set,
 not keystrokes.
 
+An `ACTION_SET_TEXT` that reports success is not taken at its word: the
+service reads the field back (twice, 250 ms apart) and only counts the
+dictation as inserted when the field changed and the transcript is in it. Some editors accept the
+action and keep their old contents (WhatsApp on Samsung, #476). An unconfirmed
+write ends in `READY_TO_INSERT`: the transcript is in History, and the bubble
+shows a Copy chip that puts it on the clipboard only when tapped.
+
+While a dictation is busy (`DictationPhase.keepsScreenOn`) the keyboard
+window, the bubble and the app's own screen set `FLAG_KEEP_SCREEN_ON`, and
+every dictation pipeline (service start, voice shortcut or retry) holds its own
+partial wake lock until it ends or settles into a repair (`DictationWakeLock`,
+bounded at 45 minutes). A screen turned off by hand still finishes: the keyboard's field is
+gone by then, so the transcript is saved to History instead of inserted.
+Every exit from the recording pipeline stops the capture, which releases a
+Bluetooth headset's communication route and audio focus (#306). On iOS the
+app sets `isIdleTimerDisabled` while its own session records or transcribes.
+
 A keyboard dictation is only ever inserted into the field it started in. The
 IME notes its editor session when the dictation starts (or is retried from the
 keyboard) and refuses an insertion once that session has ended. When the field

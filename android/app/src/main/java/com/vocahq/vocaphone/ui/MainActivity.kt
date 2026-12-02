@@ -2,6 +2,7 @@ package com.vocahq.vocaphone.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -42,6 +43,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.vocahq.vocaphone.VocaPhoneApplication
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import com.vocahq.vocaphone.spell.SpellCheckerSettings
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,12 +67,33 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         launchIntents.value = intent
         enableEdgeToEdge()
+        keepScreenOnWhileDictating()
         setContent {
             val launchIntent by launchIntents.collectAsStateWithLifecycle()
             val appViewModel: VocaPhoneViewModel = viewModel()
             val settings by appViewModel.settings.collectAsStateWithLifecycle()
             VocaPhoneTheme(dynamicColor = settings.dynamicColorEnabled, appSurfaces = true) {
                 VocaPhoneApp(viewModel = appViewModel, launchIntent = launchIntent)
+            }
+        }
+    }
+
+    /**
+     * The app's own Dictate screen keeps the screen awake while a dictation
+     * is busy (#403), as the keyboard and the bubble do. Collected as a
+     * boolean so the 10 Hz level updates never reach this window.
+     */
+    private fun keepScreenOnWhileDictating() {
+        val states = VocaPhoneApplication.container(this).dictation.state
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                states.map { it.phase.keepsScreenOn }.distinctUntilChanged().collect { keep ->
+                    if (keep) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
             }
         }
     }

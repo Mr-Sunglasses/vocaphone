@@ -1,6 +1,8 @@
 package com.vocahq.vocaphone.overlay
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.SystemClock
@@ -47,6 +49,7 @@ class BubbleController(
     private var mic: ImageButton? = null
     private var finish: ImageButton? = null
     private var cancel: ImageButton? = null
+    private var copy: TextView? = null
 
     private var scope: CoroutineScope? = null
     private var snoozedUntilElapsed = 0L
@@ -132,6 +135,7 @@ class BubbleController(
         mic = view.findViewById(R.id.bubble_mic)
         finish = view.findViewById(R.id.bubble_finish)
         cancel = view.findViewById(R.id.bubble_cancel)
+        copy = view.findViewById(R.id.bubble_copy)
 
         if (layoutParams.y == 0) {
             // First show: flush against the right edge, halfway down. With END
@@ -142,6 +146,7 @@ class BubbleController(
         mic?.setOnTouchListener(MicTouchListener())
         finish?.setOnClickListener { DictationService.send(context, DictationService.ACTION_FINISH) }
         cancel?.setOnClickListener { onCancelTapped() }
+        copy?.setOnClickListener { copyTranscript() }
         cancel?.setOnLongClickListener {
             snooze()
             true
@@ -173,6 +178,7 @@ class BubbleController(
         mic = null
         finish = null
         cancel = null
+        copy = null
     }
 
     /** Long-press only: gets out of the way without turning the feature off. */
@@ -194,6 +200,7 @@ class BubbleController(
         mic = null
         finish = null
         cancel = null
+        copy = null
     }
 
     private fun onCancelTapped() {
@@ -222,7 +229,11 @@ class BubbleController(
         val line = bubbleStatusLine(state)
         if (status?.text?.toString() != line) status?.text = line
         status?.visibility = if (state.phase == DictationPhase.IDLE) View.GONE else View.VISIBLE
+        // FLAG_KEEP_SCREEN_ON on the overlay's own window, for as long as it
+        // is attached: the screen sleeping mid-dictation lost it (#403).
+        view.keepScreenOn = state.phase.keepsScreenOn
         finish?.visibility = if (state.phase.holdsMicrophone) View.VISIBLE else View.GONE
+        copy?.visibility = if (bubbleOffersCopy(state)) View.VISIBLE else View.GONE
         mic?.isSelected = state.phase.holdsMicrophone
         // Retry only for a failure that kept its recording: for any other, a
         // tap starts a new dictation, and a retry arrow promised otherwise.
@@ -293,6 +304,20 @@ class BubbleController(
                 DictationService.start(context, DictationSource.FLOATING)
             }
         }
+    }
+
+    /**
+     * The one way a transcript reaches the clipboard from the bubble: the
+     * user tapped Copy. Never on its own, and never pasted (#476). History
+     * already holds it either way.
+     */
+    private fun copyTranscript() {
+        val state = dictation.state.value
+        if (!bubbleOffersCopy(state)) return
+        val transcript = state.transcript ?: return
+        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+        runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("VocaPhone dictation", transcript)) }
+            .onSuccess { dictation.clearTransient() }
     }
 
     private fun openCompanionApp(page: String? = null) {
@@ -416,8 +441,22 @@ internal fun bubbleStatusLine(state: DictationState): String = when {
         "${ElapsedTime.format(state.recordedMillis)} · one minute left"
     state.phase == DictationPhase.LISTENING ->
         "Listening · ${ElapsedTime.format(state.recordedMillis)}"
-    else -> state.statusText
+    else -> bubbleStatus(state)
 }
+
+/**
+ * Copy is offered for a transcript that is not in the field: the editor
+ * dropped it, or automatic insertion is off. Nothing else has text to copy.
+ */
+internal fun bubbleOffersCopy(state: DictationState): Boolean =
+    state.phase == DictationPhase.READY_TO_INSERT && !state.transcript.isNullOrBlank()
+
+/**
+ * The bubble's status line. "Ready to insert" read as if a tap would insert
+ * it, and the bubble had no way to: say where the words are instead.
+ */
+internal fun bubbleStatus(state: DictationState): String =
+    if (bubbleOffersCopy(state)) "Not inserted. In History" else state.statusText
 
 /** What the bubble's mic says it will do, for TalkBack. */
 internal fun bubbleMicLabel(state: DictationState): String = when {

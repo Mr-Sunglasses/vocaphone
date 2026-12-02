@@ -11,6 +11,8 @@
     <string name="bubble_dictate">Dictate</string>
     <string name="bubble_finish">Finish dictation</string>
     <string name="bubble_cancel">Cancel dictation</string>
+    <string name="bubble_copy">Copy</string>
+    <string name="bubble_copy_description">Copy the transcript</string>
 
     <string name="accessibility_service_label">vocaphone dictation</string>
     <!--

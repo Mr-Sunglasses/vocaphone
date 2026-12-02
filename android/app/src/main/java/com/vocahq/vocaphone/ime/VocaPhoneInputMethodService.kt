@@ -12,6 +12,7 @@ import android.util.Size
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InlineSuggestionsRequest
@@ -279,6 +280,7 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                 val wasBusy = lastState.phase.isBusy
                 lastState = state
                 visibleDictationState.value = state
+                keepScreenOnWhileDictating(state.phase.keepsScreenOn)
                 if (wasBusy && !state.phase.isBusy) {
                     dictationSelection = null
                     replacesSelection.value = false
@@ -2053,6 +2055,27 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                 before = connection.getTextBeforeCursor(limit, 0)?.toString().orEmpty(),
                 after = connection.getTextAfterCursor(limit, 0)?.toString().orEmpty(),
             )
+        }
+    }
+
+    /** Whether the keyboard window currently asks for the screen to stay on. */
+    private var keepingScreenOn = false
+
+    /**
+     * Keeps the screen awake while a dictation is busy (#403). A sleeping
+     * screen locks the phone, which finishes the input and sends the
+     * transcript to History instead of the field. Set on the keyboard's own
+     * window, so it ends with the keyboard; only on a change, because this
+     * runs for every level update while recording.
+     */
+    private fun keepScreenOnWhileDictating(keep: Boolean) {
+        if (keep == keepingScreenOn) return
+        val keyboardWindow = window?.window ?: return
+        keepingScreenOn = keep
+        if (keep) {
+            keyboardWindow.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            keyboardWindow.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 

@@ -26,6 +26,13 @@ enum class InsertionOutcome {
 
     /** A custom editor that does not implement the text actions. */
     UNSUPPORTED_EDITOR,
+
+    /**
+     * The editor accepted the write, but reading the field back did not find
+     * the transcript in it. The transcript stays in history, and the bubble
+     * offers to copy it.
+     */
+    UNCONFIRMED,
 }
 
 data class InsertionReport(
