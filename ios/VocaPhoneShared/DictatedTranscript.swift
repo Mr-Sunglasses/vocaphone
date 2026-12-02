@@ -38,6 +38,13 @@ import Foundation
 ///    only, never for `raw`. A dictated break splits the text into lines, and
 ///    repair, grammar and style each finish every line on its own, since all
 ///    three read a dictation as one line of sentences.
+/// 3c. Spoken lists and "scratch that", when "Format spoken lists and
+///    commands" is on (`SpokenLists`): a "scratch that" removes the sentence
+///    before it, and "first … second …", "number one …", "bullet point …"
+///    split into one line per item, which repair, grammar and style then
+///    finish line by line. After spoken punctuation, so a dictated mark can
+///    set a command or a marker off; English only, never for `raw`. The
+///    lines are numbered or bulleted last, just before snippets expand.
 /// 4. Grammar — the optional "Fix grammar (English)" model, after repair
 ///    because it reads the sentences repair has finished and was trained on
 ///    punctuated text, and before style so the styler capitalizes and
@@ -91,6 +98,7 @@ enum DictatedTranscript {
         speech: HallucinationGuard.Speech = .unchecked,
         repairSpeech: Bool,
         spokenPunctuation: Bool = false,
+        spokenLists: Bool = false,
         numbersAsDigits: Bool,
         smallNumbersAsWords: Bool = false,
         spokenEmoji: Bool,
@@ -132,7 +140,17 @@ enum DictatedTranscript {
             && TranscriptRepair.isEnglish(cleaned, language: language, isDictionaryWord: isDictionaryWord)
             ? SpokenPunctuation.dictate(cleaned)
             : (text: cleaned, marks: [])
-        let dictated = dictation.text
+        let shaped = spokenLists && style != .raw
+            && TranscriptRepair.isEnglish(cleaned, language: language, isDictionaryWord: isDictionaryWord)
+            ? SpokenLists.shape(dictation.text)
+            : (text: dictation.text, layout: nil)
+        let dictated = shaped.text
+        let layout = shaped.layout
+        // A full stop the speaker named on an item is theirs to keep.
+        let namedStops = layout == nil ? [] : SpokenPunctuation.namedStopLines(dictation.marks, in: dictated)
+        // A dictated break or a list item is a line of its own for repair,
+        // grammar and style, which each read a dictation as one line.
+        let byLine = spokenPunctuation || layout != nil
         func repair(_ line: String) -> String {
             TranscriptRepair.apply(
                 SpokenCorrections.resolve(line, language: language, isDictionaryWord: isDictionaryWord),
@@ -141,7 +159,7 @@ enum DictatedTranscript {
             )
         }
         let repaired = repairSpeech && style != .raw
-            ? (spokenPunctuation ? SpokenPunctuation.eachLine(dictated, repair) : repair(dictated))
+            ? (byLine ? SpokenPunctuation.eachLine(dictated, repair) : repair(dictated))
             : dictated
         func correctAndStyle(_ line: String) -> String {
             let corrected = if let grammar, !styledUpstream, style != .raw,
@@ -169,9 +187,16 @@ enum DictatedTranscript {
             }
             return corrected
         }
-        let lines = spokenPunctuation
+        let finishedLines = byLine
             ? SpokenPunctuation.eachLine(repaired, correctAndStyle)
             : correctAndStyle(repaired)
+        // Each item opens on a capital, as the gateway's styles do not know it
+        // is a line of its own; before the vocabulary, so a saved "iPhone" wins.
+        let lines = if let layout, style != .veryCasual {
+            SpokenLists.capitalizingItems(finishedLines, layout: layout)
+        } else {
+            finishedLines
+        }
         // A mark the speaker named is not a guess for repair or a style to
         // rewrite: each goes back on its word, as named.
         let styled = SpokenPunctuation.reassert(
@@ -221,7 +246,10 @@ enum DictatedTranscript {
                 }
             )
             : emojified
-        return snippetExpander.expand(in: digited, using: snippets)
+        // Last before the snippets expand, so no stage reads "1." as a
+        // sentence or a figure, and a snippet's own lines are not items.
+        let listed = layout.map { SpokenLists.mark(digited, layout: $0, keepingStops: namedStops) } ?? digited
+        return snippetExpander.expand(in: listed, using: snippets)
     }
 
     /// Step 8, with every snippet trigger masked while the numbers are

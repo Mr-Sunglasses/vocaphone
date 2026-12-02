@@ -90,6 +90,10 @@ enum KeyboardDefaults {
     /// Off: "comma", "period" and "new line" are ordinary words too, and
     /// VocaMac writes them as marks only when asked (`SpokenPunctuation`).
     static let spokenPunctuation = false
+    /// Off: "first", "one" and "scratch that" are ordinary words too, and a
+    /// rule that reads them as a list or a command will sometimes be wrong
+    /// (`SpokenLists`).
+    static let spokenLists = false
     /// Off: a 28 MB download that can change a sentence that was right.
     static let fixGrammar = false
     /// Off: it reads what is typed, and needs the same 28 MB model.
@@ -703,6 +707,7 @@ enum KeyboardPreferences {
     static let repairSpeechKey = "speechRepairEnabled"
     static let pauseStopRepairKey = "dictationPauseStopRepair"
     static let spokenPunctuationKey = "spokenPunctuationEnabled"
+    static let spokenListsKey = "spokenListsEnabled"
     static let fixGrammarKey = "fixGrammarEnabled"
     static let typingGrammarKey = "typingGrammarEnabled"
     static let grammarSureOnlyKey = "grammarSureOnly"
@@ -1152,6 +1157,13 @@ enum KeyboardPreferences {
     static var spokenPunctuation: Bool {
         get { boolean(spokenPunctuationKey, default: KeyboardDefaults.spokenPunctuation) }
         set { defaults?.set(newValue, forKey: spokenPunctuationKey) }
+    }
+
+    /// "Format spoken lists and commands". The keyboard's gateway route reads
+    /// it too: the stage is rules only.
+    static var spokenLists: Bool {
+        get { boolean(spokenListsKey, default: KeyboardDefaults.spokenLists) }
+        set { defaults?.set(newValue, forKey: spokenListsKey) }
     }
 
     /// "Fix grammar (English)". Only the containing app reads it: the keyboard

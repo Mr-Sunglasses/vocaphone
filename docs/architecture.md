@@ -512,6 +512,21 @@ where it does:
    before one ends its line. In a one-line field breaks are not kept: the fit
    flattens them and the edges are trimmed. Cases in
    `assets/dictation/spoken_punctuation.json`.
+   Then **spoken lists and commands** (`SpokenLists`), when the user turns on
+   "Format spoken lists and commands" (off by default). Rules only, English
+   only, not for Raw, every route (the iOS keyboard's gateway route included).
+   A "scratch that" or "delete that" that stands as its own clause removes the
+   sentence before it in the same dictation, and itself. Two or more list
+   markers in sequence ("first … second …", "one, … two, …", "number one …
+   number two …") become a numbered list, and two or more "bullet point …" /
+   "new bullet …" a list of "- " items, one per line after the words that
+   introduce it (which end on a colon). A single "First, I want to say…" stays
+   as spoken, and a marker that a neighbouring word makes part of the sentence
+   ("the first time", "came second", "number one priority") is not a marker.
+   The items are split into lines here, so repair, grammar and style finish
+   each one on its own; they are numbered or bulleted last, just before
+   snippets expand. Cases, many of them ordinary speech that must not change,
+   in `assets/dictation/spoken_lists.json`.
 3. **Repair** (Clean up speech): hesitation sounds, false starts, missing
    sentence punctuation. Not for Raw. Every route, gateway text included.
    It starts with **spoken self-corrections** (`SpokenCorrections`, English

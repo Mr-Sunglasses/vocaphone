@@ -157,6 +157,7 @@ fun SettingsScreen(
     onAppStyle: (packageName: String, label: String, style: WritingStyle?) -> Unit = { _, _, _ -> },
     onRepairSpeech: (Boolean) -> Unit,
     onSpokenPunctuation: (Boolean) -> Unit = {},
+    onSpokenLists: (Boolean) -> Unit = {},
     grammarModel: GrammarModelState = GrammarModelState(),
     onFixGrammar: (Boolean) -> Unit = {},
     onCancelGrammarDownload: () -> Unit = {},
@@ -759,6 +760,13 @@ fun SettingsScreen(
                         supporting = "Say “comma”, “period” or “new line”. English only.",
                         checked = settings.spokenPunctuation,
                         onCheckedChange = onSpokenPunctuation,
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = "Format spoken lists and commands",
+                        supporting = "“first … second …” becomes a numbered list; “scratch that” removes the last sentence. English only.",
+                        checked = settings.spokenLists,
+                        onCheckedChange = onSpokenLists,
                     )
                     SettingsDivider()
                     // Hidden where there is no ONNX Runtime to run it: the

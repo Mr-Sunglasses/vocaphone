@@ -16,4 +16,13 @@ enum FinishingFixtures {
         else { return [] }
         return document[name] as? [[String: Any]] ?? []
     }
+
+    /// The strings in section `name` of `assets/dictation/<file>`.
+    static func strings(_ file: String, _ name: String) -> [String] {
+        let url = root.appendingPathComponent(file)
+        guard let data = try? Data(contentsOf: url),
+              let document = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return [] }
+        return document[name] as? [String] ?? []
+    }
 }

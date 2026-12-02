@@ -1706,6 +1706,7 @@ final class RecordingCoordinator {
                     styledUpstream: true,
                     repairSpeech: KeyboardPreferences.repairSpeech,
                     spokenPunctuation: KeyboardPreferences.spokenPunctuation,
+                    spokenLists: KeyboardPreferences.spokenLists,
                     numbersAsDigits: KeyboardPreferences.numbersAsDigits,
                     smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
                     spokenEmoji: KeyboardPreferences.spokenEmoji,
@@ -1808,6 +1809,7 @@ final class RecordingCoordinator {
                 styledUpstream: true,
                 repairSpeech: KeyboardPreferences.repairSpeech,
                 spokenPunctuation: KeyboardPreferences.spokenPunctuation,
+                spokenLists: KeyboardPreferences.spokenLists,
                 numbersAsDigits: KeyboardPreferences.numbersAsDigits,
                 smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
                 spokenEmoji: KeyboardPreferences.spokenEmoji,
@@ -2023,6 +2025,7 @@ final class RecordingCoordinator {
             let speech = transcribed.speech
             let repairSpeech = KeyboardPreferences.repairSpeech
             let spokenPunctuation = KeyboardPreferences.spokenPunctuation
+            let spokenLists = KeyboardPreferences.spokenLists
             let numbersAsDigits = KeyboardPreferences.numbersAsDigits
             let smallNumbersAsWords = KeyboardPreferences.smallNumbersAsWords
             let spokenEmoji = KeyboardPreferences.spokenEmoji
@@ -2044,6 +2047,7 @@ final class RecordingCoordinator {
                     speech: speech,
                     repairSpeech: repairSpeech,
                     spokenPunctuation: spokenPunctuation,
+                    spokenLists: spokenLists,
                     numbersAsDigits: numbersAsDigits,
                     smallNumbersAsWords: smallNumbersAsWords,
                     spokenEmoji: spokenEmoji,

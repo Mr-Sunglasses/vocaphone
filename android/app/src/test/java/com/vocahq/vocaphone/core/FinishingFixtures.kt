@@ -18,4 +18,10 @@ internal object FinishingFixtures {
         val array = JSONObject(File(root, file).readText()).getJSONArray(name)
         return List(array.length()) { array.getJSONObject(it) }
     }
+
+    /** The strings in section [name] of `assets/dictation/<file>`. */
+    fun strings(file: String, name: String): List<String> {
+        val array = JSONObject(File(root, file).readText()).getJSONArray(name)
+        return List(array.length()) { array.getString(it) }
+    }
 }
