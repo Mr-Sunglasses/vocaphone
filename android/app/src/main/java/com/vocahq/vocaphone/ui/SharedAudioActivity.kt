@@ -103,6 +103,7 @@ class SharedAudioViewModel(application: Application) : AndroidViewModel(applicat
         localModels = container.localModels,
         grammar = container.grammar,
         isDictionaryWord = { it in container.englishWords },
+        awaitSettingsMigration = container::awaitSettingsMigration,
     )
     private val _state = MutableStateFlow<SharedAudioState>(SharedAudioState.Working(SharedAudioPhase.Reading(null)))
     val state: StateFlow<SharedAudioState> = _state.asStateFlow()

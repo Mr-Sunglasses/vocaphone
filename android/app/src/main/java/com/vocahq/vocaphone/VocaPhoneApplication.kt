@@ -192,6 +192,9 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** For anything else that reads the model selection at startup. */
+    internal suspend fun awaitSettingsMigration() = settingsMigration.join()
+
     val dictation = DictationController(
         context = context.applicationContext,
         settings = settings,

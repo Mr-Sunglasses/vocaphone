@@ -101,6 +101,10 @@ final class SharedAudioTranscription {
             if coordinator.isDictationBusy { throw SharedAudioError.dictationInProgress }
             let route = try Self.route(coordinator)
             onGateway = route.gateway != nil
+            // Loaded while the file decodes, as a dictation loads it while the
+            // user speaks: a cold `correct` only starts the load and hands the
+            // text back unchanged.
+            if route.gateway == nil, KeyboardPreferences.fixGrammar { coordinator.grammar.warm() }
             let text = try await SharedAudioFile.withTemporaryWAV(
                 decode: { wav in try await self.decode(url, to: wav) },
                 use: { wav, seconds in

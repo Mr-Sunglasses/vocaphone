@@ -58,8 +58,15 @@ object SharedAudioDecoder {
                 throw SharedAudioException(SharedAudioLimits.tooLongMessage())
             }
             val codec = try {
-                MediaCodec.createDecoderByType(mime).apply { configure(format, null, null, 0) }
+                MediaCodec.createDecoderByType(mime)
             } catch (error: Exception) {
+                throw SharedAudioException("This phone cannot decode this kind of audio ($mime).")
+            }
+            try {
+                codec.configure(format, null, null, 0)
+            } catch (error: Exception) {
+                // Created but never started: still a decoder instance to free.
+                codec.release()
                 throw SharedAudioException("This phone cannot decode this kind of audio ($mime).")
             }
             try {

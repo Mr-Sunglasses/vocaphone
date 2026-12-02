@@ -18,10 +18,12 @@ import com.vocahq.vocaphone.settings.VocaPhoneSettings
 import com.vocahq.vocaphone.writing.PosTagger
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Where a shared file is on its way to text, for the screen. */
 sealed interface SharedAudioPhase {
@@ -29,6 +31,12 @@ sealed interface SharedAudioPhase {
     data class Reading(val progress: Float?) : SharedAudioPhase
     data class LoadingModel(val modelName: String) : SharedAudioPhase
     data class Transcribing(val onGateway: Boolean) : SharedAudioPhase
+}
+
+internal sealed interface SharedAudioRoute {
+    data class OnDevice(val modelID: String) : SharedAudioRoute
+    data object Gateway : SharedAudioRoute
+    data class Unavailable(val message: String) : SharedAudioRoute
 }
 
 data class SharedAudioTranscript(
@@ -84,17 +92,25 @@ class SharedAudioTranscriber(
     private val localModels: LocalModelManager,
     private val grammar: GrammarCorrector?,
     private val isDictionaryWord: (String) -> Boolean,
+    /**
+     * The launch's retired-model migration. A share can be the first thing a
+     * cold process does, and settings read before it finishes can name a model
+     * the catalog no longer has.
+     */
+    private val awaitSettingsMigration: suspend () -> Unit = {},
     private val scratchDirectory: File = File(context.cacheDir, SCRATCH_DIRECTORY),
 ) {
 
     suspend fun transcribe(uri: Uri, onPhase: (SharedAudioPhase) -> Unit): SharedAudioTranscript {
+        awaitSettingsMigration()
         val configuration = settings.current()
         val token = if (configuration.localTranscriptionEnabled) null else settings.token()
-        val modelID = if (configuration.localTranscriptionEnabled) requireLocalModel(configuration) else null
-        if (modelID == null && (!configuration.isConfigured || token.isNullOrEmpty())) {
-            throw SharedAudioException(
-                "Choose a speech model in VocaPhone first: an on-device model, or your gateway.",
-            )
+        // A stat pass, not the downloaded set: on a cold launch that set is
+        // still empty until the background refresh fills it in.
+        val modelID = when (val route = route(configuration, token, localModels::modelFilesPresent)) {
+            is SharedAudioRoute.OnDevice -> route.modelID
+            SharedAudioRoute.Gateway -> null
+            is SharedAudioRoute.Unavailable -> throw SharedAudioException(route.message)
         }
         onPhase(SharedAudioPhase.Reading(null))
         return SharedAudioScratch.withTemporaryWav(
@@ -110,14 +126,6 @@ class SharedAudioTranscriber(
                 }
             },
         )
-    }
-
-    private fun requireLocalModel(configuration: VocaPhoneSettings): String {
-        val model = LocalModelCatalog.find(configuration.localModelId)
-        if (model == null || !localModels.isDownloaded(model.id)) {
-            throw SharedAudioException("Download an on-device model in VocaPhone first, then share the file again.")
-        }
-        return model.id
     }
 
     private suspend fun transcribeLocally(
@@ -195,14 +203,18 @@ class SharedAudioTranscriber(
         return SharedAudioTranscript(text, language, configuration.style.wireValue, true)
     }
 
-    /** The same finishing a dictation gets, minus the cursor's context terms. */
-    private fun finish(
+    /**
+     * The same finishing a dictation gets, minus the cursor's context terms.
+     * Off the main thread: on a long transcript the tagger and grammar model
+     * take long enough to freeze the screen's progress and Close button.
+     */
+    private suspend fun finish(
         raw: String?,
         configuration: VocaPhoneSettings,
         language: String,
         styledUpstream: Boolean,
         lowConfidenceWords: Set<String>? = null,
-    ): String {
+    ): String = withContext(Dispatchers.Default) {
         val text = DictatedTranscript.finished(
             raw,
             style = configuration.style,
@@ -225,13 +237,42 @@ class SharedAudioTranscriber(
             grammar = grammar?.takeIf { configuration.fixGrammar && !styledUpstream },
         )
         if (text.isBlank()) throw SharedAudioException("No speech was found in this recording.")
-        return text
+        text
     }
 
     private fun tagger(): PosTagger? =
         runCatching { PosTagger.parse(context.assets.open("en-pos.bin").use { it.readBytes() }) }.getOrNull()
 
     companion object {
+        /**
+         * Which route a shared file takes: the user's dictation route, and
+         * only once it can actually run. [modelFilesPresent] is a stat check
+         * of the model's files.
+         */
+        internal fun route(
+            configuration: VocaPhoneSettings,
+            token: String?,
+            modelFilesPresent: (String) -> Boolean,
+        ): SharedAudioRoute {
+            if (configuration.localTranscriptionEnabled) {
+                val model = LocalModelCatalog.find(configuration.localModelId)
+                return if (model != null && modelFilesPresent(model.id)) {
+                    SharedAudioRoute.OnDevice(model.id)
+                } else {
+                    SharedAudioRoute.Unavailable(
+                        "Download an on-device model in VocaPhone first, then share the file again.",
+                    )
+                }
+            }
+            return if (configuration.isConfigured && !token.isNullOrEmpty()) {
+                SharedAudioRoute.Gateway
+            } else {
+                SharedAudioRoute.Unavailable(
+                    "Choose a speech model in VocaPhone first: an on-device model, or your gateway.",
+                )
+            }
+        }
+
         /** Under the cache directory: never backed up, and the system may clear it. */
         const val SCRATCH_DIRECTORY = "shared-audio"
 
