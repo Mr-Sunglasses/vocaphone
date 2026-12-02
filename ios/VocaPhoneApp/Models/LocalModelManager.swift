@@ -1219,13 +1219,17 @@ final class LocalModelManager {
     ///
     /// Safe to call as often as a screen likes; everything but the first call
     /// that finds work to do returns at once.
-    func warm(_ descriptor: LocalModelDescriptor, language: String) async {
+    ///
+    /// Returns whether this call loaded the model, so a caller that warmed it
+    /// speculatively knows there is now something of its own to let go of.
+    @discardableResult
+    func warm(_ descriptor: LocalModelDescriptor, language: String) async -> Bool {
         guard !isInert,
               isDownloaded(descriptor.id),
               !failedIntegrityModelIDs.contains(descriptor.id),
               isInForeground,
               !isResidentOrLoading(descriptor.id)
-        else { return }
+        else { return false }
         let residentBytes = loadedModelID
             .flatMap(LocalModelCatalog.descriptor(for:))
             .map(\.sizeBytes) ?? 0
@@ -1233,8 +1237,13 @@ final class LocalModelManager {
             availableBytes: UInt64(os_proc_available_memory()),
             modelBytes: descriptor.sizeBytes,
             residentBytes: residentBytes
-        ) else { return }
-        try? await prepare(descriptor, language: language)
+        ) else { return false }
+        do {
+            try await prepare(descriptor, language: language)
+        } catch {
+            return false
+        }
+        return isResidentOrLoading(descriptor.id)
     }
 
     /// The shared flag is written from the app's scene-phase hook, and a

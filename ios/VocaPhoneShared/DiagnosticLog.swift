@@ -44,6 +44,9 @@ enum DiagnosticEvent: String, Codable, Sendable {
     case keyboardCaptureFailed
     /// The loaded speech model was dropped, with how much room that left.
     case localEngineReleased
+    /// The selected model was loaded because Quick Dictation armed, ahead of
+    /// any dictation. Its `localEngineLoaded` line follows the load itself.
+    case localEngineWarmedForStandby
     /// "Fix grammar" could not load its model, so dictation went on without
     /// it. Recorded once per install of the files, not per dictation.
     case grammarLoadFailed

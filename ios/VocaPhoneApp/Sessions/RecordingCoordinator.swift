@@ -67,6 +67,9 @@ final class RecordingCoordinator {
     /// Releases the loaded speech model once a window has gone quiet. See
     /// ``LocalModelManager/releaseLoadedEngines()``.
     private var localEngineReleaseTask: Task<Void, Never>?
+    /// The model load started when Quick Dictation armed, and what has been
+    /// asked of it since. See `warmModelForStandby()`.
+    private var standbyWarmUp = StandbyWarmUp()
     private var memoryWarningObservation: (any NSObjectProtocol)?
     private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
     private var pipelineSessionID: UUID?
@@ -940,6 +943,10 @@ final class RecordingCoordinator {
 
     func cancel() {
         guard !isInert else { return }
+        // The pipeline cancelled below would have scheduled this on its way
+        // out; cancelled, it never gets there. Deferred so that every exit,
+        // including the one with no record, still schedules it.
+        defer { scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .canceled)) }
         pipelineTask?.cancel()
         pipelineTask = nil
         pipelineSessionID = nil
@@ -1090,6 +1097,13 @@ final class RecordingCoordinator {
         defer {
             startingSessionID = nil
             recordingStartFeedback = nil
+            // A start that ended without recording (refused, expired,
+            // withdrawn, failed) never reaches a pipeline to schedule the
+            // release cancelled above, so it schedules it here. One that is
+            // recording leaves it to its pipeline.
+            if !recorder.isRecording, pipelineTask == nil {
+                scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .abandoned))
+            }
         }
 
         do {
@@ -1410,7 +1424,7 @@ final class RecordingCoordinator {
             guard self.pipelineSessionID == record.sessionID else { return }
             self.pipelineSessionID = nil
             self.pipelineTask = nil
-            self.scheduleLocalEngineRelease()
+            self.scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .pipelineFinished))
         }
     }
 
@@ -1423,14 +1437,46 @@ final class RecordingCoordinator {
     /// wanted — the system says so, or the keyboard says so, or the standby
     /// window it belonged to has ended — and this is only the long stop for a
     /// window that stays armed all day with nothing happening in it.
-    private static let localEngineIdleRelease: Duration = .seconds(10 * 60)
-
-    private func scheduleLocalEngineRelease() {
+    private func scheduleLocalEngineRelease(after delay: Duration) {
         localEngineReleaseTask?.cancel()
         localEngineReleaseTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.localEngineIdleRelease)
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             self?.releaseLocalEnginesIfIdle()
+        }
+    }
+
+    /// Loads the selected on-device model for a standby window that was just
+    /// armed, and schedules its release if no dictation comes. See the call
+    /// in `armQuickDictation`.
+    private func warmModelForStandby() {
+        guard let id = EngineWarmPolicy.standbyTarget(
+            onDeviceRoute: LocalTranscriptionPreferences.enabled,
+            selectedModelID: LocalTranscriptionPreferences.modelIdentifier,
+            isDownloaded: localModels.isDownloaded,
+            dictationInProgress: recorder.isRecording || startingSessionID != nil || pipelineTask != nil
+        ), let descriptor = LocalModelCatalog.descriptor(for: id)
+        else { return }
+        // A load already in flight stays the owner: it is the one that will
+        // install the model, so it is the one that has to let it go.
+        guard standbyWarmUp.begin() else { return }
+        let language = KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
+        Task { [weak self] in
+            guard let self else { return }
+            let loaded = await self.localModels.warm(descriptor, language: language)
+            if loaded { DiagnosticLog.record(.localEngineWarmedForStandby) }
+            // A dictation that started meanwhile owns the model now, and
+            // schedules the usual idle release when it ends.
+            let dictationOwnsModel = self.pipelineTask != nil || self.recorder.isRecording
+                || self.startingSessionID != nil
+            switch self.standbyWarmUp.finish(loaded: loaded, dictationOwnsModel: dictationOwnsModel) {
+            case .nothingToRelease:
+                break
+            case .releaseNow:
+                self.releaseLocalEnginesIfIdle()
+            case .hold:
+                self.scheduleLocalEngineRelease(after: EngineWarmPolicy.standbyHold)
+            }
         }
     }
 
@@ -1440,8 +1486,15 @@ final class RecordingCoordinator {
     /// exactly where the finish path clears standby, so the record's own state
     /// is checked rather than the pipeline alone.
     private func releaseLocalEnginesIfIdle() {
-        guard !isInert, pipelineTask == nil, !recorder.isRecording, startingSessionID == nil,
-              activeRecord.map(\.state.isTerminal) ?? true
+        // Asked while a standby load is still building finds nothing to drop
+        // yet; the load applies it when it lands.
+        standbyWarmUp.noteReleaseRequest()
+        guard !isInert,
+              EngineWarmPolicy.enginesIdle(
+                  pipelineRunning: pipelineTask != nil,
+                  recording: recorder.isRecording,
+                  starting: startingSessionID != nil
+              )
         else { return }
         grammar.release()
         // Only when something was actually let go: a line saying a release
@@ -2283,20 +2336,21 @@ final class RecordingCoordinator {
             quickDictationExpiresAt = availability.expiresAt
             beginQuickDictationWatcher(availability, duration: duration)
             liveActivity.startStandby(expiresAt: availability.expiresAt)
-            // No speech model is warmed here, and that is a measured choice.
-            //
             // The first dictation of a session spends 1.8-2.7 s building the
-            // engine while the microphone is already recording; every one after
-            // it spends 9 ms. Warming it at this point fixes that and breaks
-            // something worse: arming happens after every session, so the model
-            // then stays resident for the whole standby window, and the app went
-            // from never being memory-killed to hitting its three-gigabyte
-            // per-process limit within the hour. Killing the containing app
-            // takes the standby, the Live Activity and any unsaved session with
-            // it — a worse failure than a slow first dictation.
+            // engine; every one after it spends 9 ms. So the model is loaded
+            // now, while the user is still on their way back to the field.
             //
-            // Whatever fixes the latency has to bound how long the model stays
-            // in memory, not just when it is loaded.
+            // Bounded, because an unbounded warm-up here once took the app to
+            // its three-gigabyte limit within the hour: arming happens after
+            // every session, and the model then stayed resident for the whole
+            // standby window. Killing the containing app takes the standby,
+            // the Live Activity and any unsaved session with it — worse than a
+            // slow first dictation. So it loads only in the foreground and with
+            // room to spare (`EngineWarmPolicy.hasRoom`), is let go after
+            // `EngineWarmPolicy.standbyHold` if no dictation claims it, and
+            // goes sooner on memory pressure, a keyboard short of memory, or
+            // the window ending. Renewing an armed window does not reload it.
+            warmModelForStandby()
             DiagnosticLog.record(.quickDictationArmed)
             debugQuickDictation("armed until \(availability.expiresAt)")
         } catch {
@@ -2536,6 +2590,9 @@ final class RecordingCoordinator {
             pipelineTask?.cancel()
             pipelineTask = nil
             pipelineSessionID = nil
+            // As in `cancel()`: the pipeline stopped here never reaches the
+            // end that would schedule the release.
+            scheduleLocalEngineRelease(after: EngineWarmPolicy.release(after: .endedByKeyboard))
             if cursorContext?.sessionID == shared.sessionID { cursorContext = nil }
             await streamingBridge.cancel()
             discardIncrementalSession()
