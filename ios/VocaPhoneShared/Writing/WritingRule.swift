@@ -130,6 +130,9 @@ struct WritingRule: Sendable {
                 && token.text.unicodeScalars.allSatisfy { WritingText.isLetter($0) || $0 == "'" || $0 == "’" }
         case "number":
             return key.unicodeScalars.allSatisfy { $0 >= "0" && $0 <= "9" }
+        case "year":
+            return key.unicodeScalars.count == 4 && (key.hasPrefix("1") || key.hasPrefix("2"))
+                && key.unicodeScalars.allSatisfy { $0 >= "0" && $0 <= "9" }
         case "clock_time":
             return Self.isClockTime(key)
         case "vowel_sound":

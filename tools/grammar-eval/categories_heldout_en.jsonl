@@ -1,0 +1,300 @@
+{"input": "My manager want the slides by Friday.", "expected": "My manager wants the slides by Friday.", "type": "agreement"}
+{"input": "The keys to the car is in the drawer.", "expected": "The keys to the car are in the drawer.", "type": "agreement"}
+{"input": "Our team have won three games in a row.", "expected": "Our team has won three games in a row.", "type": "agreement"}
+{"input": "He don't answer his phone after nine.", "expected": "He doesn't answer his phone after nine.", "type": "agreement"}
+{"input": "The flowers in the garden needs water.", "expected": "The flowers in the garden need water.", "type": "agreement"}
+{"input": "Your sister call me every Sunday.", "expected": "Your sister calls me every Sunday.", "type": "agreement"}
+{"input": "There is two meetings on Thursday.", "expected": "There are two meetings on Thursday.", "type": "agreement"}
+{"input": "Somebody have taken my charger.", "expected": "Somebody has taken my charger.", "type": "agreement"}
+{"input": "The new rules makes no sense.", "expected": "The new rules make no sense.", "type": "agreement"}
+{"input": "Was they at the party?", "expected": "Were they at the party?", "type": "agreement"}
+{"input": "The keys to the car are in the drawer.", "expected": "The keys to the car are in the drawer.", "type": "agreement"}
+{"input": "Either of the dates works for me.", "expected": "Either of the dates works for me.", "type": "agreement"}
+{"input": "The staff are on holiday this week.", "expected": "The staff are on holiday this week.", "type": "agreement"}
+{"input": "Ten dollars is too much for a coffee.", "expected": "Ten dollars is too much for a coffee.", "type": "agreement"}
+{"input": "Mom and Dad are coming for dinner.", "expected": "Mom and Dad are coming for dinner.", "type": "agreement"}
+{"input": "Somebody has taken my charger.", "expected": "Somebody has taken my charger.", "type": "agreement"}
+{"input": "The number of users is growing.", "expected": "The number of users is growing.", "type": "agreement"}
+{"input": "A number of users have complained.", "expected": "A number of users have complained.", "type": "agreement"}
+{"input": "What matters is that you tried.", "expected": "What matters is that you tried.", "type": "agreement"}
+{"input": "Everyone on the list gets an invite.", "expected": "Everyone on the list gets an invite.", "type": "agreement"}
+{"input": "I have saw that show already.", "expected": "I have seen that show already.", "type": "verb_form"}
+{"input": "She didn't came to work today.", "expected": "She didn't come to work today.", "type": "verb_form"}
+{"input": "We must of missed the turn.", "expected": "We must have missed the turn.", "type": "verb_form"}
+{"input": "He will calls you tomorrow.", "expected": "He will call you tomorrow.", "type": "verb_form"}
+{"input": "They has gone home.", "expected": "They have gone home.", "type": "verb_form"}
+{"input": "I've wrote the email but not sent it.", "expected": "I've written the email but not sent it.", "type": "verb_form"}
+{"input": "Last week I meet your brother.", "expected": "Last week I met your brother.", "type": "verb_form"}
+{"input": "I'm used to work late.", "expected": "I'm used to working late.", "type": "verb_form"}
+{"input": "Did she told you the news?", "expected": "Did she tell you the news?", "type": "verb_form"}
+{"input": "He has spoke to the landlord.", "expected": "He has spoken to the landlord.", "type": "verb_form"}
+{"input": "I have seen that show already.", "expected": "I have seen that show already.", "type": "verb_form"}
+{"input": "She didn't come to work today.", "expected": "She didn't come to work today.", "type": "verb_form"}
+{"input": "We must have missed the turn.", "expected": "We must have missed the turn.", "type": "verb_form"}
+{"input": "He used to call every day.", "expected": "He used to call every day.", "type": "verb_form"}
+{"input": "The window was broken when we arrived.", "expected": "The window was broken when we arrived.", "type": "verb_form"}
+{"input": "I'd rather stay in tonight.", "expected": "I'd rather stay in tonight.", "type": "verb_form"}
+{"input": "Let me know when you get there.", "expected": "Let me know when you get there.", "type": "verb_form"}
+{"input": "Have you ever been to Lisbon?", "expected": "Have you ever been to Lisbon?", "type": "verb_form"}
+{"input": "She has spoken to the landlord.", "expected": "She has spoken to the landlord.", "type": "verb_form"}
+{"input": "They would have liked the food.", "expected": "They would have liked the food.", "type": "verb_form"}
+{"input": "We need a update on the project.", "expected": "We need an update on the project.", "type": "article"}
+{"input": "That's an great point.", "expected": "That's a great point.", "type": "article"}
+{"input": "It took a hour to get there.", "expected": "It took an hour to get there.", "type": "article"}
+{"input": "She is lawyer in Boston.", "expected": "She is a lawyer in Boston.", "type": "article"}
+{"input": "He wants to be a actor.", "expected": "He wants to be an actor.", "type": "article"}
+{"input": "I read an article about a old castle.", "expected": "I read an article about an old castle.", "type": "article"}
+{"input": "Can you open window?", "expected": "Can you open the window?", "type": "article"}
+{"input": "My brother is nurse.", "expected": "My brother is a nurse.", "type": "article"}
+{"input": "It's a honour to meet you.", "expected": "It's an honour to meet you.", "type": "article"}
+{"input": "I got an new job.", "expected": "I got a new job.", "type": "article"}
+{"input": "We need an update on the project.", "expected": "We need an update on the project.", "type": "article"}
+{"input": "It was a one-off.", "expected": "It was a one-off.", "type": "article"}
+{"input": "She's an honest person.", "expected": "She's an honest person.", "type": "article"}
+{"input": "He has a European passport.", "expected": "He has a European passport.", "type": "article"}
+{"input": "I'll be there in an hour.", "expected": "I'll be there in an hour.", "type": "article"}
+{"input": "That's a URL I don't know.", "expected": "That's a URL I don't know.", "type": "article"}
+{"input": "She is a lawyer in Boston.", "expected": "She is a lawyer in Boston.", "type": "article"}
+{"input": "Open the window, please.", "expected": "Open the window, please.", "type": "article"}
+{"input": "I play guitar in a band.", "expected": "I play guitar in a band.", "type": "article"}
+{"input": "They went to school together.", "expected": "They went to school together.", "type": "article"}
+{"input": "I'm married with a doctor.", "expected": "I'm married to a doctor.", "type": "preposition"}
+{"input": "We arrived to the airport at six.", "expected": "We arrived at the airport at six.", "type": "preposition"}
+{"input": "She's interested on photography.", "expected": "She's interested in photography.", "type": "preposition"}
+{"input": "I'm not good in sports.", "expected": "I'm not good at sports.", "type": "preposition"}
+{"input": "Let's meet in Friday.", "expected": "Let's meet on Friday.", "type": "preposition"}
+{"input": "The bus leaves on 7pm.", "expected": "The bus leaves at 7pm.", "type": "preposition"}
+{"input": "I've worked here since two years.", "expected": "I've worked here for two years.", "type": "preposition"}
+{"input": "We discussed about the budget.", "expected": "We discussed the budget.", "type": "preposition"}
+{"input": "He is afraid from the dark.", "expected": "He is afraid of the dark.", "type": "preposition"}
+{"input": "She didn't reply me.", "expected": "She didn't reply to me.", "type": "preposition"}
+{"input": "We arrived at the airport at six.", "expected": "We arrived at the airport at six.", "type": "preposition"}
+{"input": "I've worked here since March.", "expected": "I've worked here since March.", "type": "preposition"}
+{"input": "She is good with kids.", "expected": "She is good with kids.", "type": "preposition"}
+{"input": "We talked about the budget.", "expected": "We talked about the budget.", "type": "preposition"}
+{"input": "The bus leaves at 7pm.", "expected": "The bus leaves at 7pm.", "type": "preposition"}
+{"input": "He depends on his parents.", "expected": "He depends on his parents.", "type": "preposition"}
+{"input": "I'm proud of you.", "expected": "I'm proud of you.", "type": "preposition"}
+{"input": "I'll call you in the morning.", "expected": "I'll call you in the morning.", "type": "preposition"}
+{"input": "She arrived in Paris last night.", "expected": "She arrived in Paris last night.", "type": "preposition"}
+{"input": "Listen to this song.", "expected": "Listen to this song.", "type": "preposition"}
+{"input": "Your right about that.", "expected": "You're right about that.", "type": "confusables"}
+{"input": "I think their coming later.", "expected": "I think they're coming later.", "type": "confusables"}
+{"input": "The company lost it's biggest client.", "expected": "The company lost its biggest client.", "type": "confusables"}
+{"input": "It's bigger then I expected.", "expected": "It's bigger than I expected.", "type": "confusables"}
+{"input": "Who's phone is ringing?", "expected": "Whose phone is ringing?", "type": "confusables"}
+{"input": "I should of known.", "expected": "I should have known.", "type": "confusables"}
+{"input": "Its not a big deal.", "expected": "It's not a big deal.", "type": "confusables"}
+{"input": "We don't want to loose the deposit.", "expected": "We don't want to lose the deposit.", "type": "confusables"}
+{"input": "The weather won't effect our plans.", "expected": "The weather won't affect our plans.", "type": "confusables"}
+{"input": "It's to cold to swim.", "expected": "It's too cold to swim.", "type": "confusables"}
+{"input": "You're right about that.", "expected": "You're right about that.", "type": "confusables"}
+{"input": "Their house is huge.", "expected": "Their house is huge.", "type": "confusables"}
+{"input": "It's bigger than I expected.", "expected": "It's bigger than I expected.", "type": "confusables"}
+{"input": "The weather is lovely today.", "expected": "The weather is lovely today.", "type": "confusables"}
+{"input": "Whose phone is ringing?", "expected": "Whose phone is ringing?", "type": "confusables"}
+{"input": "The effect was immediate.", "expected": "The effect was immediate.", "type": "confusables"}
+{"input": "I lost my keys again.", "expected": "I lost my keys again.", "type": "confusables"}
+{"input": "Its battery died.", "expected": "Its battery died.", "type": "confusables"}
+{"input": "Then we went home.", "expected": "Then we went home.", "type": "confusables"}
+{"input": "I want to come too.", "expected": "I want to come too.", "type": "confusables"}
+{"input": "Me and Jake are going to the game.", "expected": "Jake and I are going to the game.", "type": "pronoun_case"}
+{"input": "Him and his brother look alike.", "expected": "He and his brother look alike.", "type": "pronoun_case"}
+{"input": "Thanks for inviting my husband and I.", "expected": "Thanks for inviting my husband and me.", "type": "pronoun_case"}
+{"input": "Her and me went to the same school.", "expected": "She and I went to the same school.", "type": "pronoun_case"}
+{"input": "This is between him and I.", "expected": "This is between him and me.", "type": "pronoun_case"}
+{"input": "Me and my wife love this place.", "expected": "My wife and I love this place.", "type": "pronoun_case"}
+{"input": "Lucy and me are flatmates.", "expected": "Lucy and I are flatmates.", "type": "pronoun_case"}
+{"input": "Can you call Anna and I later?", "expected": "Can you call Anna and me later?", "type": "pronoun_case"}
+{"input": "Them and us should meet.", "expected": "They and we should meet.", "type": "pronoun_case"}
+{"input": "Us parents need more sleep.", "expected": "We parents need more sleep.", "type": "pronoun_case"}
+{"input": "Jake and I are going to the game.", "expected": "Jake and I are going to the game.", "type": "pronoun_case"}
+{"input": "Thanks for inviting my husband and me.", "expected": "Thanks for inviting my husband and me.", "type": "pronoun_case"}
+{"input": "This is between him and me.", "expected": "This is between him and me.", "type": "pronoun_case"}
+{"input": "My wife and I love this place.", "expected": "My wife and I love this place.", "type": "pronoun_case"}
+{"input": "Lucy and I are flatmates.", "expected": "Lucy and I are flatmates.", "type": "pronoun_case"}
+{"input": "She is older than me.", "expected": "She is older than me.", "type": "pronoun_case"}
+{"input": "Give it to them.", "expected": "Give it to them.", "type": "pronoun_case"}
+{"input": "Her phone is broken.", "expected": "Her phone is broken.", "type": "pronoun_case"}
+{"input": "We went to Rome and I loved it.", "expected": "We went to Rome and I loved it.", "type": "pronoun_case"}
+{"input": "Tell them I said hi.", "expected": "Tell them I said hi.", "type": "pronoun_case"}
+{"input": "There's less cars on the road today.", "expected": "There's fewer cars on the road today.", "type": "countable"}
+{"input": "We had so much problems with the printer.", "expected": "We had so many problems with the printer.", "type": "countable"}
+{"input": "Can you give me some advices?", "expected": "Can you give me some advice?", "type": "countable"}
+{"input": "How much tickets are left?", "expected": "How many tickets are left?", "type": "countable"}
+{"input": "I have too many work this week.", "expected": "I have too much work this week.", "type": "countable"}
+{"input": "She bought lots of furnitures.", "expected": "She bought lots of furniture.", "type": "countable"}
+{"input": "Less students came this year.", "expected": "Fewer students came this year.", "type": "countable"}
+{"input": "We don't have many time.", "expected": "We don't have much time.", "type": "countable"}
+{"input": "I need more informations about the trip.", "expected": "I need more information about the trip.", "type": "countable"}
+{"input": "He drank too many coffee.", "expected": "He drank too much coffee.", "type": "countable"}
+{"input": "There are fewer cars on the road today.", "expected": "There are fewer cars on the road today.", "type": "countable"}
+{"input": "I don't have much time.", "expected": "I don't have much time.", "type": "countable"}
+{"input": "How many tickets are left?", "expected": "How many tickets are left?", "type": "countable"}
+{"input": "It weighs less than a kilo.", "expected": "It weighs less than a kilo.", "type": "countable"}
+{"input": "Many thanks for your help.", "expected": "Many thanks for your help.", "type": "countable"}
+{"input": "Thank you so much guys.", "expected": "Thank you so much guys.", "type": "countable"}
+{"input": "So many people showed up!", "expected": "So many people showed up!", "type": "countable"}
+{"input": "We have too much work this week.", "expected": "We have too much work this week.", "type": "countable"}
+{"input": "Less is more.", "expected": "Less is more.", "type": "countable"}
+{"input": "She has fewer excuses now.", "expected": "She has fewer excuses now.", "type": "countable"}
+{"input": "This phone is more cheaper than the old one.", "expected": "This phone is cheaper than the old one.", "type": "comparison"}
+{"input": "She's the most kindest person I know.", "expected": "She's the kindest person I know.", "type": "comparison"}
+{"input": "The traffic is more worse today.", "expected": "The traffic is worse today.", "type": "comparison"}
+{"input": "It's the most coldest day of the year.", "expected": "It's the coldest day of the year.", "type": "comparison"}
+{"input": "He feels more better now.", "expected": "He feels better now.", "type": "comparison"}
+{"input": "My new job is more easier.", "expected": "My new job is easier.", "type": "comparison"}
+{"input": "This is more simpler than it looks.", "expected": "This is simpler than it looks.", "type": "comparison"}
+{"input": "That was the most worst movie ever.", "expected": "That was the worst movie ever.", "type": "comparison"}
+{"input": "You're more smarter than you think.", "expected": "You're smarter than you think.", "type": "comparison"}
+{"input": "It's getting more darker outside.", "expected": "It's getting darker outside.", "type": "comparison"}
+{"input": "This phone is cheaper than the old one.", "expected": "This phone is cheaper than the old one.", "type": "comparison"}
+{"input": "She's the kindest person I know.", "expected": "She's the kindest person I know.", "type": "comparison"}
+{"input": "It's more expensive than I hoped.", "expected": "It's more expensive than I hoped.", "type": "comparison"}
+{"input": "He feels better now.", "expected": "He feels better now.", "type": "comparison"}
+{"input": "The more you practice, the better you get.", "expected": "The more you practice, the better you get.", "type": "comparison"}
+{"input": "This is the most useful app I have.", "expected": "This is the most useful app I have.", "type": "comparison"}
+{"input": "We need more bigger rooms booked.", "expected": "We need more bigger rooms booked.", "type": "comparison"}
+{"input": "It's more or less finished.", "expected": "It's more or less finished.", "type": "comparison"}
+{"input": "She's much happier now.", "expected": "She's much happier now.", "type": "comparison"}
+{"input": "Worse things have happened.", "expected": "Worse things have happened.", "type": "comparison"}
+{"input": "I didn't do nothing wrong.", "expected": "I didn't do anything wrong.", "type": "double_negative"}
+{"input": "We can't see nothing from here.", "expected": "We can't see anything from here.", "type": "double_negative"}
+{"input": "She doesn't need nobody's help.", "expected": "She doesn't need anybody's help.", "type": "double_negative"}
+{"input": "He hasn't got no money.", "expected": "He hasn't got any money.", "type": "double_negative"}
+{"input": "They don't tell nobody anything.", "expected": "They don't tell anybody anything.", "type": "double_negative"}
+{"input": "I won't say nothing.", "expected": "I won't say anything.", "type": "double_negative"}
+{"input": "You never told me nothing.", "expected": "You never told me anything.", "type": "double_negative"}
+{"input": "We didn't find none.", "expected": "We didn't find any.", "type": "double_negative"}
+{"input": "I don't know nobody here.", "expected": "I don't know anybody here.", "type": "double_negative"}
+{"input": "It isn't going nowhere.", "expected": "It isn't going anywhere.", "type": "double_negative"}
+{"input": "I didn't do anything wrong.", "expected": "I didn't do anything wrong.", "type": "double_negative"}
+{"input": "Nobody said anything.", "expected": "Nobody said anything.", "type": "double_negative"}
+{"input": "I have nothing to add.", "expected": "I have nothing to add.", "type": "double_negative"}
+{"input": "None of them came.", "expected": "None of them came.", "type": "double_negative"}
+{"input": "She said no.", "expected": "She said no.", "type": "double_negative"}
+{"input": "You can't just say no.", "expected": "You can't just say no.", "type": "double_negative"}
+{"input": "It's not for nothing.", "expected": "It's not for nothing.", "type": "double_negative"}
+{"input": "I never said that.", "expected": "I never said that.", "type": "double_negative"}
+{"input": "Nothing works today.", "expected": "Nothing works today.", "type": "double_negative"}
+{"input": "Don't take no for an answer.", "expected": "Don't take no for an answer.", "type": "double_negative"}
+{"input": "I'm going to my moms house.", "expected": "I'm going to my mom's house.", "type": "apostrophe"}
+{"input": "The dog's are barking again.", "expected": "The dogs are barking again.", "type": "apostrophe"}
+{"input": "We cant find the keys.", "expected": "We can't find the keys.", "type": "apostrophe"}
+{"input": "My brothers car broke down.", "expected": "My brother's car broke down.", "type": "apostrophe"}
+{"input": "Its my sisters wedding next week.", "expected": "It's my sister's wedding next week.", "type": "apostrophe"}
+{"input": "I bought three book's.", "expected": "I bought three books.", "type": "apostrophe"}
+{"input": "Youre late again.", "expected": "You're late again.", "type": "apostrophe"}
+{"input": "Whos coming tonight?", "expected": "Who's coming tonight?", "type": "apostrophe"}
+{"input": "The teachers name is Mr Brown.", "expected": "The teacher's name is Mr Brown.", "type": "apostrophe"}
+{"input": "Wouldnt it be easier?", "expected": "Wouldn't it be easier?", "type": "apostrophe"}
+{"input": "I'm going to my mom's house.", "expected": "I'm going to my mom's house.", "type": "apostrophe"}
+{"input": "The dogs are barking again.", "expected": "The dogs are barking again.", "type": "apostrophe"}
+{"input": "My brothers live in Leeds.", "expected": "My brothers live in Leeds.", "type": "apostrophe"}
+{"input": "I bought three books.", "expected": "I bought three books.", "type": "apostrophe"}
+{"input": "The teachers are on strike.", "expected": "The teachers are on strike.", "type": "apostrophe"}
+{"input": "Its tail is fluffy.", "expected": "Its tail is fluffy.", "type": "apostrophe"}
+{"input": "My parents' house is old.", "expected": "My parents' house is old.", "type": "apostrophe"}
+{"input": "We sell books and games.", "expected": "We sell books and games.", "type": "apostrophe"}
+{"input": "She lets me borrow it.", "expected": "She lets me borrow it.", "type": "apostrophe"}
+{"input": "The kids are asleep.", "expected": "The kids are asleep.", "type": "apostrophe"}
+{"input": "Can we we talk later?", "expected": "Can we talk later?", "type": "missing_repeated"}
+{"input": "She going to call you.", "expected": "She's going to call you.", "type": "missing_repeated"}
+{"input": "I sending it now.", "expected": "I'm sending it now.", "type": "missing_repeated"}
+{"input": "They coming over at six.", "expected": "They're coming over at six.", "type": "missing_repeated"}
+{"input": "He been sick all week.", "expected": "He's been sick all week.", "type": "missing_repeated"}
+{"input": "The the meeting is cancelled.", "expected": "The meeting is cancelled.", "type": "missing_repeated"}
+{"input": "We working on it.", "expected": "We're working on it.", "type": "missing_repeated"}
+{"input": "What she doing?", "expected": "What is she doing?", "type": "missing_repeated"}
+{"input": "I will be be there.", "expected": "I will be there.", "type": "missing_repeated"}
+{"input": "It not working.", "expected": "It's not working.", "type": "missing_repeated"}
+{"input": "Can we talk later?", "expected": "Can we talk later?", "type": "missing_repeated"}
+{"input": "She's going to call you.", "expected": "She's going to call you.", "type": "missing_repeated"}
+{"input": "I'm sending it now.", "expected": "I'm sending it now.", "type": "missing_repeated"}
+{"input": "He knew that that would happen.", "expected": "He knew that that would happen.", "type": "missing_repeated"}
+{"input": "Wait wait, say that again.", "expected": "Wait wait, say that again.", "type": "missing_repeated"}
+{"input": "So so tired.", "expected": "So so tired.", "type": "missing_repeated"}
+{"input": "It's not working.", "expected": "It's not working.", "type": "missing_repeated"}
+{"input": "Bye bye for now!", "expected": "Bye bye for now!", "type": "missing_repeated"}
+{"input": "We're working on it.", "expected": "We're working on it.", "type": "missing_repeated"}
+{"input": "Keep it running overnight.", "expected": "Keep it running overnight.", "type": "missing_repeated"}
+{"input": "What you are doing tonight?", "expected": "What are you doing tonight?", "type": "word_order"}
+{"input": "Where she is going?", "expected": "Where is she going?", "type": "word_order"}
+{"input": "Do you know what time does the shop open?", "expected": "Do you know what time the shop opens?", "type": "word_order"}
+{"input": "I usually am tired after work.", "expected": "I am usually tired after work.", "type": "word_order"}
+{"input": "He plays always video games.", "expected": "He always plays video games.", "type": "word_order"}
+{"input": "Tell me where is the bathroom.", "expected": "Tell me where the bathroom is.", "type": "word_order"}
+{"input": "Why they are leaving?", "expected": "Why are they leaving?", "type": "word_order"}
+{"input": "He speaks very well French.", "expected": "He speaks French very well.", "type": "word_order"}
+{"input": "I have been never to Japan.", "expected": "I have never been to Japan.", "type": "word_order"}
+{"input": "How long you are staying?", "expected": "How long are you staying?", "type": "word_order"}
+{"input": "What are you doing tonight?", "expected": "What are you doing tonight?", "type": "word_order"}
+{"input": "I know where she is going.", "expected": "I know where she is going.", "type": "word_order"}
+{"input": "Tell me where the bathroom is.", "expected": "Tell me where the bathroom is.", "type": "word_order"}
+{"input": "I am usually tired after work.", "expected": "I am usually tired after work.", "type": "word_order"}
+{"input": "He always plays video games.", "expected": "He always plays video games.", "type": "word_order"}
+{"input": "What she said was true.", "expected": "What she said was true.", "type": "word_order"}
+{"input": "Where we eat doesn't matter.", "expected": "Where we eat doesn't matter.", "type": "word_order"}
+{"input": "He promised never to do it again.", "expected": "He promised never to do it again.", "type": "word_order"}
+{"input": "We go there often.", "expected": "We go there often.", "type": "word_order"}
+{"input": "It rains often here.", "expected": "It rains often here.", "type": "word_order"}
+{"input": "See you on tuesday.", "expected": "See you on Tuesday.", "type": "capitalization"}
+{"input": "i don't mind.", "expected": "I don't mind.", "type": "capitalization"}
+{"input": "We're flying to london in may.", "expected": "We're flying to London in May.", "type": "capitalization"}
+{"input": "He speaks german fluently.", "expected": "He speaks German fluently.", "type": "capitalization"}
+{"input": "Merry christmas!", "expected": "Merry Christmas!", "type": "capitalization"}
+{"input": "I moved here in september.", "expected": "I moved here in September.", "type": "capitalization"}
+{"input": "Ok, i'll check.", "expected": "Ok, I'll check.", "type": "capitalization"}
+{"input": "She's from mexico.", "expected": "She's from Mexico.", "type": "capitalization"}
+{"input": "We had a great time. thanks again.", "expected": "We had a great time. Thanks again.", "type": "capitalization"}
+{"input": "Is the office open on saturday?", "expected": "Is the office open on Saturday?", "type": "capitalization"}
+{"input": "See you on Tuesday.", "expected": "See you on Tuesday.", "type": "capitalization"}
+{"input": "I may be late.", "expected": "I may be late.", "type": "capitalization"}
+{"input": "Please turkey-proof the fridge.", "expected": "Please turkey-proof the fridge.", "type": "capitalization"}
+{"input": "The march starts at noon.", "expected": "The march starts at noon.", "type": "capitalization"}
+{"input": "We use macOS at work.", "expected": "We use macOS at work.", "type": "capitalization"}
+{"input": "Send it to me by email.", "expected": "Send it to me by email.", "type": "capitalization"}
+{"input": "He likes china plates.", "expected": "He likes china plates.", "type": "capitalization"}
+{"input": "I'm reading about the polish on old cars.", "expected": "I'm reading about the polish on old cars.", "type": "capitalization"}
+{"input": "Meet me at the new place.", "expected": "Meet me at the new place.", "type": "capitalization"}
+{"input": "She works at eBay.", "expected": "She works at eBay.", "type": "capitalization"}
+{"input": "Did you get my message.", "expected": "Did you get my message?", "type": "punctuation"}
+{"input": "When does the train leave.", "expected": "When does the train leave?", "type": "punctuation"}
+{"input": "However we still need approval.", "expected": "However, we still need approval.", "type": "punctuation"}
+{"input": "If it rains we'll stay home.", "expected": "If it rains, we'll stay home.", "type": "punctuation"}
+{"input": "Would you like some tea.", "expected": "Would you like some tea?", "type": "punctuation"}
+{"input": "Is everything okay.", "expected": "Is everything okay?", "type": "punctuation"}
+{"input": "Unfortunately the flight was cancelled.", "expected": "Unfortunately, the flight was cancelled.", "type": "punctuation"}
+{"input": "Hey , are you free?", "expected": "Hey, are you free?", "type": "punctuation"}
+{"input": "Where did you park.", "expected": "Where did you park?", "type": "punctuation"}
+{"input": "Can we reschedule.", "expected": "Can we reschedule?", "type": "punctuation"}
+{"input": "Did you get my message?", "expected": "Did you get my message?", "type": "punctuation"}
+{"input": "Ask her when the train leaves.", "expected": "Ask her when the train leaves.", "type": "punctuation"}
+{"input": "However you do it, do it well.", "expected": "However you do it, do it well.", "type": "punctuation"}
+{"input": "Do your best.", "expected": "Do your best.", "type": "punctuation"}
+{"input": "If it rains, we'll stay home.", "expected": "If it rains, we'll stay home.", "type": "punctuation"}
+{"input": "I wonder whether it'll rain.", "expected": "I wonder whether it'll rain.", "type": "punctuation"}
+{"input": "Have a great weekend.", "expected": "Have a great weekend.", "type": "punctuation"}
+{"input": "Who cares.", "expected": "Who cares.", "type": "punctuation"}
+{"input": "How lovely.", "expected": "How lovely.", "type": "punctuation"}
+{"input": "Is that so!", "expected": "Is that so!", "type": "punctuation"}
+{"input": "I missed the call, I was in the shower.", "expected": "I missed the call. I was in the shower.", "type": "run_on"}
+{"input": "The app keeps crashing, it's really annoying.", "expected": "The app keeps crashing. It's really annoying.", "type": "run_on"}
+{"input": "We were late, the traffic was terrible.", "expected": "We were late. The traffic was terrible.", "type": "run_on"}
+{"input": "She's busy, she'll call you back.", "expected": "She's busy. She'll call you back.", "type": "run_on"}
+{"input": "The weather was perfect we went to the beach.", "expected": "The weather was perfect. We went to the beach.", "type": "run_on"}
+{"input": "I can't come tonight, I have to work.", "expected": "I can't come tonight. I have to work.", "type": "run_on"}
+{"input": "The shop is closed it opens at nine.", "expected": "The shop is closed. It opens at nine.", "type": "run_on"}
+{"input": "He lost his wallet, he was really upset.", "expected": "He lost his wallet. He was really upset.", "type": "run_on"}
+{"input": "My laptop is slow, it needs an update.", "expected": "My laptop is slow. It needs an update.", "type": "run_on"}
+{"input": "The soup was cold we sent it back.", "expected": "The soup was cold. We sent it back.", "type": "run_on"}
+{"input": "I missed the call because I was in the shower.", "expected": "I missed the call because I was in the shower.", "type": "run_on"}
+{"input": "We were late, so we took a taxi.", "expected": "We were late, so we took a taxi.", "type": "run_on"}
+{"input": "She's busy; she'll call you back.", "expected": "She's busy; she'll call you back.", "type": "run_on"}
+{"input": "Honestly, I don't mind.", "expected": "Honestly, I don't mind.", "type": "run_on"}
+{"input": "That's fine, I'll do it.", "expected": "That's fine, I'll do it.", "type": "run_on"}
+{"input": "I think, therefore I am.", "expected": "I think, therefore I am.", "type": "run_on"}
+{"input": "Tom, Anna and I went.", "expected": "Tom, Anna and I went.", "type": "run_on"}
+{"input": "The shop is closed until nine.", "expected": "The shop is closed until nine.", "type": "run_on"}
+{"input": "I'm sorry, I didn't see you.", "expected": "I'm sorry, I didn't see you.", "type": "run_on"}
+{"input": "When it opens, we'll go in.", "expected": "When it opens, we'll go in.", "type": "run_on"}

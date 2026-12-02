@@ -106,6 +106,7 @@ class WritingRule private constructor(
             "name" -> token.text.length >= 2 && token.text[0].isUpperCase() && key !in PRONOUN_I &&
                 token.text.all { it.isLetter() || it == '\'' || it == '’' }
             "number" -> key.all { it in '0'..'9' }
+            "year" -> key.length == 4 && key[0] in '1'..'2' && key.all { it in '0'..'9' }
             "clock_time" -> CLOCK.matches(key)
             "vowel_sound" -> startsWithVowelSound(token, rules) == true
             "consonant_sound" -> startsWithVowelSound(token, rules) == false

@@ -45,10 +45,14 @@ struct WritingAgreement: Sendable {
                 && !fixed.contains(where: { $0.start < t.end && t.start < $0.end })
         }
         var out: [WritingSuggestion] = []
+        // Two sentences run together: a verb after the join has its subject after it too.
+        let runOn = casual ? nil : self.runOn(text, s, free)
+        if let runOn { out.append(runOn.suggestion) }
         for v in sentence.first...sentence.last {
             guard tokens[v].isWord, free(v), let verb = verbNumber(s, v) else { continue }
             let there = inverted(s, v)
             guard let subject = there ?? self.subject(s, v), free(subject.head) else { continue }
+            if let runOn, subject.head < runOn.start, v >= runOn.start { continue }
             let replacement: String?
             if subject.number == verb {
                 replacement = nil
@@ -70,7 +74,149 @@ struct WritingAgreement: Sendable {
         if let past = pastTime(text, s, free) { out.append(past) }
         out += afterModal(text, s, free)
         if !casual, let comma = clauseComma(text, s, free) { out.append(comma) }
+        if let question = questionMark(text, s, free) { out.append(question) }
+        out += spaceBeforeComma(text, s, free)
         return out
+    }
+
+    // MARK: - The end of a question
+
+    /// "Can you help me." and "Where are you.": a sentence that opens like a
+    /// question but ends in one full stop. See `WritingAgreement.kt`.
+    private func questionMark(_ text: String, _ s: Tagged, _ free: (Int) -> Bool) -> WritingSuggestion? {
+        let first = s.sentence.first
+        let last = s.sentence.last
+        guard last - first >= 2, s.tokens[last].text == ".", s.tokens[last - 1].isWord else { return nil }
+        if (first...last).contains(where: { Self.clausePunctuation.contains(s.tokens[$0].text) }) { return nil }
+        let opener = s.key(first)
+        let subject = s.key(first + 1)
+        let question: Bool
+        if Self.doHelpers.contains(opener) {
+            question = Self.questionPronouns.contains(subject) && (first + 2..<last).contains { s.tag($0) == "VB" }
+        } else if Self.beHelpers.contains(opener) {
+            question = (Self.questionPronouns.contains(subject) || Self.questionDeterminers.contains(subject) || subject == "there")
+                && !(opener == "were" && s.key(first + 2) == "not")
+        } else if Self.questionHelpers.contains(opener) {
+            // "Should you need anything let me know": an "if" clause, then an order.
+            // "May you be happy": a wish; "May I ask…" is the question.
+            question = Self.questionPronouns.contains(subject)
+                && (opener != "may" || subject == "i" || subject == "we")
+                && (opener != "should" || (first + 2..<last).filter { s.tag($0).hasPrefix("VB") }.count <= 1)
+        } else if Self.questionWords.contains(opener) {
+            var h = first + 1
+            // "What time is", not "What matters is": the word skipped is no verb.
+            if !Self.allHelpers.contains(s.key(h)), Self.wideQuestionWords.contains(opener), !s.tag(h).hasPrefix("VB") { h += 1 }
+            // "What is left belongs to you": a verb of its own after the helper, or an
+            // adjective or participle with more words after it, makes a statement.
+            question = h < last && Self.allHelpers.contains(s.key(h))
+                && !(h + 1..<last).contains { Self.allHelpers.contains(s.key($0)) || Self.finiteTags.contains(s.tag($0)) }
+                && !(h + 2 < last && Self.predicateTags.contains(s.tag(h + 1)))
+        } else {
+            question = false
+        }
+        guard question, free(last) else { return nil }
+        return rangeSuggestion(
+            text, s, from: last, to: last + 1, inserted: "?", kind: "punctuation",
+            message: rules.messages["punctuation.add_question"] ?? rules.kind("punctuation").message, rule: "question-mark"
+        )
+    }
+
+    // MARK: - Two sentences run together
+
+    /// "It was late, we went home" (a comma splice) becomes two sentences.
+    /// Two clauses with no comma between them are left alone. See
+    /// `WritingAgreement.kt` for what else is left alone. Returns the
+    /// suggestion and the token where the second sentence starts.
+    private func runOn(_ text: String, _ s: Tagged, _ free: (Int) -> Bool) -> (suggestion: WritingSuggestion, start: Int)? {
+        let first = s.sentence.first
+        let last = s.sentence.last
+        let opener = s.key(first)
+        guard Self.clauseOpeners.contains(opener) || Self.rightSubjects.contains(opener) else { return nil }
+        let commas = (first...last).filter { Self.clausePunctuation.contains(s.tokens[$0].text) }
+        guard commas.count == 1, let boundary = commas.first, s.tokens[boundary].text == ",", boundary - first >= 2,
+              boundary + 1 <= last, secondClause(s, boundary + 1) else { return nil }
+        // "I know, I know"; "I mean, it's fine"; "He said, it's fine"; "The thing is, we're late".
+        let left = (first..<boundary).map { s.key($0) }
+        let right = (boundary + 1...min(last, boundary + left.count)).map { s.key($0) }
+        if left == right { return nil }
+        if left.count == 2, Self.leadInVerbs.contains(left[1]) { return nil }
+        if let end = left.last, Self.reportingVerbs.contains(end) || Self.beHelpers.contains(end) { return nil }
+        // "You're right, I was wrong", "That's fine, I'll go": a reply that opens the sentence.
+        if left.count <= 3, let end = left.last, Self.replyWords.contains(end) { return nil }
+        let start = boundary + 1
+        // The first clause: a verb of its own, and nothing that makes it part of the second.
+        guard (first..<boundary).contains(where: { Self.finiteTags.contains(s.tag($0)) || Self.contractedClauses.contains(s.key($0)) })
+        else { return nil }
+        if (first..<boundary).contains(where: { Self.joiningWords.contains(s.key($0)) }) { return nil }
+        guard free(boundary), free(start) else { return nil }
+        let pronoun = s.tokens[start].text
+        let key = s.key(start)
+        let rest = String(pronoun.dropFirst())
+        let capital: String = pronoun.hasPrefix("i") && (key == "i" || key.hasPrefix("i'"))
+            ? "I" + rest
+            : pronoun.prefix(1).uppercased() + rest
+        let suggestion = rangeSuggestion(
+            text, s, from: boundary, to: start + 1, inserted: ". \(capital)", kind: "punctuation",
+            message: rules.messages["punctuation.comma_splice"] ?? "Two sentences are joined by a comma here.", rule: "comma-splice"
+        )
+        return (suggestion, start)
+    }
+
+    /// Whether a clause of its own starts at `i`: a subject pronoun and then its verb.
+    private func secondClause(_ s: Tagged, _ i: Int) -> Bool {
+        let key = s.key(i)
+        let next = s.inside(i + 1) ? s.key(i + 1) : ""
+        // "…, I think", "…, she said": an aside, not a sentence of its own.
+        let aside = Self.asideVerbs.contains(next) || Self.reportingVerbs.contains(next)
+        if Self.contractedClauses.contains(key) {
+            return s.inside(i + 1) && s.tokens[i + 1].isWord && !aside
+        }
+        guard Self.rightSubjects.contains(key), s.inside(i + 1) else { return false }
+        return Self.finiteTags.contains(s.tag(i + 1)) && !aside
+    }
+
+    // MARK: - A space before a comma
+
+    /// "Thanks , see you": a space typed before a comma, and one after it.
+    private func spaceBeforeComma(_ text: String, _ s: Tagged, _ free: (Int) -> Bool) -> [WritingSuggestion] {
+        guard s.sentence.first < s.sentence.last else { return [] }
+        var out: [WritingSuggestion] = []
+        let length = text.utf16.count
+        for i in (s.sentence.first + 1)...s.sentence.last {
+            let comma = s.tokens[i]
+            let before = s.tokens[i - 1]
+            guard comma.text == ",", before.hasLetter, before.end < comma.start else { continue }
+            guard text.utf16Slice(before.end, comma.start).allSatisfy({ $0 == " " }) else { continue }
+            // Only a comma with a space or the end after it: "Hello ,world" may be a stray comma.
+            if comma.end < length, !text.utf16Slice(comma.end, comma.end + 1).unicodeScalars.allSatisfy({ CharacterSet.whitespacesAndNewlines.contains($0) }) {
+                continue
+            }
+            guard free(i - 1) else { continue }
+            out.append(rangeSuggestion(
+                text, s, from: i - 1, to: i + 1, inserted: before.text + ",", kind: "punctuation",
+                message: rules.messages["punctuation.space_before"] ?? "Remove the space before the comma.", rule: "space-before-comma"
+            ))
+        }
+        return out
+    }
+
+    /// Tokens `[from, to)` replaced by `inserted`.
+    private func rangeSuggestion(
+        _ text: String, _ s: Tagged, from: Int, to: Int, inserted: String, kind: String, message: String, rule: String
+    ) -> WritingSuggestion {
+        let k = rules.kind(kind)
+        let edit = WritingEdits.build(s.tokens, floor: s.sentence.first, from: from, to: to, inserted: inserted)
+        let original = text.utf16Slice(edit.start, edit.end)
+        let values = [
+            "original": original.trimmingCharacters(in: .whitespaces),
+            "replacement": edit.replacement.trimmingCharacters(in: .whitespaces),
+        ]
+        return WritingSuggestion(
+            start: edit.start, end: edit.end, original: original,
+            replacement: edit.replacement, markStart: edit.markStart, markEnd: edit.markEnd,
+            kind: k.id, category: k.category, title: k.title,
+            message: WritingEdits.format(message, values), mechanical: k.mechanical, source: .rule, rule: rule
+        )
     }
 
     // MARK: - The base form after a modal or "to"
@@ -193,6 +339,8 @@ struct WritingAgreement: Sendable {
     private func toSingular(_ s: Tagged, _ v: Int) -> String? {
         let key = s.key(v)
         if let form = Self.singularOf[key] { return form }
+        // "She lay on the couch": also the past of "lie", so maybe no present at all.
+        if rules.classes["past_too"]?.contains(key) == true { return nil }
         guard s.tag(v) == "VBP", isVerbBase(key) else { return nil }
         return rules.verbs.third(key)
     }
@@ -524,6 +672,7 @@ struct WritingAgreement: Sendable {
     ]
     private static let perfectAuxiliaries: Set<String> = ["have", "has"]
     private static let finiteTags: Set<String> = ["VBD", "VBP", "VBZ", "MD"]
+    private static let predicateTags: Set<String> = ["VBN", "VBD", "JJ"]
     private static let hypotheticalForms: Set<String> = ["were", "weren't"]
     private static let hypotheticalCues: Set<String> = [
         "if", "wish", "wished", "wishes", "though", "suppose", "supposing", "imagine", "rather", "unless",
@@ -544,4 +693,41 @@ struct WritingAgreement: Sendable {
     ]
     private static let phraseEndTags: Set<String> = ["NN", "NNS", "NNP", "NNPS", "RB", "RP", "CD", "JJ", "VBN"]
     private static let beforeThen: Set<String> = ["by", "until", "till", "since", "from", "before", "after", "around"]
+
+    // A question's opening.
+    private static let doHelpers: Set<String> = ["do", "does", "did"]
+    private static let beHelpers: Set<String> = ["is", "are", "was", "were", "am"]
+    private static let questionHelpers: Set<String> = doHelpers.union(beHelpers).union([
+        "can", "could", "will", "would", "should", "shall", "may", "might", "must", "have", "has",
+    ])
+    private static let allHelpers: Set<String> = questionHelpers.union(["had"])
+    private static let questionPronouns: Set<String> = ["i", "you", "he", "she", "we", "they", "it"]
+    private static let questionDeterminers: Set<String> = [
+        "the", "this", "that", "these", "those", "my", "your", "his", "her", "our", "their",
+    ]
+    private static let questionWords: Set<String> = ["what", "where", "when", "why", "who", "how", "which", "whose"]
+    /// Question words that may take a word before the helper: "What time is", "How much is".
+    private static let wideQuestionWords: Set<String> = ["what", "which", "whose", "how"]
+
+    // Two sentences run together.
+    private static let rightSubjects: Set<String> = ["i", "you", "he", "she", "we", "they", "it"]
+    private static let contractedClauses: Set<String> = [
+        "i'm", "i've", "i'll", "i'd", "you're", "you've", "you'll", "he's", "she's", "it's", "we're", "we've",
+        "we'll", "they're", "they've", "they'll", "that's", "there's", "let's",
+    ]
+    private static let clauseOpeners: Set<String> = contractedClauses.union(questionDeterminers)
+    /// "I think, …", "I mean, …": a clause that only leads into the next.
+    private static let leadInVerbs: Set<String> = [
+        "think", "guess", "know", "mean", "see", "bet", "suppose", "hope", "swear", "promise", "believe", "agree", "wish",
+    ]
+    private static let reportingVerbs: Set<String> = ["said", "says", "say", "asked", "replied", "told", "thought", "wrote", "added"]
+    /// "… I think", "… I guess": an aside, not a sentence of its own.
+    private static let asideVerbs: Set<String> = [
+        "think", "guess", "mean", "suppose", "bet", "know", "believe", "hope", "promise", "swear",
+    ]
+    private static let joiningWords: Set<String> = [
+        "because", "cause", "if", "when", "whenever", "while", "although", "though", "since", "unless", "until",
+        "till", "as", "whereas", "after", "before", "once", "so", "that", "which", "who", "where", "and", "but", "or",
+    ]
+    private static let replyWords: Set<String> = ["right", "wrong", "true", "fine", "okay", "ok", "sure", "correct", "fair"]
 }

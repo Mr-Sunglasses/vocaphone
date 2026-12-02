@@ -3230,11 +3230,11 @@
     "original": ".",
     "kind": "punctuation",
     "start": 19,
-    "rule": null,
+    "rule": "question-mark",
     "mechanical": true,
     "end": 20,
     "label": ". → ?",
-    "source": "model",
+    "source": "rule",
     "category": "correctness",
     "message": "This reads like a question, so end it with a question mark.",
     "replacement": "?",
@@ -3263,11 +3263,11 @@
     "original": "Her",
     "kind": "pronoun",
     "start": 0,
-    "rule": null,
+    "rule": "him-and-i-past",
     "mechanical": false,
     "end": 3,
     "label": "Her → She",
-    "source": "model",
+    "source": "rule",
     "category": "correctness",
     "message": "Use the subject form \u201cShe\u201d here.",
     "replacement": "She",
@@ -6158,12 +6158,12 @@
     1,
     1,
     2,
-    100,
+    91,
     84
    ],
    "tones": [],
    "name": "a word the model adds beside a capital stays",
-   "model": {"i going home": "I am going home"},
+   "model": {"i happy here": "I am happy here"},
    "suggestions": [
     {
      "original": "i",
@@ -6201,7 +6201,7 @@
     }
    ],
    "modelPending": false,
-   "text": "i going home"
+   "text": "i happy here"
   },
   {
    "stats": [
@@ -7252,10 +7252,10 @@
    "text": "I go."
   },
   {
-   "expected": "I am going to the store.",
+   "expected": "Sam is going to the store.",
    "name": "a helper verb added",
-   "model": {"I going to the store.": "I am going to the store."},
-   "text": "I going to the store."
+   "model": {"Sam going to the store.": "Sam is going to the store."},
+   "text": "Sam going to the store."
   },
   {
    "expected": "Hi Sam, how are you?",
@@ -7287,6 +7287,1188 @@
    "expected": "I didn't go there because he doesn't know",
    "name": "accepting everything leaves one fix per word",
    "text": "I didnt went there because he dont know"
+  },
+  {
+   "expected": "Where are you going?",
+   "name": "word order in a question",
+   "options": {"categories": ["correctness"]},
+   "text": "Where you are going?"
+  },
+  {
+   "expected": "Do you know where the station is?",
+   "name": "word order in a reported question",
+   "options": {"categories": ["correctness"]},
+   "text": "Do you know where is the station?"
+  },
+  {
+   "expected": "He always drives fast.",
+   "name": "an adverb of frequency before the verb",
+   "options": {"categories": ["correctness"]},
+   "text": "He drives always fast."
+  },
+  {
+   "expected": "We went to Paris and I loved it.",
+   "name": "and I starting a clause is left alone",
+   "options": {"categories": ["correctness"]},
+   "text": "We went to Paris and I loved it."
+  },
+  {
+   "expected": "How many books do you have?",
+   "name": "much with a count noun",
+   "options": {"categories": ["correctness"]},
+   "text": "How much books do you have?"
+  },
+  {
+   "expected": "There was much traffic today.",
+   "name": "many with a mass noun",
+   "options": {"categories": ["correctness"]},
+   "text": "There was many traffic today."
+  },
+  {
+   "expected": "The cats are sleeping.",
+   "name": "a plural typed with an apostrophe",
+   "options": {"categories": ["correctness"]},
+   "text": "The cat's are sleeping."
+  },
+  {
+   "expected": "Can you help me?",
+   "name": "a question ending in a full stop",
+   "options": {"categories": ["correctness"]},
+   "text": "Can you help me."
+  },
+  {
+   "expected": "Do it now.",
+   "name": "an order is not a question",
+   "options": {"categories": ["correctness"]},
+   "text": "Do it now."
+  },
+  {
+   "expected": "It was late. We went home.",
+   "name": "a comma splice",
+   "options": {"categories": ["correctness"]},
+   "text": "It was late, we went home."
+  },
+  {
+   "expected": "I know, I know.",
+   "name": "a repeated clause is not a splice",
+   "options": {"categories": ["correctness"]},
+   "text": "I know, I know."
+  },
+  {
+   "expected": "It was so cold I left.",
+   "name": "so before the adjective joins the clauses",
+   "options": {"categories": ["correctness"]},
+   "text": "It was so cold I left."
+  },
+  {
+   "expected": "Thanks, see you later.",
+   "name": "a space before a comma",
+   "options": {"categories": ["correctness"]},
+   "text": "Thanks , see you later."
+  },
+  {
+   "expected": "I didn't say no to him.",
+   "name": "say no is no double negative",
+   "options": {"categories": ["correctness"]},
+   "text": "I didn't say no to him."
+  },
+  {
+   "expected": "She lay on the couch all afternoon.",
+   "name": "lay can be the past of lie",
+   "options": {"categories": ["correctness"]},
+   "text": "She lay on the couch all afternoon."
+  },
+  {
+   "expected": "What matters is that you tried.",
+   "name": "a question word that starts a statement",
+   "options": {"categories": ["correctness"]},
+   "text": "What matters is that you tried."
+  },
+  {
+   "expected": "My friends book tickets online.",
+   "name": "a plural before a noun that is also a verb",
+   "options": {"categories": ["correctness"]},
+   "text": "My friends book tickets online."
+  },
+  {
+   "expected": "We spoke to John and I later called Mary.",
+   "name": "a time word that starts the next clause after “and I”",
+   "options": {"categories": ["correctness"]},
+   "text": "We spoke to John and I later called Mary."
+  },
+  {
+   "expected": "I called my sister and I later went home.",
+   "name": "a time word after “my sister and I” that starts a clause",
+   "options": {"categories": ["correctness"]},
+   "text": "I called my sister and I later went home."
+  },
+  {
+   "expected": "Are John and I going together?",
+   "name": "a joined subject before a verb in -ing",
+   "options": {"categories": ["correctness"]},
+   "text": "Are John and I going together?"
+  },
+  {
+   "expected": "What is left belongs to you.",
+   "name": "a question word before a statement's own verb",
+   "options": {"categories": ["correctness"]},
+   "text": "What is left belongs to you."
+  },
+  {
+   "expected": "I've realized now she's working.",
+   "name": "a verb that takes the next clause as its object",
+   "options": {"categories": ["correctness"]},
+   "text": "I've realized now she's working."
+  },
+  {
+   "expected": "She was born at 32 weeks.",
+   "name": "a number after “born at” that is not a year",
+   "options": {"categories": ["correctness"]},
+   "text": "She was born at 32 weeks."
+  },
+  {
+   "expected": "I am student teaching this year.",
+   "name": "a job word used before another noun",
+   "options": {"categories": ["correctness"]},
+   "text": "I am student teaching this year."
+  },
+  {
+   "expected": "She was born in 1990.",
+   "name": "a year after “born in”",
+   "options": {"categories": ["correctness"]},
+   "text": "She was born in 1990."
+  },
+  {
+   "expected": "You're number one.",
+   "name": "left alone: You're number one.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're number one."
+  },
+  {
+   "expected": "You're number one in my book.",
+   "name": "left alone: You're number one in my book.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're number one in my book."
+  },
+  {
+   "expected": "You're team captain now.",
+   "name": "left alone: You're team captain now.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're team captain now."
+  },
+  {
+   "expected": "You're money, baby.",
+   "name": "left alone: You're money, baby.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're money, baby."
+  },
+  {
+   "expected": "You're dinner if you get caught.",
+   "name": "left alone: You're dinner if you get caught.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're dinner if you get caught."
+  },
+  {
+   "expected": "You're party to this agreement.",
+   "name": "left alone: You're party to this agreement.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're party to this agreement."
+  },
+  {
+   "expected": "You're voice of reason here.",
+   "name": "left alone: You're voice of reason here.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're voice of reason here."
+  },
+  {
+   "expected": "You're name-dropping again.",
+   "name": "left alone: You're name-dropping again.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're name-dropping again."
+  },
+  {
+   "expected": "Your car is outside.",
+   "name": "left alone: Your car is outside.",
+   "options": {"categories": ["correctness"]},
+   "text": "Your car is outside."
+  },
+  {
+   "expected": "May you have a wonderful birthday.",
+   "name": "left alone: May you have a wonderful birthday.",
+   "options": {"categories": ["correctness"]},
+   "text": "May you have a wonderful birthday."
+  },
+  {
+   "expected": "May you both be very happy.",
+   "name": "left alone: May you both be very happy.",
+   "options": {"categories": ["correctness"]},
+   "text": "May you both be very happy."
+  },
+  {
+   "expected": "May he rest in peace.",
+   "name": "left alone: May he rest in peace.",
+   "options": {"categories": ["correctness"]},
+   "text": "May he rest in peace."
+  },
+  {
+   "expected": "May they never forget this day.",
+   "name": "left alone: May they never forget this day.",
+   "options": {"categories": ["correctness"]},
+   "text": "May they never forget this day."
+  },
+  {
+   "expected": "May I ask a question?",
+   "name": "left alone: May I ask a question?",
+   "options": {"categories": ["correctness"]},
+   "text": "May I ask a question?"
+  },
+  {
+   "expected": "Was I glad to see you!",
+   "name": "left alone: Was I glad to see you!",
+   "options": {"categories": ["correctness"]},
+   "text": "Was I glad to see you!"
+  },
+  {
+   "expected": "How about that.",
+   "name": "left alone: How about that.",
+   "options": {"categories": ["correctness"]},
+   "text": "How about that."
+  },
+  {
+   "expected": "What a day it has been.",
+   "name": "left alone: What a day it has been.",
+   "options": {"categories": ["correctness"]},
+   "text": "What a day it has been."
+  },
+  {
+   "expected": "What is done is done.",
+   "name": "left alone: What is done is done.",
+   "options": {"categories": ["correctness"]},
+   "text": "What is done is done."
+  },
+  {
+   "expected": "What was left was given away.",
+   "name": "left alone: What was left was given away.",
+   "options": {"categories": ["correctness"]},
+   "text": "What was left was given away."
+  },
+  {
+   "expected": "Who is to blame is not clear.",
+   "name": "left alone: Who is to blame is not clear.",
+   "options": {"categories": ["correctness"]},
+   "text": "Who is to blame is not clear."
+  },
+  {
+   "expected": "Me and you against the world.",
+   "name": "left alone: Me and you against the world.",
+   "options": {"categories": ["correctness"]},
+   "text": "Me and you against the world."
+  },
+  {
+   "expected": "Me and you, always.",
+   "name": "left alone: Me and you, always.",
+   "options": {"categories": ["correctness"]},
+   "text": "Me and you, always."
+  },
+  {
+   "expected": "Me and my big mouth.",
+   "name": "left alone: Me and my big mouth.",
+   "options": {"categories": ["correctness"]},
+   "text": "Me and my big mouth."
+  },
+  {
+   "expected": "Me and my shadow.",
+   "name": "left alone: Me and my shadow.",
+   "options": {"categories": ["correctness"]},
+   "text": "Me and my shadow."
+  },
+  {
+   "expected": "John and me? Never.",
+   "name": "left alone: John and me? Never.",
+   "options": {"categories": ["correctness"]},
+   "text": "John and me? Never."
+  },
+  {
+   "expected": "It was a great day for John and me.",
+   "name": "left alone: It was a great day for John and me.",
+   "options": {"categories": ["correctness"]},
+   "text": "It was a great day for John and me."
+  },
+  {
+   "expected": "Between you and me, it was awful.",
+   "name": "left alone: Between you and me, it was awful.",
+   "options": {"categories": ["correctness"]},
+   "text": "Between you and me, it was awful."
+  },
+  {
+   "expected": "Call Mom and I will pick you up.",
+   "name": "left alone: Call Mom and I will pick you up.",
+   "options": {"categories": ["correctness"]},
+   "text": "Call Mom and I will pick you up."
+  },
+  {
+   "expected": "I spoke to Sarah and I think she agrees.",
+   "name": "left alone: I spoke to Sarah and I think she agrees.",
+   "options": {"categories": ["correctness"]},
+   "text": "I spoke to Sarah and I think she agrees."
+  },
+  {
+   "expected": "I waited for Tom and I left at six.",
+   "name": "left alone: I waited for Tom and I left at six.",
+   "options": {"categories": ["correctness"]},
+   "text": "I waited for Tom and I left at six."
+  },
+  {
+   "expected": "Tell John and I will explain.",
+   "name": "left alone: Tell John and I will explain.",
+   "options": {"categories": ["correctness"]},
+   "text": "Tell John and I will explain."
+  },
+  {
+   "expected": "US citizens need a visa.",
+   "name": "left alone: US citizens need a visa.",
+   "options": {"categories": ["correctness"]},
+   "text": "US citizens need a visa."
+  },
+  {
+   "expected": "US troops arrived today.",
+   "name": "left alone: US troops arrived today.",
+   "options": {"categories": ["correctness"]},
+   "text": "US troops arrived today."
+  },
+  {
+   "expected": "My parents garden every weekend.",
+   "name": "left alone: My parents garden every weekend.",
+   "options": {"categories": ["correctness"]},
+   "text": "My parents garden every weekend."
+  },
+  {
+   "expected": "My friends bike to work.",
+   "name": "left alone: My friends bike to work.",
+   "options": {"categories": ["correctness"]},
+   "text": "My friends bike to work."
+  },
+  {
+   "expected": "My sisters mother me too much.",
+   "name": "left alone: My sisters mother me too much.",
+   "options": {"categories": ["correctness"]},
+   "text": "My sisters mother me too much."
+  },
+  {
+   "expected": "My friends kid around a lot.",
+   "name": "left alone: My friends kid around a lot.",
+   "options": {"categories": ["correctness"]},
+   "text": "My friends kid around a lot."
+  },
+  {
+   "expected": "My friends phone me every day.",
+   "name": "left alone: My friends phone me every day.",
+   "options": {"categories": ["correctness"]},
+   "text": "My friends phone me every day."
+  },
+  {
+   "expected": "My kids name their toys.",
+   "name": "left alone: My kids name their toys.",
+   "options": {"categories": ["correctness"]},
+   "text": "My kids name their toys."
+  },
+  {
+   "expected": "My parents house guests every summer.",
+   "name": "left alone: My parents house guests every summer.",
+   "options": {"categories": ["correctness"]},
+   "text": "My parents house guests every summer."
+  },
+  {
+   "expected": "The cats name each other, I swear.",
+   "name": "left alone: The cats name each other, I swear.",
+   "options": {"categories": ["correctness"]},
+   "text": "The cats name each other, I swear."
+  },
+  {
+   "expected": "The students book their own rooms.",
+   "name": "left alone: The students book their own rooms.",
+   "options": {"categories": ["correctness"]},
+   "text": "The students book their own rooms."
+  },
+  {
+   "expected": "My friends car pool to work.",
+   "name": "left alone: My friends car pool to work.",
+   "options": {"categories": ["correctness"]},
+   "text": "My friends car pool to work."
+  },
+  {
+   "expected": "One cat's tail was longer than the other's.",
+   "name": "left alone: One cat's tail was longer than the other's.",
+   "options": {"categories": ["correctness"]},
+   "text": "One cat's tail was longer than the other's."
+  },
+  {
+   "expected": "Two cats' toys were missing.",
+   "name": "left alone: Two cats' toys were missing.",
+   "options": {"categories": ["correctness"]},
+   "text": "Two cats' toys were missing."
+  },
+  {
+   "expected": "The parents' evening is on Friday.",
+   "name": "left alone: The parents' evening is on Friday.",
+   "options": {"categories": ["correctness"]},
+   "text": "The parents' evening is on Friday."
+  },
+  {
+   "expected": "Let's go.",
+   "name": "left alone: Let's go.",
+   "options": {"categories": ["correctness"]},
+   "text": "Let's go."
+  },
+  {
+   "expected": "What's she doing?",
+   "name": "left alone: What's she doing?",
+   "options": {"categories": ["correctness"]},
+   "text": "What's she doing?"
+  },
+  {
+   "expected": "How's he doing these days?",
+   "name": "left alone: How's he doing these days?",
+   "options": {"categories": ["correctness"]},
+   "text": "How's he doing these days?"
+  },
+  {
+   "expected": "Where's she going?",
+   "name": "left alone: Where's she going?",
+   "options": {"categories": ["correctness"]},
+   "text": "Where's she going?"
+  },
+  {
+   "expected": "Who's he dating now?",
+   "name": "left alone: Who's he dating now?",
+   "options": {"categories": ["correctness"]},
+   "text": "Who's he dating now?"
+  },
+  {
+   "expected": "Where's she been?",
+   "name": "left alone: Where's she been?",
+   "options": {"categories": ["correctness"]},
+   "text": "Where's she been?"
+  },
+  {
+   "expected": "Why's he not here?",
+   "name": "left alone: Why's he not here?",
+   "options": {"categories": ["correctness"]},
+   "text": "Why's he not here?"
+  },
+  {
+   "expected": "Is my phone not working?",
+   "name": "left alone: Is my phone not working?",
+   "options": {"categories": ["correctness"]},
+   "text": "Is my phone not working?"
+  },
+  {
+   "expected": "Why's my laptop not working?",
+   "name": "left alone: Why's my laptop not working?",
+   "options": {"categories": ["correctness"]},
+   "text": "Why's my laptop not working?"
+  },
+  {
+   "expected": "Is he going?",
+   "name": "left alone: Is he going?",
+   "options": {"categories": ["correctness"]},
+   "text": "Is he going?"
+  },
+  {
+   "expected": "Are they coming?",
+   "name": "left alone: Are they coming?",
+   "options": {"categories": ["correctness"]},
+   "text": "Are they coming?"
+  },
+  {
+   "expected": "He's going home.",
+   "name": "left alone: He's going home.",
+   "options": {"categories": ["correctness"]},
+   "text": "He's going home."
+  },
+  {
+   "expected": "She a doctor? No way.",
+   "name": "left alone: She a doctor? No way.",
+   "options": {"categories": ["correctness"]},
+   "text": "She a doctor? No way."
+  },
+  {
+   "expected": "We need more cleaner today.",
+   "name": "left alone: We need more cleaner today.",
+   "options": {"categories": ["correctness"]},
+   "text": "We need more cleaner today."
+  },
+  {
+   "expected": "We met one more stranger today.",
+   "name": "left alone: We met one more stranger today.",
+   "options": {"categories": ["correctness"]},
+   "text": "We met one more stranger today."
+  },
+  {
+   "expected": "He's a real do-gooder.",
+   "name": "left alone: He's a real do-gooder.",
+   "options": {"categories": ["correctness"]},
+   "text": "He's a real do-gooder."
+  },
+  {
+   "expected": "She is president of the club.",
+   "name": "left alone: She is president of the club.",
+   "options": {"categories": ["correctness"]},
+   "text": "She is president of the club."
+  },
+  {
+   "expected": "He was captain of the team.",
+   "name": "left alone: He was captain of the team.",
+   "options": {"categories": ["correctness"]},
+   "text": "He was captain of the team."
+  },
+  {
+   "expected": "She is head of marketing.",
+   "name": "left alone: She is head of marketing.",
+   "options": {"categories": ["correctness"]},
+   "text": "She is head of marketing."
+  },
+  {
+   "expected": "He is teacher and mentor to many.",
+   "name": "left alone: He is teacher and mentor to many.",
+   "options": {"categories": ["correctness"]},
+   "text": "He is teacher and mentor to many."
+  },
+  {
+   "expected": "This is best practice.",
+   "name": "left alone: This is best practice.",
+   "options": {"categories": ["correctness"]},
+   "text": "This is best practice."
+  },
+  {
+   "expected": "That is worst case.",
+   "name": "left alone: That is worst case.",
+   "options": {"categories": ["correctness"]},
+   "text": "That is worst case."
+  },
+  {
+   "expected": "We have an open door policy.",
+   "name": "left alone: We have an open door policy.",
+   "options": {"categories": ["correctness"]},
+   "text": "We have an open door policy."
+  },
+  {
+   "expected": "Please keep door closed.",
+   "name": "left alone: Please keep door closed.",
+   "options": {"categories": ["correctness"]},
+   "text": "Please keep door closed."
+  },
+  {
+   "expected": "There is enough good food for everyone.",
+   "name": "left alone: There is enough good food for everyone.",
+   "options": {"categories": ["correctness"]},
+   "text": "There is enough good food for everyone."
+  },
+  {
+   "expected": "I like it very much.",
+   "name": "left alone: I like it very much.",
+   "options": {"categories": ["correctness"]},
+   "text": "I like it very much."
+  },
+  {
+   "expected": "I have enough time.",
+   "name": "left alone: I have enough time.",
+   "options": {"categories": ["correctness"]},
+   "text": "I have enough time."
+  },
+  {
+   "expected": "It's not nothing.",
+   "name": "left alone: It's not nothing.",
+   "options": {"categories": ["correctness"]},
+   "text": "It's not nothing."
+  },
+  {
+   "expected": "That isn't nothing.",
+   "name": "left alone: That isn't nothing.",
+   "options": {"categories": ["correctness"]},
+   "text": "That isn't nothing."
+  },
+  {
+   "expected": "You can't get something for nothing.",
+   "name": "left alone: You can't get something for nothing.",
+   "options": {"categories": ["correctness"]},
+   "text": "You can't get something for nothing."
+  },
+  {
+   "expected": "I won't take no for an answer.",
+   "name": "left alone: I won't take no for an answer.",
+   "options": {"categories": ["correctness"]},
+   "text": "I won't take no for an answer."
+  },
+  {
+   "expected": "I can't not go.",
+   "name": "left alone: I can't not go.",
+   "options": {"categories": ["correctness"]},
+   "text": "I can't not go."
+  },
+  {
+   "expected": "I'd love you to.",
+   "name": "left alone: I'd love you to.",
+   "options": {"categories": ["correctness"]},
+   "text": "I'd love you to."
+  },
+  {
+   "expected": "We'd love you to.",
+   "name": "left alone: We'd love you to.",
+   "options": {"categories": ["correctness"]},
+   "text": "We'd love you to."
+  },
+  {
+   "expected": "Thank you to everyone who came.",
+   "name": "left alone: Thank you to everyone who came.",
+   "options": {"categories": ["correctness"]},
+   "text": "Thank you to everyone who came."
+  },
+  {
+   "expected": "I am to close the shop tonight.",
+   "name": "left alone: I am to close the shop tonight.",
+   "options": {"categories": ["correctness"]},
+   "text": "I am to close the shop tonight."
+  },
+  {
+   "expected": "You are to clean your room.",
+   "name": "left alone: You are to clean your room.",
+   "options": {"categories": ["correctness"]},
+   "text": "You are to clean your room."
+  },
+  {
+   "expected": "It is to young people that we owe this.",
+   "name": "left alone: It is to young people that we owe this.",
+   "options": {"categories": ["correctness"]},
+   "text": "It is to young people that we owe this."
+  },
+  {
+   "expected": "He's next to me.",
+   "name": "left alone: He's next to me.",
+   "options": {"categories": ["correctness"]},
+   "text": "He's next to me."
+  },
+  {
+   "expected": "I know weather there can be harsh.",
+   "name": "left alone: I know weather there can be harsh.",
+   "options": {"categories": ["correctness"]},
+   "text": "I know weather there can be harsh."
+  },
+  {
+   "expected": "I know weather this time of year is cold.",
+   "name": "left alone: I know weather this time of year is cold.",
+   "options": {"categories": ["correctness"]},
+   "text": "I know weather this time of year is cold."
+  },
+  {
+   "expected": "I wonder whether it will rain.",
+   "name": "left alone: I wonder whether it will rain.",
+   "options": {"categories": ["correctness"]},
+   "text": "I wonder whether it will rain."
+  },
+  {
+   "expected": "Can loose tea be stored for long?",
+   "name": "left alone: Can loose tea be stored for long?",
+   "options": {"categories": ["correctness"]},
+   "text": "Can loose tea be stored for long?"
+  },
+  {
+   "expected": "The dog will get loose.",
+   "name": "left alone: The dog will get loose.",
+   "options": {"categories": ["correctness"]},
+   "text": "The dog will get loose."
+  },
+  {
+   "expected": "The screw could come loose.",
+   "name": "left alone: The screw could come loose.",
+   "options": {"categories": ["correctness"]},
+   "text": "The screw could come loose."
+  },
+  {
+   "expected": "This won't effect any real change.",
+   "name": "left alone: This won't effect any real change.",
+   "options": {"categories": ["correctness"]},
+   "text": "This won't effect any real change."
+  },
+  {
+   "expected": "The new law will effect change.",
+   "name": "left alone: The new law will effect change.",
+   "options": {"categories": ["correctness"]},
+   "text": "The new law will effect change."
+  },
+  {
+   "expected": "Wait your turn.",
+   "name": "left alone: Wait your turn.",
+   "options": {"categories": ["correctness"]},
+   "text": "Wait your turn."
+  },
+  {
+   "expected": "Wait a minute.",
+   "name": "left alone: Wait a minute.",
+   "options": {"categories": ["correctness"]},
+   "text": "Wait a minute."
+  },
+  {
+   "expected": "Wait it out.",
+   "name": "left alone: Wait it out.",
+   "options": {"categories": ["correctness"]},
+   "text": "Wait it out."
+  },
+  {
+   "expected": "Wait for me.",
+   "name": "left alone: Wait for me.",
+   "options": {"categories": ["correctness"]},
+   "text": "Wait for me."
+  },
+  {
+   "expected": "I'll wait for you outside.",
+   "name": "left alone: I'll wait for you outside.",
+   "options": {"categories": ["correctness"]},
+   "text": "I'll wait for you outside."
+  },
+  {
+   "expected": "He stood there phone in hand.",
+   "name": "left alone: He stood there phone in hand.",
+   "options": {"categories": ["correctness"]},
+   "text": "He stood there phone in hand."
+  },
+  {
+   "expected": "She sat there coffee in hand.",
+   "name": "left alone: She sat there coffee in hand.",
+   "options": {"categories": ["correctness"]},
+   "text": "She sat there coffee in hand."
+  },
+  {
+   "expected": "I lived there years ago.",
+   "name": "left alone: I lived there years ago.",
+   "options": {"categories": ["correctness"]},
+   "text": "I lived there years ago."
+  },
+  {
+   "expected": "They walked past the shop.",
+   "name": "left alone: They walked past the shop.",
+   "options": {"categories": ["correctness"]},
+   "text": "They walked past the shop."
+  },
+  {
+   "expected": "I'm going to, by the way.",
+   "name": "left alone: I'm going to, by the way.",
+   "options": {"categories": ["correctness"]},
+   "text": "I'm going to, by the way."
+  },
+  {
+   "expected": "How much money do you need?",
+   "name": "left alone: How much money do you need?",
+   "options": {"categories": ["correctness"]},
+   "text": "How much money do you need?"
+  },
+  {
+   "expected": "So much fun!",
+   "name": "left alone: So much fun!",
+   "options": {"categories": ["correctness"]},
+   "text": "So much fun!"
+  },
+  {
+   "expected": "Too many cooks spoil the broth.",
+   "name": "left alone: Too many cooks spoil the broth.",
+   "options": {"categories": ["correctness"]},
+   "text": "Too many cooks spoil the broth."
+  },
+  {
+   "expected": "Many thanks for your help.",
+   "name": "left alone: Many thanks for your help.",
+   "options": {"categories": ["correctness"]},
+   "text": "Many thanks for your help."
+  },
+  {
+   "expected": "We had many coffees.",
+   "name": "left alone: We had many coffees.",
+   "options": {"categories": ["correctness"]},
+   "text": "We had many coffees."
+  },
+  {
+   "expected": "A few coffee shops are open.",
+   "name": "left alone: A few coffee shops are open.",
+   "options": {"categories": ["correctness"]},
+   "text": "A few coffee shops are open."
+  },
+  {
+   "expected": "Many fish live here.",
+   "name": "left alone: Many fish live here.",
+   "options": {"categories": ["correctness"]},
+   "text": "Many fish live here."
+  },
+  {
+   "expected": "A few fish swam by.",
+   "name": "left alone: A few fish swam by.",
+   "options": {"categories": ["correctness"]},
+   "text": "A few fish swam by."
+  },
+  {
+   "expected": "He entered in the competition.",
+   "name": "left alone: He entered in the competition.",
+   "options": {"categories": ["correctness"]},
+   "text": "He entered in the competition."
+  },
+  {
+   "expected": "I can't reach the top shelf.",
+   "name": "left alone: I can't reach the top shelf.",
+   "options": {"categories": ["correctness"]},
+   "text": "I can't reach the top shelf."
+  },
+  {
+   "expected": "Congratulations to you both.",
+   "name": "left alone: Congratulations to you both.",
+   "options": {"categories": ["correctness"]},
+   "text": "Congratulations to you both."
+  },
+  {
+   "expected": "I'm angry on behalf of my friend.",
+   "name": "left alone: I'm angry on behalf of my friend.",
+   "options": {"categories": ["correctness"]},
+   "text": "I'm angry on behalf of my friend."
+  },
+  {
+   "expected": "Born at home, she was the youngest.",
+   "name": "left alone: Born at home, she was the youngest.",
+   "options": {"categories": ["correctness"]},
+   "text": "Born at home, she was the youngest."
+  },
+  {
+   "expected": "She was born at home.",
+   "name": "left alone: She was born at home.",
+   "options": {"categories": ["correctness"]},
+   "text": "She was born at home."
+  },
+  {
+   "expected": "He was born at noon.",
+   "name": "left alone: He was born at noon.",
+   "options": {"categories": ["correctness"]},
+   "text": "He was born at noon."
+  },
+  {
+   "expected": "She was born at 7.",
+   "name": "left alone: She was born at 7.",
+   "options": {"categories": ["correctness"]},
+   "text": "She was born at 7."
+  },
+  {
+   "expected": "He drives fast always.",
+   "name": "left alone: He drives fast always.",
+   "options": {"categories": ["correctness"]},
+   "text": "He drives fast always."
+  },
+  {
+   "expected": "I have never seen it.",
+   "name": "left alone: I have never seen it.",
+   "options": {"categories": ["correctness"]},
+   "text": "I have never seen it."
+  },
+  {
+   "expected": "I never have time.",
+   "name": "left alone: I never have time.",
+   "options": {"categories": ["correctness"]},
+   "text": "I never have time."
+  },
+  {
+   "expected": "He always drives fast.",
+   "name": "left alone: He always drives fast.",
+   "options": {"categories": ["correctness"]},
+   "text": "He always drives fast."
+  },
+  {
+   "expected": "She speaks English well.",
+   "name": "left alone: She speaks English well.",
+   "options": {"categories": ["correctness"]},
+   "text": "She speaks English well."
+  },
+  {
+   "expected": "We often go there.",
+   "name": "left alone: We often go there.",
+   "options": {"categories": ["correctness"]},
+   "text": "We often go there."
+  },
+  {
+   "expected": "Where are you going?",
+   "name": "left alone: Where are you going?",
+   "options": {"categories": ["correctness"]},
+   "text": "Where are you going?"
+  },
+  {
+   "expected": "Do you know where the station is?",
+   "name": "left alone: Do you know where the station is?",
+   "options": {"categories": ["correctness"]},
+   "text": "Do you know where the station is?"
+  },
+  {
+   "expected": "I wonder where he is.",
+   "name": "left alone: I wonder where he is.",
+   "options": {"categories": ["correctness"]},
+   "text": "I wonder where he is."
+  },
+  {
+   "expected": "What time is it?",
+   "name": "left alone: What time is it?",
+   "options": {"categories": ["correctness"]},
+   "text": "What time is it?"
+  },
+  {
+   "expected": "Why are you late?",
+   "name": "left alone: Why are you late?",
+   "options": {"categories": ["correctness"]},
+   "text": "Why are you late?"
+  },
+  {
+   "expected": "I don't know what you mean.",
+   "name": "left alone: I don't know what you mean.",
+   "options": {"categories": ["correctness"]},
+   "text": "I don't know what you mean."
+  },
+  {
+   "expected": "Him? He's fine.",
+   "name": "left alone: Him? He's fine.",
+   "options": {"categories": ["correctness"]},
+   "text": "Him? He's fine."
+  },
+  {
+   "expected": "Her and her big ideas!",
+   "name": "left alone: Her and her big ideas!",
+   "options": {"categories": ["correctness"]},
+   "text": "Her and her big ideas!"
+  },
+  {
+   "expected": "Them and their excuses.",
+   "name": "left alone: Them and their excuses.",
+   "options": {"categories": ["correctness"]},
+   "text": "Them and their excuses."
+  },
+  {
+   "expected": "It's me.",
+   "name": "left alone: It's me.",
+   "options": {"categories": ["correctness"]},
+   "text": "It's me."
+  },
+  {
+   "expected": "It was him.",
+   "name": "left alone: It was him.",
+   "options": {"categories": ["correctness"]},
+   "text": "It was him."
+  },
+  {
+   "expected": "Who did it? Me.",
+   "name": "left alone: Who did it? Me.",
+   "options": {"categories": ["correctness"]},
+   "text": "Who did it? Me."
+  },
+  {
+   "expected": "Us? Never.",
+   "name": "left alone: Us? Never.",
+   "options": {"categories": ["correctness"]},
+   "text": "Us? Never."
+  },
+  {
+   "expected": "Thank you very much.",
+   "name": "left alone: Thank you very much.",
+   "options": {"categories": ["correctness"]},
+   "text": "Thank you very much."
+  },
+  {
+   "expected": "The best is yet to come.",
+   "name": "left alone: The best is yet to come.",
+   "options": {"categories": ["correctness"]},
+   "text": "The best is yet to come."
+  },
+  {
+   "expected": "He is the best.",
+   "name": "left alone: He is the best.",
+   "options": {"categories": ["correctness"]},
+   "text": "He is the best."
+  },
+  {
+   "expected": "That's the most fun I've had.",
+   "name": "left alone: That's the most fun I've had.",
+   "options": {"categories": ["correctness"]},
+   "text": "That's the most fun I've had."
+  },
+  {
+   "expected": "It was more fun than I thought.",
+   "name": "left alone: It was more fun than I thought.",
+   "options": {"categories": ["correctness"]},
+   "text": "It was more fun than I thought."
+  },
+  {
+   "expected": "Much more likely.",
+   "name": "left alone: Much more likely.",
+   "options": {"categories": ["correctness"]},
+   "text": "Much more likely."
+  },
+  {
+   "expected": "Better late than never.",
+   "name": "left alone: Better late than never.",
+   "options": {"categories": ["correctness"]},
+   "text": "Better late than never."
+  },
+  {
+   "expected": "Less than ten people came.",
+   "name": "left alone: Less than ten people came.",
+   "options": {"categories": ["correctness"]},
+   "text": "Less than ten people came."
+  },
+  {
+   "expected": "Fewer people came than expected.",
+   "name": "left alone: Fewer people came than expected.",
+   "options": {"categories": ["correctness"]},
+   "text": "Fewer people came than expected."
+  },
+  {
+   "expected": "I'm sure I can.",
+   "name": "left alone: I'm sure I can.",
+   "options": {"categories": ["correctness"]},
+   "text": "I'm sure I can."
+  },
+  {
+   "expected": "The song it plays is lovely.",
+   "name": "left alone: The song it plays is lovely.",
+   "options": {"categories": ["correctness"]},
+   "text": "The song it plays is lovely."
+  },
+  {
+   "expected": "I think, therefore I am.",
+   "name": "left alone: I think, therefore I am.",
+   "options": {"categories": ["correctness"]},
+   "text": "I think, therefore I am."
+  },
+  {
+   "expected": "Well, I never.",
+   "name": "left alone: Well, I never.",
+   "options": {"categories": ["correctness"]},
+   "text": "Well, I never."
+  },
+  {
+   "expected": "Sure, I can do that.",
+   "name": "left alone: Sure, I can do that.",
+   "options": {"categories": ["correctness"]},
+   "text": "Sure, I can do that."
+  },
+  {
+   "expected": "No, I didn't.",
+   "name": "left alone: No, I didn't.",
+   "options": {"categories": ["correctness"]},
+   "text": "No, I didn't."
+  },
+  {
+   "expected": "Yes, we did.",
+   "name": "left alone: Yes, we did.",
+   "options": {"categories": ["correctness"]},
+   "text": "Yes, we did."
+  },
+  {
+   "expected": "Okay, we're done.",
+   "name": "left alone: Okay, we're done.",
+   "options": {"categories": ["correctness"]},
+   "text": "Okay, we're done."
+  },
+  {
+   "expected": "Honestly, I'm tired.",
+   "name": "left alone: Honestly, I'm tired.",
+   "options": {"categories": ["correctness"]},
+   "text": "Honestly, I'm tired."
+  },
+  {
+   "expected": "Fine, you win.",
+   "name": "left alone: Fine, you win.",
+   "options": {"categories": ["correctness"]},
+   "text": "Fine, you win."
+  },
+  {
+   "expected": "Hey, it's me.",
+   "name": "left alone: Hey, it's me.",
+   "options": {"categories": ["correctness"]},
+   "text": "Hey, it's me."
+  },
+  {
+   "expected": "Look, I'm sorry.",
+   "name": "left alone: Look, I'm sorry.",
+   "options": {"categories": ["correctness"]},
+   "text": "Look, I'm sorry."
+  },
+  {
+   "expected": "He and his brother went home.",
+   "name": "narrowed rule still fixes: Him and his brother went home.",
+   "options": {"categories": ["correctness"]},
+   "text": "Him and his brother went home."
+  },
+  {
+   "expected": "Your car is outside.",
+   "name": "narrowed rule still fixes: You're car is outside.",
+   "options": {"categories": ["correctness"]},
+   "text": "You're car is outside."
+  },
+  {
+   "expected": "He and his wife are visiting.",
+   "name": "narrowed rule still fixes: Him and his wife are visiting.",
+   "options": {"categories": ["correctness"]},
+   "text": "Him and his wife are visiting."
+  },
+  {
+   "expected": "I know that you're number one.",
+   "name": "left alone: I know that you're number one.",
+   "options": {"categories": ["correctness"]},
+   "text": "I know that you're number one."
+  },
+  {
+   "expected": "US women won gold.",
+   "name": "left alone: US women won gold.",
+   "options": {"categories": ["correctness"]},
+   "text": "US women won gold."
+  },
+  {
+   "expected": "Has he not done enough?",
+   "name": "left alone: Has he not done enough?",
+   "options": {"categories": ["correctness"]},
+   "text": "Has he not done enough?"
+  },
+  {
+   "expected": "There is enough good to outweigh the bad.",
+   "name": "left alone: There is enough good to outweigh the bad.",
+   "options": {"categories": ["correctness"]},
+   "text": "There is enough good to outweigh the bad."
+  },
+  {
+   "expected": "You can loose the dogs.",
+   "name": "left alone: You can loose the dogs.",
+   "options": {"categories": ["correctness"]},
+   "text": "You can loose the dogs."
+  },
+  {
+   "expected": "Him and his sister both at home.",
+   "name": "left alone: Him and his sister both at home.",
+   "options": {"categories": ["correctness"]},
+   "text": "Him and his sister both at home."
+  },
+  {
+   "expected": "The nurse went to the bed at the end of the ward.",
+   "name": "left alone: The nurse went to the bed at the end of the ward.",
+   "options": {"categories": ["correctness"]},
+   "text": "The nurse went to the bed at the end of the ward."
+  },
+  {
+   "expected": "It's funny you say that.",
+   "name": "left alone: It's funny you say that.",
+   "options": {"categories": ["correctness"]},
+   "text": "It's funny you say that."
+  },
+  {
+   "expected": "The thing is, we're late.",
+   "name": "left alone: The thing is, we're late.",
+   "options": {"categories": ["correctness"]},
+   "text": "The thing is, we're late."
+  },
+  {
+   "expected": "It was late, she said.",
+   "name": "left alone: It was late, she said.",
+   "options": {"categories": ["correctness"]},
+   "text": "It was late, she said."
   }
  ]
 }
