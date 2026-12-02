@@ -51,6 +51,7 @@ AGENTS.md keeps recordings and transcripts out of the repository.
 | `librispeech-other` | 200 | LibriSpeech test-other | Read English, harder speakers |
 | `librispeech-long` | 24, 45–90 s | Consecutive utterances of one chapter, half clean, half other | Windowing and chunk seams |
 | `fleurs-hi` | 200 | FLEURS Hindi test (CC BY 4.0) | Hindi in Devanagari |
+| `fleurs-de`, `fleurs-es`, `fleurs-fr`, `fleurs-ru` | 200 each | FLEURS German, Latin American Spanish, French and Russian test | The languages the multilingual Parakeet, Canary and GigaAM cover. Not in the recipes' default sets: name them, e.g. `just ios accuracy parakeet-tdt-0.6b-ultra mytag "fleurs-de fleurs-es fleurs-fr fleurs-ru"` |
 | `vocab-en` | 50, 3.5–6 s | [`vocab_en.json`](vocab_en.json), spoken by macOS `say` | Names, product names, code identifiers and jargon, with a custom vocabulary |
 | `pauses-en` | 40, 4–9 s | [`pauses_en.json`](pauses_en.json), spoken by macOS `say` with silences | Full stops and capitals written where a speaker paused to think |
 

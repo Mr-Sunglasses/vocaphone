@@ -34,7 +34,7 @@ struct ModelPlainLanguageTests {
     }
 
     @Test func singleLanguageModelsAreNeverCalledMultilingual() {
-        for id in ["giga-am-v3-ru", "parakeet-tdt-0.6b-v2-en", "zipformer-ko", "zipformer-vi"] {
+        for id in ["giga-am-v4-ru", "parakeet-unified-0.6b-en", "zipformer-ko", "zipformer-vi"] {
             let plain = try? #require(LocalModelCatalog.descriptor(for: id)).plain
             #expect(plain?.summary.localizedCaseInsensitiveContains("multilingual") == false, "\(id)")
         }

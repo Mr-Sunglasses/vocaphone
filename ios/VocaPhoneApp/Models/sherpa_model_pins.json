@@ -16,32 +16,6 @@
         }
       ]
     },
-    "parakeet-tdt-0.6b-v2-en": {
-      "repository": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
-      "revision": "1ab9323565ddb038682214b292f588070a538ce2",
-      "files": [
-        {
-          "path": "encoder.int8.onnx",
-          "size": 652184296,
-          "sha256": "a32b12d17bbbc309d0686fbbcc2987b5e9b8333a7da83fa6b089f0a2acd651ab"
-        },
-        {
-          "path": "decoder.int8.onnx",
-          "size": 7257753,
-          "sha256": "b6bb64963457237b900e496ee9994b59294526439fbcc1fecf705b31a15c6b4e"
-        },
-        {
-          "path": "joiner.int8.onnx",
-          "size": 1739080,
-          "sha256": "7946164367946e7f9f29a122407c3252b680dbae9a51343eb2488d057c3c43d2"
-        },
-        {
-          "path": "tokens.txt",
-          "size": 9384,
-          "sha256": "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d"
-        }
-      ]
-    },
     "parakeet-unified-0.6b-en": {
       "repository": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
       "revision": "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7",
@@ -68,24 +42,24 @@
         }
       ]
     },
-    "parakeet-tdt-0.6b-v3": {
-      "repository": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-      "revision": "2bda32ec70b097a55adaa07d9a7173915b43cc78",
+    "parakeet-tdt-0.6b-ultra": {
+      "repository": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8",
+      "revision": "402e1190ce85b9793118ee223db21fb0d12f52db",
       "files": [
         {
           "path": "encoder.int8.onnx",
-          "size": 652184281,
-          "sha256": "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"
+          "size": 652282345,
+          "sha256": "b43072e1b721f18a3df03fcfeb763ff7c4debdf29843598a3aba2f703e2780a3"
         },
         {
           "path": "decoder.int8.onnx",
-          "size": 11845275,
-          "sha256": "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"
+          "size": 11845274,
+          "sha256": "1fab98fe6c12aded87d2da66272cc9e148d0a0044ce3850a12fe56302ec4a922"
         },
         {
           "path": "joiner.int8.onnx",
           "size": 6355277,
-          "sha256": "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"
+          "sha256": "8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2"
         },
         {
           "path": "tokens.txt",
@@ -131,29 +105,29 @@
         }
       ]
     },
-    "giga-am-v3-ru": {
-      "repository": "csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16",
-      "revision": "a6039be7cee829a9044a69ac0ebaf1c191217c97",
+    "giga-am-v4-ru": {
+      "repository": "csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28",
+      "revision": "963201ca6ea635f0c37efa8b1d1ab62f9b47cdb1",
       "files": [
         {
           "path": "encoder.int8.onnx",
-          "size": 224570820,
-          "sha256": "369f35a71bf288d3b8e0391fabd8dba5f2314088d440bca474056b7b4b6e66bf"
+          "size": 240077125,
+          "sha256": "fb46dc31e87e4984dae9a2505dceb2cb9bf7b45dc12992dd09425dc0a773ce9d"
         },
         {
           "path": "decoder.onnx",
-          "size": 4600132,
-          "sha256": "38fc7475443ea2a26f63211ca350f73ac50fff824ab7a3876ee2bd610c53bbc4"
+          "size": 4600143,
+          "sha256": "af4b2b18119edd8886f7f1707e425fdf6d33b04fecee10694946c097b75073d2"
         },
         {
           "path": "joiner.onnx",
-          "size": 2712896,
-          "sha256": "602ff7017a93311aad34df1437c8d7f49911353c13d6eae7a6ee7b041339465c"
+          "size": 2712927,
+          "sha256": "5dd00da87105cefba92ee239a04d6e1fdb8b22c3e8240223aa435da732828aee"
         },
         {
           "path": "tokens.txt",
-          "size": 13354,
-          "sha256": "39abae20e692998290c574e606f11a9edef2902a1995463fcff63d1490cf22b7"
+          "size": 9982,
+          "sha256": "4af4f59269ff664ea6a55838b12fa0cb5e07bd5e019202b4d38b3fbc9275e923"
         }
       ]
     },
@@ -238,6 +212,22 @@
           "path": "tokens.txt",
           "size": 9953,
           "sha256": "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10"
+        }
+      ]
+    },
+    "indic-conformer-hi": {
+      "repository": "Sporer/sherpa-onnx-indic-conformer-600m-ctc-hi-int8",
+      "revision": "d9a1a931af5196623eb2f8bb92d126dc87752571",
+      "files": [
+        {
+          "path": "model.int8.onnx",
+          "size": 675721504,
+          "sha256": "ac2655dc5b43db9d54dda97c39f828414cb8688c7b41b282219b23a58db86c73"
+        },
+        {
+          "path": "tokens.txt",
+          "size": 3008,
+          "sha256": "fab0943d8b8fb8f121771eb78172dfb7d036de2d3cfa8305c9b64fb24584efb0"
         }
       ]
     },

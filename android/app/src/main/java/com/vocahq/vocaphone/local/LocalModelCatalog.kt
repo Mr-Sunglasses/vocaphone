@@ -190,7 +190,6 @@ data class PinnedFile(
 /** The models with a [LocalModelDescriptor.hotwordVocabularyFile]. */
 internal val MODELS_WITH_HOTWORD_VOCABULARY = setOf(
     "parakeet-unified-0.6b-en",
-    "parakeet-tdt-0.6b-v2-en",
 )
 
 data class LocalModelDescriptor(
@@ -280,8 +279,8 @@ data class LocalModelDescriptor(
      *
      * Whisper's decoder reads previous text tokens, which is the slot a
      * vocabulary prompt goes into, Qwen3-ASR is a language model whose chat
-     * prompt takes hotwords, and Parakeet Unified's and v2's transducers
-     * boost them in their beam search (see
+     * prompt takes hotwords, and Parakeet Unified's transducer boosts them
+     * in its beam search (see
      * [com.vocahq.vocaphone.core.RecognitionHints]). The other sherpa families
      * have no equivalent: the CTC and non-autoregressive ones condition on
      * audio alone, and the other transducers are left out for the reasons
@@ -303,14 +302,12 @@ data class LocalModelDescriptor(
      * `tools/model-pins/bpe_vocab.py` and checked against the pinned
      * `tokens.txt` by `check_catalogs.py`.
      *
-     * Parakeet Unified, an RNN-T, and Parakeet v2, a TDT model. Before
-     * sherpa-onnx 2.0.2 a TDT model's beam search could drop whole sentences
-     * (sherpa-onnx #3267, fixed by #4084), so v2 stayed greedy until the
-     * runtime moved; on 2.0.3 it was measured again with the same beam and
-     * score as Unified (docs/local-model-review.md). Parakeet v3, the other
-     * TDT model, still drops clauses from long dictations when its beam search
-     * boosts a long list, so it stays greedy. No other transducer has been
-     * measured with hotwords. Opting one in is a vocabulary file and an entry
+     * Parakeet Unified, an RNN-T. Parakeet v2, a TDT model, had one too from
+     * sherpa-onnx 2.0.2 (which fixed TDT beam search, #3267 / #4084) until it
+     * retired onto Unified (docs/local-model-review.md). Parakeet v3 dropped
+     * clauses from long dictations when its beam search boosted a long list, so
+     * Ultra, its successor on the same tokenizer, stays greedy until it is
+     * measured. No other transducer has been measured with hotwords. Opting one in is a vocabulary file and an entry
      * in [MODELS_WITH_HOTWORD_VOCABULARY]. The file is named
      * `<model id>.bpe.vocab`, the same on both platforms; it is an asset here.
      */
@@ -640,10 +637,10 @@ object LocalModelCatalog {
      * other languages get a compact specialist.
      *
      * This is the first transcription most people ever see, so "compact" is a
-     * tie-breaker here and never the whole argument. The Indic and South East
-     * Asian range has no specialist good enough to lead any more -- Dolphin
-     * Small was retired for how often it got those languages wrong -- so they
-     * fall through to Whisper scoring, which also keeps the 874 MB large build
+     * tie-breaker here and never the whole argument. Hindi has IndicConformer.
+     * The rest of the Indic and South East Asian range has no specialist good
+     * enough to lead any more -- Dolphin Small was retired for how often it got
+     * those languages wrong -- so they fall through to Whisper scoring, which also keeps the 874 MB large build
      * off first run.
      */
     internal fun starterForLanguage(language: String): LocalModelDescriptor? {
@@ -651,9 +648,13 @@ object LocalModelCatalog {
             "en" -> "parakeet-tdt-ctc-110m-en"
             "de", "es", "fr" -> "canary-180m-flash"
             "zh", "yue", "ja", "ko" -> "sense-voice"
-            "ru" -> "giga-am-v3-ru"
+            "ru" -> "giga-am-v4-ru"
             // A Vietnamese specialist trained on 70,000 hours, in 77 MB.
             "vi" -> "zipformer-vi"
+            // IndicConformer: about a quarter of Whisper Small's errors on
+            // FLEURS Hindi. A phone without sherpa, or without the memory,
+            // still falls through to Whisper scoring.
+            "hi" -> "indic-conformer-hi"
             else -> null
         }
         return id?.let { find(it) }
@@ -678,9 +679,7 @@ data class ModelPick(val role: ModelPickRole, val model: LocalModelDescriptor)
  *
  * Parakeet Unified is the 0.6B English model, in place of v2: the same download
  * and memory, with fewer errors on every LibriSpeech set. See the note on it in
- * `SherpaModelCatalog`. v2 needs exactly the memory Unified does, so it could
- * never be the fallback here and is left out; it stays in the catalog for
- * anyone who already has it.
+ * `SherpaModelCatalog`. v2 has retired onto it.
  *
  * The 110M Parakeet is the small English model: a fifth of the 0.6B's download,
  * about three times as fast on the same CPU, at 3.00 against 1.75 WER for v2 on
@@ -700,7 +699,7 @@ private val ENGLISH_PREFERENCE = listOf(
  * with. It stays one tap away in the full list.
  */
 private val MULTILINGUAL_PREFERENCE = listOf(
-    "parakeet-tdt-0.6b-v3",
+    "parakeet-tdt-0.6b-ultra",
     "canary-180m-flash",
     "sense-voice",
 )

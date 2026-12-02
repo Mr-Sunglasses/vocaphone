@@ -109,8 +109,8 @@ class LocalEnginePolicyTest {
         assertFalse(
             shouldReloadLocalEngine(
                 engine = LocalModelEngine.SHERPA_ONNX,
-                loadedModelID = "parakeet-tdt-0.6b-v3",
-                requestedModelID = "parakeet-tdt-0.6b-v3",
+                loadedModelID = "parakeet-tdt-0.6b-ultra",
+                requestedModelID = "parakeet-tdt-0.6b-ultra",
                 loadedLanguage = "en",
                 requestedLanguage = "ru",
                 loadedQuality = TranscriptionQuality.BALANCED,
@@ -141,7 +141,7 @@ class LocalEnginePolicyTest {
     @Test
     fun `a target the model cannot honour resolves away`() {
         val canary = requireNotNull(LocalModelCatalog.find("canary-180m-flash"))
-        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-v3"))
+        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-ultra"))
         assertEquals("de", canary.resolveTranslationTarget("de"))
         assertEquals("", canary.resolveTranslationTarget("hi"))
         assertEquals("", canary.resolveTranslationTarget(""))

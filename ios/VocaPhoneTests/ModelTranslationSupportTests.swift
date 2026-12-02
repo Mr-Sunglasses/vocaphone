@@ -22,7 +22,7 @@ struct ModelTranslationSupportTests {
         #expect(try targets("parakeet-tdt-ctc-110m-en").isEmpty)
         // The transducers and CTC models transcribe and nothing else. Parakeet
         // v3 is the one people expect to translate because it is multilingual.
-        #expect(try targets("parakeet-tdt-0.6b-v3").isEmpty)
+        #expect(try targets("parakeet-tdt-0.6b-ultra").isEmpty)
         #expect(try targets("sense-voice").isEmpty)
     }
 
@@ -118,7 +118,7 @@ struct ModelTranslationSupportTests {
         }
         #expect(try needsSource("canary-180m-flash"))
         #expect(try !needsSource("openai_whisper-small_216MB"))
-        #expect(try !needsSource("parakeet-tdt-0.6b-v3"))
+        #expect(try !needsSource("parakeet-tdt-0.6b-ultra"))
     }
 
     @Test func canaryOnAutomaticIsLabelledAsNeedingASpokenLanguage() {

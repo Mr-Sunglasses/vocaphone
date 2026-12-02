@@ -18,7 +18,7 @@ import org.junit.Test
  */
 class DownloadFollowTest {
 
-    private val parakeet = "parakeet-tdt-0.6b-v2-en"
+    private val parakeet = "parakeet-unified-0.6b-en"
     private val tiny = "tiny-q5_1"
 
     // --- modelRepair: why dictation cannot start -----------------------------

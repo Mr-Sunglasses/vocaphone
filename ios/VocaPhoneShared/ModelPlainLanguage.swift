@@ -57,19 +57,13 @@ struct ModelPlainLanguage: Sendable, Equatable {
             summary: "Accurate, fast English with punctuation, in a small download.",
             accuracy: 3, speed: 4
         ),
-        "parakeet-tdt-0.6b-v2-en": .init(
-            title: "Accurate English · earlier",
-            summary: "The earlier version of the most accurate English model here. "
-                + "A few more mistakes, and a large download.",
-            accuracy: 4, speed: 3
-        ),
         "parakeet-unified-0.6b-en": .init(
             title: "Most accurate English",
             summary: "The most accurate English model here, and writes numbers as digits. "
                 + "A large download.",
             accuracy: 4, speed: 3
         ),
-        "parakeet-tdt-0.6b-v3": .init(
+        "parakeet-tdt-0.6b-ultra": .init(
             title: "European languages",
             summary: "Very accurate in 25 European languages, English included, "
                 + "and tells them apart by itself.",
@@ -96,9 +90,15 @@ struct ModelPlainLanguage: Sendable, Equatable {
             summary: "Accurate in four languages, and can translate between them.",
             accuracy: 3, speed: 3
         ),
-        "giga-am-v3-ru": .init(
+        "giga-am-v4-ru": .init(
             title: "Russian",
             summary: "Made for Russian, with punctuation. Far more accurate than the general models.",
+            accuracy: 4, speed: 3
+        ),
+        "indic-conformer-hi": .init(
+            title: "Most accurate Hindi",
+            summary: "Made for Hindi, and far more accurate than the general models. "
+                + "Writes no punctuation. A large download.",
             accuracy: 4, speed: 3
         ),
         "parakeet-tdt-ctc-ja": .init(

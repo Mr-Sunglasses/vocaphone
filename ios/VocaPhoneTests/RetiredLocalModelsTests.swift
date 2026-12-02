@@ -168,8 +168,21 @@ struct RetiredLocalModelsTests {
         // already-downloaded v2 is swept rather than failing its SHA-256 check.
         #expect(
             RetiredLocalModels.replacement(for: "giga-am-ctc-ru", deviceMemoryGB: 8)
-                == "giga-am-v3-ru"
+                == "giga-am-v4-ru"
         )
+        // Parakeet v2 moves to Unified: the same download and memory, fewer
+        // errors everywhere.
+        #expect(
+            RetiredLocalModels.replacement(for: "parakeet-tdt-0.6b-v2-en", deviceMemoryGB: 6)
+                == "parakeet-unified-0.6b-en"
+        )
+        // The multilingual Parakeet and GigaAM move to their successors, which
+        // need the same memory.
+        #expect(
+            RetiredLocalModels.replacement(for: "parakeet-tdt-0.6b-v3", deviceMemoryGB: 6)
+                == "parakeet-tdt-0.6b-ultra"
+        )
+        #expect(RetiredLocalModels.replacement(for: "giga-am-v3-ru", deviceMemoryGB: 4) == "giga-am-v4-ru")
     }
 
     /// SenseVoice needs 2 GB, so a 2 GB iPhone can land there. The cleared

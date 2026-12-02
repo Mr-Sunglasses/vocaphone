@@ -70,19 +70,13 @@ data class ModelPlainLanguage(
                 "Accurate, fast English with punctuation, in a small download.",
                 accuracy = 3, speed = 4,
             ),
-            "parakeet-tdt-0.6b-v2-en" to ModelPlainLanguage(
-                "Accurate English · earlier",
-                "The earlier version of the most accurate English model here. " +
-                    "A few more mistakes, and a large download.",
-                accuracy = 4, speed = 3,
-            ),
             "parakeet-unified-0.6b-en" to ModelPlainLanguage(
                 "Most accurate English",
                 "The most accurate English model here, and writes numbers as digits. " +
                     "A large download.",
                 accuracy = 4, speed = 3,
             ),
-            "parakeet-tdt-0.6b-v3" to ModelPlainLanguage(
+            "parakeet-tdt-0.6b-ultra" to ModelPlainLanguage(
                 "European languages",
                 "Very accurate in 25 European languages, English included, " +
                     "and tells them apart by itself.",
@@ -109,9 +103,15 @@ data class ModelPlainLanguage(
                 "Accurate in four languages, and can translate between them.",
                 accuracy = 3, speed = 3,
             ),
-            "giga-am-v3-ru" to ModelPlainLanguage(
+            "giga-am-v4-ru" to ModelPlainLanguage(
                 "Russian",
                 "Made for Russian, with punctuation. Far more accurate than the general models.",
+                accuracy = 4, speed = 3,
+            ),
+            "indic-conformer-hi" to ModelPlainLanguage(
+                "Most accurate Hindi",
+                "Made for Hindi, and far more accurate than the general models. " +
+                    "Writes no punctuation. A large download.",
                 accuracy = 4, speed = 3,
             ),
             "parakeet-tdt-ctc-ja" to ModelPlainLanguage(

@@ -1295,7 +1295,7 @@ struct ModelMakerTile: View {
         case .openAI: "MakerOpenAI"
         case .huggingFace: "MakerHuggingFace"
         case .alibaba: "MakerAlibaba"
-        case .usefulSensors, .sber, .meta, .nextGenKaldi, .oruk: nil
+        case .usefulSensors, .sber, .meta, .nextGenKaldi, .oruk, .ai4bharat: nil
         }
     }
 
@@ -1306,6 +1306,7 @@ struct ModelMakerTile: View {
         case .meta: "M"
         case .nextGenKaldi: "K2"
         case .oruk: "O"
+        case .ai4bharat: "AI"
         default: ""
         }
     }
@@ -1320,6 +1321,7 @@ struct ModelMakerTile: View {
         case .sber: Color(red: 33 / 255, green: 160 / 255, blue: 56 / 255)
         case .meta: Color(red: 8 / 255, green: 102 / 255, blue: 255 / 255)
         case .nextGenKaldi: Color(red: 196 / 255, green: 60 / 255, blue: 44 / 255)
+        case .ai4bharat: Color(red: 46 / 255, green: 49 / 255, blue: 146 / 255)
         }
     }
 
