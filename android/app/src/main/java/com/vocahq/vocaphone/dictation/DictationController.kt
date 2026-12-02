@@ -20,6 +20,7 @@ import com.vocahq.vocaphone.audio.WavWriter
 import com.vocahq.vocaphone.core.ContextTerms
 import com.vocahq.vocaphone.core.CustomVocabulary
 import com.vocahq.vocaphone.core.DictatedTranscript
+import com.vocahq.vocaphone.core.HallucinationGuard
 import com.vocahq.vocaphone.core.WordReplacements
 import com.vocahq.vocaphone.core.DictationFailure
 import com.vocahq.vocaphone.core.DictationPhase
@@ -44,7 +45,7 @@ import com.vocahq.vocaphone.grammar.GrammarCorrector
 import com.vocahq.vocaphone.local.LocalModelManager
 import com.vocahq.vocaphone.local.LocalModelState
 import com.vocahq.vocaphone.local.LocalTranscription
-import com.vocahq.vocaphone.local.SherpaIncrementalSession
+import com.vocahq.vocaphone.local.LocalIncrementalSession
 import com.vocahq.vocaphone.settings.VocaPhoneSettings
 import com.vocahq.vocaphone.settings.SettingsRepository
 import com.vocahq.vocaphone.telemetry.Telemetry
@@ -990,12 +991,13 @@ class DictationController(
                     vocabulary = configuration.whisperVocabulary,
                     replacementTargets = WordReplacements.hintTargets(configuration.replacements),
                     contextTerms = { contextTermsRead.await() },
+                    transcribeWhileRecording = configuration.transcribeWhileRecording,
                 )
             }
         } else {
             null
         }
-        val incrementalReference = AtomicReference<SherpaIncrementalSession?>(incrementalSession)
+        val incrementalReference = AtomicReference<LocalIncrementalSession?>(incrementalSession)
         val incrementalFallback = AtomicBoolean(false)
         if (incrementalSession != null) {
             diagnostics.recordTiming("local_incremental_started", source.name)
@@ -1038,7 +1040,8 @@ class DictationController(
                 // A recognizer can ignore a short non-speech cue; it cannot
                 // reconstruct microphone samples the app deleted.
                 val frame = samples.copyOf(count)
-                if (SystemClock.elapsedRealtime() <= cueQuietAt.get()) {
+                val underCue = SystemClock.elapsedRealtime() <= cueQuietAt.get()
+                if (underCue) {
                     cueOverlapSamples.addAndGet(count)
                 }
                 if (frames.trySend(frame).isFailure) {
@@ -1048,14 +1051,12 @@ class DictationController(
                     )
                     sessionFinishSignal.complete(Unit)
                 }
-                // The WAV keeps the cue for the authoritative path, but the
-                // latency candidate starts after it just like the old gate did.
-                if (SystemClock.elapsedRealtime() > cueQuietAt.get()) {
-                    incrementalReference.get()?.let { session ->
-                        if (!session.offer(frame) && incrementalReference.compareAndSet(session, null)) {
-                            incrementalFallback.set(true)
-                            session.cancel()
-                        }
+                // The WAV keeps the cue for the authoritative path; each
+                // latency candidate decides what its model hears of it.
+                incrementalReference.get()?.let { session ->
+                    if (!session.offer(frame, underCue) && incrementalReference.compareAndSet(session, null)) {
+                        incrementalFallback.set(true)
+                        session.cancel()
                     }
                 }
                 if (streamAcceptingFrames.get() &&
@@ -1320,6 +1321,9 @@ class DictationController(
         if (configuration.localTranscriptionEnabled) {
             val session = incrementalReference.getAndSet(null)
             var preparedTranscript: LocalTranscription? = null
+            // What the speech detector heard, for the hallucination guard. A
+            // fact about the recording, so it holds for the WAV decode too.
+            var speech = HallucinationGuard.Speech.UNCHECKED
             var timingRecorded = false
             if (session != null) {
                 _state.update { it.copy(phase = DictationPhase.TRANSCRIBING, streaming = false) }
@@ -1332,12 +1336,16 @@ class DictationController(
                 val progress = showLocalProgress()
                 try {
                     val incremental = session.finish()
+                    speech = incremental.speech
                     if (incremental.isSafe) {
-                        preparedTranscript = LocalTranscription(
-                            incremental.transcript.text,
-                            incremental.transcript.language,
-                        )
+                        preparedTranscript = incremental.transcription
                         diagnostics.recordTiming("local_incremental_ready", source.name)
+                        if (incremental.reusedEarlyDecode) {
+                            diagnostics.recordTiming("local_early_decode_reused", source.name)
+                        }
+                        if (incremental.trimmedMillis > 0) {
+                            diagnostics.recordTiming("local_trailing_pause_trimmed", source.name)
+                        }
                     } else {
                         if (incremental.droppedAudibleChunk) {
                             diagnostics.recordTiming("local_incremental_dropped_chunk", source.name)
@@ -1369,6 +1377,7 @@ class DictationController(
                 preparedTranscript = preparedTranscript,
                 transcriptionTimingRecorded = timingRecorded,
                 contextTerms = contextTermsRead.await(),
+                speech = speech,
             )
             return
         }
@@ -1578,6 +1587,7 @@ class DictationController(
         transcriptionTimingRecorded: Boolean = false,
         ownsAudio: Boolean = true,
         contextTerms: List<String> = emptyList(),
+        speech: HallucinationGuard.Speech = HallucinationGuard.Speech.UNCHECKED,
     ) {
         val preparingJob = showLocalProgress()
         try {
@@ -1595,6 +1605,7 @@ class DictationController(
                         preparedTranscript = preparedTranscript,
                         transcriptionTimingRecorded = transcriptionTimingRecorded,
                         contextTerms = contextTerms,
+                        speech = speech,
                     )
                 },
                 onFailure = { error ->
@@ -1649,6 +1660,7 @@ class DictationController(
         preparedTranscript: LocalTranscription?,
         transcriptionTimingRecorded: Boolean,
         contextTerms: List<String>,
+        speech: HallucinationGuard.Speech,
     ) {
         _state.update { it.copy(phase = DictationPhase.TRANSCRIBING, streaming = false) }
         if (!transcriptionTimingRecorded) {
@@ -1670,14 +1682,20 @@ class DictationController(
             WordReplacements.hintTargets(configuration.replacements),
             contextTerms,
         )
-        val transcript = styleLocalTranscript(local, configuration, contextTerms = contextTerms)
+        val transcript = styleLocalTranscript(local, configuration, contextTerms = contextTerms, speech = speech)
         if (transcript.isEmpty()) {
             throw GatewayException.emptyTranscript()
         }
         // The same funnel without Fix grammar: string passes only, and what
         // History offers back when the model changed something.
         val withoutGrammar = if (grammar != null && configuration.fixGrammar) {
-            styleLocalTranscript(local, configuration, useGrammar = false, contextTerms = contextTerms)
+            styleLocalTranscript(
+                local,
+                configuration,
+                useGrammar = false,
+                contextTerms = contextTerms,
+                speech = speech,
+            )
         } else {
             null
         }
@@ -1697,8 +1715,10 @@ class DictationController(
         configuration: VocaPhoneSettings,
         useGrammar: Boolean = true,
         contextTerms: List<String> = emptyList(),
+        speech: HallucinationGuard.Speech = HallucinationGuard.Speech.UNCHECKED,
     ): String = DictatedTranscript.finished(
         local.text,
+        speech = speech,
         style = configuration.style,
         language = ModelLanguageSupport.outputLanguage(
             requested = configuration.effectiveLanguage.wireValue,

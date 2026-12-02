@@ -512,7 +512,6 @@
 		AF1D4E58013517E5EEF71798 /* GatewayRecordingUploadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCED57ED884B29F0570DE4B3 /* GatewayRecordingUploadTests.swift */; };
 		AF3CF11CC0E9E65B026EBEF8 /* TranscriptRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 991F9CD996B90A4DF553DBE5 /* TranscriptRepair.swift */; };
 		AF704BA794F1CA412B58E845 /* layouts.json in Resources */ = {isa = PBXBuildFile; fileRef = 8D6C8CD35DBE808DB55244D2 /* layouts.json */; };
-		AF7A0DCB240D3CE1141524F3 /* silero_vad.onnx in Resources */ = {isa = PBXBuildFile; fileRef = 9D95288277D5B9F5815FF5A5 /* silero_vad.onnx */; };
 		B024E5BA3739064C512AF575 /* writing-rules.json in Resources */ = {isa = PBXBuildFile; fileRef = FCEE8BB790A8349015D5486D /* writing-rules.json */; };
 		B057E6580046101012E118A0 /* CorrectionSuggestionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF59D9E65DCD7E014C8E773 /* CorrectionSuggestionsTests.swift */; };
 		B063AE9288450BE04769F7DD /* TypingCandidates.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEAA4440B24071020CD693DB /* TypingCandidates.swift */; };
@@ -776,6 +775,7 @@
 		FEA1EFC1C291B63FE7295F09 /* ContextTerms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 029C60C9E9AE07928DDC3796 /* ContextTerms.swift */; };
 		FEC6F9FD7A95B7319F48135F /* GrammarCorrector.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCC110B92782CCAD8EEE07F4 /* GrammarCorrector.swift */; };
 		FEF5929E8CAC97A18471DFCA /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4D480F78C1C460AFBD5265 /* KeychainStore.swift */; };
+		FF3706A49E4A6BF041BE0192 /* silero_vad.onnx in Resources */ = {isa = PBXBuildFile; fileRef = 472D1473254007F127F69D44 /* silero_vad.onnx */; };
 		FF7081607FBA7EFEC69C3560 /* UsageStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = C93CC576887F75BD471DDDF8 /* UsageStats.swift */; };
 		FF899AF5E59FAA55FDA261ED /* QuickDictationDuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 783E7FC5F9553FD419487180 /* QuickDictationDuration.swift */; };
 /* End PBXBuildFile section */
@@ -923,6 +923,7 @@
 		46A0AA1D5EAC1ACDFC424BF2 /* en-pos.bin */ = {isa = PBXFileReference; lastKnownFileType = archive.macbinary; path = "en-pos.bin"; sourceTree = "<group>"; };
 		46CC84644E8CF9B1E83696D3 /* KeyPreviewRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyPreviewRenderTests.swift; sourceTree = "<group>"; };
 		46E8BCA13C319737A50B7CE9 /* KeyboardHandoffPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardHandoffPresentation.swift; sourceTree = "<group>"; };
+		472D1473254007F127F69D44 /* silero_vad.onnx */ = {isa = PBXFileReference; path = silero_vad.onnx; sourceTree = "<group>"; };
 		473A608BF3F8827B3D3842B0 /* LocalModelCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelCatalog.swift; sourceTree = "<group>"; };
 		47E49272926BC20B84A13311 /* SettingsLearnMore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsLearnMore.swift; sourceTree = "<group>"; };
 		4871EA8AAF829D7979EC9587 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -1048,7 +1049,6 @@
 		9B4CAA6A710C9EA76EABE051 /* KeyboardMemoryBudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardMemoryBudgetTests.swift; sourceTree = "<group>"; };
 		9B90ACCDCBABF9F7412EE906 /* KeyProximity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyProximity.swift; sourceTree = "<group>"; };
 		9B9571AEC75B1A986C5D3077 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
-		9D95288277D5B9F5815FF5A5 /* silero_vad.onnx */ = {isa = PBXFileReference; path = silero_vad.onnx; sourceTree = "<group>"; };
 		9DCCE5FE1A8242B96B8CA9FD /* DictationPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationPresentation.swift; sourceTree = "<group>"; };
 		9EFE99E3B45A4265B18DB20E /* CaseCycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaseCycle.swift; sourceTree = "<group>"; };
 		9F1CDE6702A4BD47E4CDFBF2 /* WritingSuggestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WritingSuggestion.swift; sourceTree = "<group>"; };
@@ -1451,6 +1451,15 @@
 			path = ../assets/speech;
 			sourceTree = "<group>";
 		};
+		5AAED3BE23B7C697CFD4ACF1 /* vad */ = {
+			isa = PBXGroup;
+			children = (
+				472D1473254007F127F69D44 /* silero_vad.onnx */,
+			);
+			name = vad;
+			path = ../assets/vad;
+			sourceTree = "<group>";
+		};
 		607D8F87D64E5DC2DAB60288 /* Models */ = {
 			isa = PBXGroup;
 			children = (
@@ -1474,7 +1483,6 @@
 				4DF09BE84EE712784C57BC12 /* SherpaOnnxBridge.c */,
 				2E6C1FB17BFD787FDDCBBF82 /* SherpaOnnxBridge.h */,
 				0358A093FE299D51D513BC30 /* SherpaRecognizer.swift */,
-				9D95288277D5B9F5815FF5A5 /* silero_vad.onnx */,
 				A0A2865A99E8F5891708C76D /* SileroSpeechDetector.swift */,
 				52A3CB77B6D680259A21B686 /* TypedGrammarResponder.swift */,
 				D02BC7720453E34A121B9EFB /* WhisperDictation.swift */,
@@ -1533,6 +1541,7 @@
 				22ED77E56D3964E8FACAB66A /* ios */,
 				18D27BAEBD899778B140408F /* SharedKeyboardData */,
 				4ECB307A2A224CD2172F5BC4 /* speech */,
+				5AAED3BE23B7C697CFD4ACF1 /* vad */,
 				BA056971FB6830230CA657BE /* VocaPhoneActivityShared */,
 				1839F58A312F2D4BB1A97941 /* VocaPhoneApp */,
 				3100468ACA52C373010E777D /* VocaPhoneKeyboard */,
@@ -1943,7 +1952,7 @@
 				DA034803621048E540603FF8 /* parakeet-unified-0.6b-en.bpe.vocab in Resources */,
 				66535B114962F592723E110D /* s2hant.tsv in Resources */,
 				7466C707EC283E26021BB710 /* sherpa_model_pins.json in Resources */,
-				AF7A0DCB240D3CE1141524F3 /* silero_vad.onnx in Resources */,
+				FF3706A49E4A6BF041BE0192 /* silero_vad.onnx in Resources */,
 				4AC2A4D5727E00C1A4806F1F /* suggestions.tsv in Resources */,
 				B024E5BA3739064C512AF575 /* writing-rules.json in Resources */,
 			);

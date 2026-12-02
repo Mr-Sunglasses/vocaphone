@@ -57,6 +57,11 @@ internal object SettingsHelp {
             "Keep model loaded sets how long the on-device model stays in RAM after " +
                 "you stop dictating. Unloading saves battery; keeping it makes the next " +
                 "dictation start faster.",
+            "Transcribe while recording listens for pauses with a speech detector on " +
+                "this phone and transcribes what you have said so far before you tap " +
+                "Stop, so there is less to wait for afterwards. The quiet after your " +
+                "last word is left out. The audio stays in memory and is never kept " +
+                "or sent anywhere. Off by default.",
         ),
     )
 

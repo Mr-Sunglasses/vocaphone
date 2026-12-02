@@ -133,9 +133,17 @@ android {
 
     // x ships the same prebuilt sherpa-onnx JNI libraries as full, so its
     // source set borrows full's jniLibs directory instead of keeping a copy.
+    //
+    // assets/vad holds Silero VAD (MIT, 644 KB), shared with iOS. It runs on
+    // sherpa-onnx, so only the two flavors that ship that runtime carry it;
+    // see SileroSpeechDetector.
     sourceSets {
+        getByName("full") {
+            assets.srcDir("${rootDir}/../assets/vad")
+        }
         getByName("x") {
             jniLibs.srcDir("src/full/jniLibs")
+            assets.srcDir("${rootDir}/../assets/vad")
         }
     }
 

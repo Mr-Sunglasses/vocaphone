@@ -169,6 +169,7 @@ fun SettingsScreen(
     onMicrophone: (MicrophonePreference) -> Unit,
     onAudioRetention: (AudioRetention) -> Unit,
     onModelIdleTimeout: (ModelIdleTimeout) -> Unit,
+    onTranscribeWhileRecording: (Boolean) -> Unit,
     onTranscriptionQuality: (TranscriptionQuality) -> Unit,
     onCustomVocabulary: (String) -> Unit,
     onSyncWhisperDictionary: (Boolean) -> Unit,
@@ -855,6 +856,18 @@ fun SettingsScreen(
                             detail = { it.detail },
                             onSelect = onModelIdleTimeout,
                         )
+                        // The speech detector runs on sherpa-onnx, which the
+                        // F-Droid build leaves out.
+                        if (LocalModelCatalog.sherpaAvailable) {
+                            SettingsDivider()
+                            SettingsSwitchRow(
+                                title = "Transcribe while recording",
+                                supporting = "Decodes at each pause, so less is left after Stop. " +
+                                    "Uses more battery while you talk.",
+                                checked = settings.transcribeWhileRecording,
+                                onCheckedChange = onTranscribeWhileRecording,
+                            )
+                        }
                     }
                 }
             }
