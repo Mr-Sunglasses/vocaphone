@@ -82,10 +82,16 @@ internal class SherpaIncrementalSession(
 
     override suspend fun finish(): LocalIncrementalResult = finishSherpa().toLocal()
 
+    /** As [WhisperIncrementalSession.finish]: a caller cancelled while waiting cancels the session. */
     suspend fun finishSherpa(): SherpaIncrementalResult {
         accepting.set(false)
         frames.close()
-        return result.await()
+        return try {
+            result.await()
+        } catch (error: CancellationException) {
+            cancel()
+            throw error
+        }
     }
 
     override fun cancel() {

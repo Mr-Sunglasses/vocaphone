@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -356,6 +357,32 @@ class SherpaIncrementalSessionTest {
             assertEquals(listOf(20 * 1_600), decoded.toList())
         } finally {
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a dictation cancelled while waiting at Stop stops the window being decoded`() = runBlocking {
+        val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val decodeCancelled = kotlinx.coroutines.CompletableDeferred<Unit>()
+        try {
+            val session = SherpaIncrementalSession(scope = sessionScope, prepare = {}) {
+                started.complete(Unit)
+                try {
+                    delay(60_000)
+                    SherpaTranscript("never")
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    decodeCancelled.complete(Unit)
+                    throw error
+                }
+            }
+            frames(20) { 8_000 }.forEach { assertTrue(session.offer(it)) }
+            val dictation = launch(Dispatchers.Default) { session.finishSherpa() }
+            withTimeout(5_000) { started.await() }
+            dictation.cancel()
+            withTimeout(5_000) { decodeCancelled.await() }
+        } finally {
+            sessionScope.cancel()
         }
     }
 }

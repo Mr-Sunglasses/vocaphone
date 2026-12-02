@@ -7,11 +7,14 @@ import com.vocahq.vocaphone.local.SpeechActivityTest.Companion.tone
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -250,6 +253,39 @@ class WhisperIncrementalSessionTest {
             session.finish()
         }
         assertEquals("final ${7 * RATE}", result.transcription.text)
+    }
+
+    @Test
+    fun `a dictation cancelled while waiting at Stop stops the decode it was waiting for`() = runBlocking {
+        // The session lives in a scope that outlives the dictation, as the
+        // controller's does; only the wait in finish() belongs to the dictation.
+        val sessionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val started = CompletableDeferred<Unit>()
+        val decodeCancelled = CompletableDeferred<Unit>()
+        try {
+            val session = WhisperIncrementalSession(
+                scope = sessionScope,
+                prepare = {},
+                detector = { null },
+                decode = {
+                    started.complete(Unit)
+                    try {
+                        delay(60_000)
+                        LocalTranscription("never")
+                    } catch (error: CancellationException) {
+                        decodeCancelled.complete(Unit)
+                        throw error
+                    }
+                },
+            )
+            session.offerAll(tone(1.0))
+            val dictation = launch(Dispatchers.Default) { session.finish() }
+            withTimeout(5_000) { started.await() }
+            dictation.cancel()
+            withTimeout(5_000) { decodeCancelled.await() }
+        } finally {
+            sessionScope.cancel()
+        }
     }
 
     @Test

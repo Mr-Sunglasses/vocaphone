@@ -65,10 +65,21 @@ internal class WhisperIncrementalSession(
     override fun offer(frame: ShortArray, underCue: Boolean): Boolean =
         accepting.get() && frames.trySend(Frame(frame, underCue)).isSuccess
 
+    /**
+     * Waits for the answer. The session runs in a scope that outlives the
+     * dictation, so a caller cancelled while waiting -- a dictation cancelled
+     * after Stop -- cancels the session too: otherwise the discarded decode
+     * keeps whisper.cpp busy and the next dictation waits behind it.
+     */
     override suspend fun finish(): LocalIncrementalResult {
         accepting.set(false)
         frames.close()
-        return result.await()
+        return try {
+            result.await()
+        } catch (error: CancellationException) {
+            cancel()
+            throw error
+        }
     }
 
     override fun cancel() {
