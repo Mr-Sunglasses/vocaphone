@@ -1,0 +1,209 @@
+{
+  "_about": "Export / Import settings (issue #412). Read by SettingsBackupTest.kt and SettingsBackupTests.swift so a file saved on one platform imports on the other. The format itself is described in docs/settings-backup.md.",
+  "sharedSettings": [
+    "language",
+    "translateTo",
+    "writingStyle",
+    "repairSpeech",
+    "numbersAsDigits",
+    "smallNumbersAsWords",
+    "spokenEmoji",
+    "spokenPunctuation",
+    "stopAfterPause",
+    "maximumRecordingMinutes",
+    "chineseScript",
+    "useNearbyText",
+    "transcriptionQuality",
+    "learnFromCorrections",
+    "grammarSureOnly",
+    "typingSuggestions",
+    "autocorrect",
+    "autocorrectStrength",
+    "autoCapitalize",
+    "swipeTyping",
+    "quickAccents",
+    "emojiSuggestions",
+    "suggestSwearWords",
+    "spaceCursor",
+    "numberRow",
+    "keyHaptics",
+    "keyboardHeight",
+    "oneHandedKeyboard",
+    "clipboardHistory",
+    "clipboardRetention",
+    "typingLayouts",
+    "writingCheck",
+    "writingClarity",
+    "writingEngagement",
+    "writingDelivery",
+    "writingSerialComma",
+    "writingTone",
+    "typoAutoFix"
+  ],
+  "forbiddenKeyFragments": ["token", "gatewayurl", "password", "bearer", "secret"],
+  "backup": {
+    "format": "vocaphone-settings",
+    "schemaVersion": 1,
+    "exportedAt": "2026-12-02T10:00:00Z",
+    "exportedFrom": "android",
+    "appVersion": "0.2.10",
+    "someFutureSection": {"ignored": true},
+    "words": {
+      "custom": ["Claude Code", "kanishk", "Parakeet", "", 42, "  Kubernetes  "],
+      "keyboard": ["vocaphone", "Kanishk", "  ", "Kanishk"],
+      "blocked": ["darn", "Heck"],
+      "typingFixes": [
+        {"typed": "teh", "fix": "the"},
+        {"typed": "recieve", "fix": "receive"},
+        {"typed": "same", "fix": "same"},
+        {"typed": "", "fix": "nothing"},
+        {"fix": "missing typed"}
+      ]
+    },
+    "replacements": [
+      {"heard": "git hub, get hub", "written": "GitHub"},
+      {"heard": "cube cuttle", "written": "kubectl"},
+      {"heard": "", "written": "dropped"},
+      {"heard": "dropped too", "written": "   "},
+      {"heard": "not an object"}
+    ],
+    "snippets": [
+      {"trigger": "My Email", "expansion": "x@example.com"},
+      {"trigger": "sig", "expansion": "Best,\nKanishk"},
+      {"trigger": "  ", "expansion": "dropped"},
+      {"trigger": "blank", "expansion": "   "}
+    ],
+    "voiceModel": {"onDevice": true, "id": "parakeet-tdt-ctc-110m-en"},
+    "settings": {
+      "language": "de",
+      "translateTo": "en",
+      "writingStyle": "formal",
+      "repairSpeech": false,
+      "numbersAsDigits": true,
+      "smallNumbersAsWords": true,
+      "spokenEmoji": true,
+      "spokenPunctuation": true,
+      "stopAfterPause": true,
+      "maximumRecordingMinutes": 10,
+      "chineseScript": "zh-TW",
+      "useNearbyText": false,
+      "transcriptionQuality": "accurate",
+      "learnFromCorrections": false,
+      "grammarSureOnly": true,
+      "typingSuggestions": false,
+      "autocorrect": false,
+      "autocorrectStrength": "extreme",
+      "autoCapitalize": false,
+      "swipeTyping": false,
+      "quickAccents": true,
+      "emojiSuggestions": false,
+      "suggestSwearWords": true,
+      "spaceCursor": false,
+      "numberRow": true,
+      "keyHaptics": true,
+      "keyboardHeight": "tall",
+      "oneHandedKeyboard": "left",
+      "clipboardHistory": true,
+      "clipboardRetention": "week",
+      "typingLayouts": ["ru", "klingon", "en"],
+      "writingCheck": true,
+      "writingClarity": false,
+      "writingEngagement": true,
+      "writingDelivery": true,
+      "writingSerialComma": true,
+      "writingTone": false,
+      "typoAutoFix": "yes",
+      "someFutureSetting": 3,
+      "android.keySound": true,
+      "ios.liveWords": true
+    }
+  },
+  "expected": {
+    "customWords": ["Claude Code", "kanishk", "Parakeet", "Kubernetes"],
+    "keyboardWords": ["vocaphone", "Kanishk"],
+    "blockedWords": ["darn", "heck"],
+    "typingFixes": [
+      {"typed": "teh", "fix": "the"},
+      {"typed": "recieve", "fix": "receive"}
+    ],
+    "replacements": [
+      {"heard": "git hub, get hub", "written": "GitHub"},
+      {"heard": "cube cuttle", "written": "kubectl"}
+    ],
+    "snippets": [
+      {"trigger": "My Email", "expansion": "x@example.com"},
+      {"trigger": "sig", "expansion": "Best,\nKanishk"}
+    ],
+    "voiceModel": {"onDevice": true, "id": "parakeet-tdt-ctc-110m-en"},
+    "settingsAfterImport": {
+      "language": "de",
+      "translateTo": "en",
+      "writingStyle": "formal",
+      "repairSpeech": false,
+      "numbersAsDigits": true,
+      "smallNumbersAsWords": true,
+      "spokenEmoji": true,
+      "spokenPunctuation": true,
+      "stopAfterPause": true,
+      "maximumRecordingMinutes": 10,
+      "chineseScript": "zh-TW",
+      "useNearbyText": false,
+      "transcriptionQuality": "accurate",
+      "learnFromCorrections": false,
+      "grammarSureOnly": true,
+      "typingSuggestions": false,
+      "autocorrect": false,
+      "autoCapitalize": false,
+      "swipeTyping": false,
+      "quickAccents": true,
+      "emojiSuggestions": false,
+      "suggestSwearWords": true,
+      "spaceCursor": false,
+      "numberRow": true,
+      "keyHaptics": true,
+      "keyboardHeight": "tall",
+      "oneHandedKeyboard": "left",
+      "clipboardHistory": true,
+      "clipboardRetention": "week",
+      "typingLayouts": ["ru", "en"],
+      "writingCheck": true,
+      "writingClarity": false,
+      "writingEngagement": true,
+      "writingDelivery": true,
+      "writingSerialComma": true,
+      "writingTone": false
+    },
+    "skippedSettings": ["autocorrectStrength", "typoAutoFix"]
+  },
+  "merge": {
+    "existing": {
+      "customWords": ["Kanishk", "kubectl"],
+      "replacements": [{"heard": "get hub", "written": "GitHub"}],
+      "snippets": [{"trigger": "my email", "expansion": "a@example.com"}]
+    },
+    "expected": {
+      "customWords": ["Kanishk", "kubectl", "Claude Code", "Parakeet", "Kubernetes"],
+      "replacements": [
+        {"heardForms": ["get hub", "git hub"], "written": "GitHub"},
+        {"heardForms": ["cube cuttle"], "written": "kubectl"}
+      ],
+      "snippets": [
+        {"trigger": "my email", "expansion": "a@example.com"},
+        {"trigger": "sig", "expansion": "Best,\nKanishk"}
+      ]
+    }
+  },
+  "rejected": [
+    {"why": "not JSON", "error": "notSettingsFile", "text": "this is not json"},
+    {"why": "a JSON array", "error": "notSettingsFile", "text": "[1, 2, 3]"},
+    {"why": "another app's file", "error": "notSettingsFile", "text": "{\"format\": \"something-else\", \"schemaVersion\": 1}"},
+    {"why": "no schema version", "error": "notSettingsFile", "text": "{\"format\": \"vocaphone-settings\"}"},
+    {"why": "schema version as text", "error": "notSettingsFile", "text": "{\"format\": \"vocaphone-settings\", \"schemaVersion\": \"1\"}"},
+    {"why": "schema version zero", "error": "notSettingsFile", "text": "{\"format\": \"vocaphone-settings\", \"schemaVersion\": 0}"},
+    {"why": "made by a newer app", "error": "newerVersion", "text": "{\"format\": \"vocaphone-settings\", \"schemaVersion\": 2}"}
+  ],
+  "minimal": {
+    "why": "Only the two required keys: a valid, empty backup.",
+    "text": "{\"format\": \"vocaphone-settings\", \"schemaVersion\": 1}"
+  }
+}

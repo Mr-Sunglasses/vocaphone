@@ -670,6 +670,65 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun setSuggestSwearWords(enabled: Boolean) =
         viewModelScope.launch { container.settings.setSuggestSwearWords(enabled) }
 
+    private val settingsBackup = com.vocahq.vocaphone.settings.SettingsBackupService(
+        container.settings,
+        container.correctionLearning,
+        container.typingFixes,
+    )
+
+    private val _backupResult = MutableStateFlow<SettingsBackupResult?>(null)
+
+    /** What the last Export or Import settings did, until the page is left. */
+    val backupResult: StateFlow<SettingsBackupResult?> = _backupResult.asStateFlow()
+
+    /** Writes the settings file to [uri], which the person picked in the system file picker. */
+    fun exportSettings(uri: android.net.Uri) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        _backupResult.value = try {
+            val text = settingsBackup.export(appVersion = com.vocahq.vocaphone.BuildConfig.VERSION_NAME)
+            withContext(Dispatchers.IO) {
+                val stream = app.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw java.io.IOException("No stream")
+                stream.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            }
+            SettingsBackupResult.Exported
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            SettingsBackupResult.Failed("The settings file could not be saved there. Try another place.")
+        }
+    }
+
+    /** Reads and merges the settings file at [uri], which the person picked in the system file picker. */
+    fun importSettings(uri: android.net.Uri) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        _backupResult.value = try {
+            val text = withContext(Dispatchers.IO) {
+                val stream = app.contentResolver.openInputStream(uri) ?: throw java.io.IOException("No stream")
+                stream.use { input ->
+                    val bytes = input.readNBytes(com.vocahq.vocaphone.core.SettingsBackup.MAX_BYTES + 1)
+                    if (bytes.size > com.vocahq.vocaphone.core.SettingsBackup.MAX_BYTES) {
+                        throw com.vocahq.vocaphone.core.SettingsBackup.InvalidBackup(
+                            com.vocahq.vocaphone.core.SettingsBackup.Failure.TOO_LARGE,
+                        )
+                    }
+                    String(bytes, Charsets.UTF_8)
+                }
+            }
+            SettingsBackupResult.Imported(settingsBackup.import(text))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: com.vocahq.vocaphone.core.SettingsBackup.InvalidBackup) {
+            SettingsBackupResult.Failed(error.failure.message)
+        } catch (_: Exception) {
+            SettingsBackupResult.Failed("That file could not be read.")
+        }
+    }
+
+    fun clearBackupResult() {
+        _backupResult.value = null
+    }
+
     /** "Forget learned fixes": the learned fixes and the undone ones. */
     fun forgetTypingFixes() =
         viewModelScope.launch { container.typingFixes.clear() }

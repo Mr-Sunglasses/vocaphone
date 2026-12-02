@@ -572,6 +572,12 @@ fun VocaPhoneApp(
                 onToggleExcludedApp = viewModel::toggleExcludedApp,
                 onToggleAllowedApp = viewModel::toggleAllowedApp,
                 defaultSmsPackage = remember { viewModel.defaultSmsPackage() },
+                backup = SettingsBackupActions(
+                    result = viewModel.backupResult.collectAsStateWithLifecycle().value,
+                    onExport = viewModel::exportSettings,
+                    onImport = viewModel::importSettings,
+                    onLeave = viewModel::clearBackupResult,
+                ),
                 page = settingsPage,
                 onPageChange = { settingsPage = it },
                 openLanguagePicker = openLanguagePicker,

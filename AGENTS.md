@@ -75,6 +75,7 @@ not load `gateway/.env` into the shell (that is the Compose bearer token).
 | `gateway/` | Pinned vocagateway checkout (not developed as a first-class tree here) |
 | `assets/keyboard/` | Shared word list, bigrams, emoji catalog, typing layouts (`layouts/layouts.json`; both keyboards), Writing check rules and spelling dictionary (both keyboards and apps), Traditional Chinese tables (both apps' transcript funnel) |
 | `assets/dictation/` | Shared test fixtures for finished dictation (one JSON file per feature, e.g. `capitals.json`), read from the repository by both apps' unit tests; not shipped |
+| `assets/backup/` | Shared fixture for the Export / Import settings file (`settings_backup.json`), read by both apps' unit tests; not shipped. Format: [docs/settings-backup.md](docs/settings-backup.md) |
 | `web/` | Static marketing site (vocaphone.vocahq.com) |
 | `docs/` | Architecture, privacy, device setup, releasing — not marketing |
 | `fdroid/` | F-Droid metadata |
@@ -301,8 +302,8 @@ why (docs-only, Linux host, no submodule, …).
 
 | Change | Local | Workflow (path-filtered; drafts skipped until ready) |
 | --- | --- | --- |
-| `android/**`, `assets/keyboard/**`, `assets/speech/**`, `assets/dictation/**` | `just android ci` | Quality (Android) — JDK 21, recursive submodules, Room schema, 16 KB alignment |
-| `ios/**`, `assets/keyboard/**`, `assets/speech/**`, `assets/dictation/**` | `just ios ci` | Quality (iOS) — macOS, stale `xcodeproj`, preview isolation, unit tests |
+| `android/**`, `assets/keyboard/**`, `assets/speech/**`, `assets/dictation/**`, `assets/backup/**` | `just android ci` | Quality (Android) — JDK 21, recursive submodules, Room schema, 16 KB alignment |
+| `ios/**`, `assets/keyboard/**`, `assets/speech/**`, `assets/dictation/**`, `assets/backup/**` | `just ios ci` | Quality (iOS) — macOS, stale `xcodeproj`, preview isolation, unit tests |
 | WhisperKit or sherpa-onnx version, `ios/VocaPhoneApp/Models/**`, `Sherpa*`, transcript finishing | `just ios model-test` (downloads the pinned Whisper and Parakeet models) | Quality (iOS) runs it on those paths: real models on synthesized speech. Unit tests stub both engines, so only this catches a decoder regression |
 | `web/**` | `cd web && npm run check` | Quality (web); CodeQL (web) |
 | `assets/keyboard/**`, `tools/**` | `python3 tools/generate-emoji-catalog.py --check` | Quality (shared assets) |

@@ -10,8 +10,10 @@ import Foundation
 /// 1. **Never `UITextChecker.learnWord(_:)`.** That writes into the user's
 ///    system-wide dictionary and changes behaviour in every other app on the
 ///    phone. A keyboard doing that silently is a bug whatever its intentions.
-/// 2. **Nothing here is ever logged, exported, or listed.** The UI shows a
-///    count and a reset button; the words themselves are not a feature.
+/// 2. **Nothing here is ever logged or listed.** The UI shows a count and a
+///    reset button; the words themselves are not a feature. The one way out
+///    is the settings file the person exports themselves (`SettingsBackup`),
+///    saved where they choose.
 ///
 /// Without Full Access there is no App Group, so the store degrades to memory
 /// for the lifetime of the keyboard instance — and the Keyboard settings screen
@@ -243,6 +245,18 @@ struct LearnedWords: Codable, Equatable, Sendable {
         return known.fix
     }
 
+    /// Every fix space applies today, typo → fix, for the settings file the
+    /// person exports.
+    var learnedFixes: [(typed: String, fix: String)] {
+        (fixes ?? [:]).keys.sorted().compactMap { typo in learnedFix(for: typo).map { (typo, $0) } }
+    }
+
+    /// Whether `typo` has been fixed by hand before, whichever way. An
+    /// imported fix never overrides this iPhone's own history for a typo.
+    func hasFixHistory(for typo: String) -> Bool {
+        fixes?[Self.key(typo)] != nil
+    }
+
     var learnedFixCount: Int {
         fixes?.values.count { !$0.conflicted && $0.count >= Self.fixesBeforeLearning } ?? 0
     }
@@ -352,6 +366,12 @@ final class LearnedWordStore: @unchecked Sendable {
     /// starting from the file, so words learned since are not lost.
     func removeAllBlocked() {
         rewrite { $0.removeAllBlocked() }
+    }
+
+    /// Merges an imported settings file (`SettingsRestore`) the same way as
+    /// the resets: starting from the file, on disk before it returns.
+    func restore(_ change: (inout LearnedWords) -> Void) {
+        rewrite(change)
     }
 
     /// Applies `change` to the file as it is now and writes the result,
