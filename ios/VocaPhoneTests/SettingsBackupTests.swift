@@ -290,6 +290,25 @@ struct SettingsBackupTests {
         #expect(SettingsBackup.Failure.couldNotSave.errorDescription?.contains("import the file again") == true)
     }
 
+    @Test func aFailedWordSaveStillCountsAsWrittenSettings() throws {
+        // The settings land before the learned words are saved, so a failed
+        // save must still hand Quick Dictation's new switch to the coordinator.
+        let defaults = Self.freshDefaults()
+        defaults.set(true, forKey: KeyboardPreferences.quickDictationKey)
+        let backup = try SettingsBackup.decode(Data(
+            #"{"format":"vocaphone-settings","schemaVersion":1,"settings":{"ios.quickDictation":false}}"#.utf8
+        ))
+        let saved = LearnedWordStore(containerURL: nil).restore { learned in
+            _ = SettingsRestore.restore(backup, defaults: defaults, learned: &learned)
+        }
+        #expect(!saved)
+        #expect(defaults.object(forKey: KeyboardPreferences.quickDictationKey) as? Bool == false)
+        #expect(SettingsBackup.Failure.couldNotSave.settingsWereWritten)
+        for failure in [SettingsBackup.Failure.notSettingsFile, .newerVersion, .tooLarge, .tooLargeToExport] {
+            #expect(!failure.settingsWereWritten)
+        }
+    }
+
     @Test func aFullBlockedListKeepsEveryWordItHad() throws {
         var learned = LearnedWords()
         let start = Date(timeIntervalSince1970: 0)

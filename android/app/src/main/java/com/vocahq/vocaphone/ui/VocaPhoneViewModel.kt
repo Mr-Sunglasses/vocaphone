@@ -674,6 +674,7 @@ class VocaPhoneViewModel @JvmOverloads constructor(
         container.settings,
         container.correctionLearning,
         container.typingFixes,
+        container.localModels::canRun,
     )
 
     private val _backupResult = MutableStateFlow<SettingsBackupResult?>(null)

@@ -72,10 +72,13 @@ languages.
   settings were skipped.
 - **No false success.** If the iPhone cannot write its learned words (storage
   full), the page says the import did not finish instead of reporting what it
-  added. Importing the same file again after freeing space is safe: it merges.
-- **Voice model.** A known id is selected, and the page offers its download.
-  An unknown id (Whisper ids differ between platforms) leaves the selection
-  alone. A gateway file leaves the route alone.
+  added. The settings it had already written still take effect (a file that
+  turns Quick Dictation off stops it). Importing the same file again after
+  freeing space is safe: it merges.
+- **Voice model.** A known id that this build and phone can run (the model
+  picker's own test, so no sherpa model in the F-Droid build) is selected,
+  and the page offers its download. Any other id (Whisper ids differ between
+  platforms) leaves the selection alone. A gateway file leaves the route alone.
 
 ## Changing the format
 

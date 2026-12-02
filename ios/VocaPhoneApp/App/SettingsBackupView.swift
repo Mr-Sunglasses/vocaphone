@@ -131,17 +131,27 @@ struct SettingsBackupView: View {
             isWorking = false
             switch result {
             case .success(let report):
-                NotificationCenter.default.post(name: CorrectionLearningPreferences.didChange, object: nil)
-                applyStandby(from: standbyBefore)
-                coordinator.enforceClipboardHistory()
-                coordinator.refreshSetupStatus()
+                applyImportedSettings(standbyBefore: standbyBefore)
                 outcome = .imported(report)
             case .failure(let failure as SettingsBackup.Failure):
+                // A failed learned-word save comes after the settings were
+                // written: what they switch off (Quick Dictation's microphone,
+                // clipboard history) must still be switched off now.
+                if failure.settingsWereWritten { applyImportedSettings(standbyBefore: standbyBefore) }
                 outcome = .failed(failure.errorDescription ?? "That file could not be read.")
             case .failure:
                 outcome = .failed("That file could not be read.")
             }
         }
+    }
+
+    /// What changing these settings in Settings would also have done, for the
+    /// settings the import wrote.
+    private func applyImportedSettings(standbyBefore: SettingsRestore.Standby) {
+        NotificationCenter.default.post(name: CorrectionLearningPreferences.didChange, object: nil)
+        applyStandby(from: standbyBefore)
+        coordinator.enforceClipboardHistory()
+        coordinator.refreshSetupStatus()
     }
 
     /// Hands a Quick Dictation change the file made to the coordinator, the

@@ -171,6 +171,24 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun `a model this build cannot run leaves the selection alone`() {
+        // The fdroid build has no sherpa: the picker's own test refuses the
+        // fixture's Parakeet, so the import keeps the phone's Whisper model.
+        val fdroid = { model: com.vocahq.vocaphone.local.LocalModelDescriptor ->
+            com.vocahq.vocaphone.local.LocalModelCatalog.isUsableOnDevice(model, totalRamGB = 8, sherpaAvailable = false)
+        }
+        val text = """{"format":"vocaphone-settings","schemaVersion":1,""" +
+            """"voiceModel":{"onDevice":true,"id":"parakeet-tdt-ctc-110m-en"}}"""
+        val phone = fresh.copy(settings = VocaPhoneSettings(localModelId = "base-q8_0"))
+        val refused = SettingsRestore.restore(SettingsBackup.decode(text), phone, canRunModel = fdroid)
+        assertEquals("base-q8_0", refused.state.settings.localModelId)
+        assertEquals(SettingsRestore.ModelOutcome.Unavailable("parakeet-tdt-ctc-110m-en"), refused.report.model)
+
+        val full = SettingsRestore.restore(SettingsBackup.decode(text), phone, canRunModel = { true })
+        assertEquals("parakeet-tdt-ctc-110m-en", full.state.settings.localModelId)
+    }
+
+    @Test
     fun `a gateway phone's file does not switch this phone to a gateway`() {
         val text = """{"format":"vocaphone-settings","schemaVersion":1,"voiceModel":{"onDevice":false,"id":""}}"""
         val outcome = SettingsRestore.restore(SettingsBackup.decode(text), fresh)

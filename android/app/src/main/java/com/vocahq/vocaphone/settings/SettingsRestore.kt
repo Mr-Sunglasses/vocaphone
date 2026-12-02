@@ -4,6 +4,7 @@ import com.vocahq.vocaphone.core.SettingsBackup
 import com.vocahq.vocaphone.ime.AutocorrectMemory
 import com.vocahq.vocaphone.ime.PersonalDictionary
 import com.vocahq.vocaphone.local.LocalModelCatalog
+import com.vocahq.vocaphone.local.LocalModelDescriptor
 import java.util.Locale
 import java.util.UUID
 
@@ -26,7 +27,11 @@ object SettingsRestore {
         /** Selected; the model may still have to be downloaded. */
         data class Selected(val id: String) : ModelOutcome
 
-        /** This build has no model by that id (another platform's, or retired). */
+        /**
+         * This build has no model by that id (another platform's, or retired),
+         * or this build and phone cannot run it (sherpa in the fdroid build, or
+         * too little memory): the picker would not offer it either.
+         */
         data class Unavailable(val id: String) : ModelOutcome
 
         /** The other phone used a gateway, which a file never carries. */
@@ -96,6 +101,8 @@ object SettingsRestore {
         knownTypos: Set<String> = emptySet(),
         /** How many typos the typing-fix memory can still take without dropping one. */
         fixRoom: Int = Int.MAX_VALUE,
+        /** The model picker's own test ([LocalModelManager.canRun]); a model failing it is left alone. */
+        canRunModel: (LocalModelDescriptor) -> Boolean = { true },
         newId: () -> String = { UUID.randomUUID().toString() },
     ): Outcome {
         val applied = BackupSettings.apply(backup.settings, state)
@@ -138,7 +145,7 @@ object SettingsRestore {
         val modelOutcome = when {
             model == null -> ModelOutcome.None
             !model.onDevice -> ModelOutcome.Gateway
-            LocalModelCatalog.find(model.id) == null -> ModelOutcome.Unavailable(model.id)
+            LocalModelCatalog.find(model.id)?.let(canRunModel) != true -> ModelOutcome.Unavailable(model.id)
             else -> {
                 settings = settings.copy(localTranscriptionEnabled = true, localModelId = model.id)
                 ModelOutcome.Selected(model.id)

@@ -2,6 +2,7 @@ package com.vocahq.vocaphone.settings
 
 import com.vocahq.vocaphone.core.SettingsBackup
 import com.vocahq.vocaphone.ime.KeyboardLanguages
+import com.vocahq.vocaphone.local.LocalModelDescriptor
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -15,6 +16,8 @@ internal class SettingsBackupService(
     private val settings: SettingsRepository,
     private val correctionLearning: CorrectionLearningStore,
     private val typingFixes: TypingFixStore,
+    /** Whether this build and phone can run a model: the picker's test. */
+    private val canRunModel: (LocalModelDescriptor) -> Boolean,
 ) {
     suspend fun export(appVersion: String, now: Instant = Instant.now()): String {
         val state = RestorableSettings(settings.current(), correctionLearning.current().enabled)
@@ -35,8 +38,13 @@ internal class SettingsBackupService(
         val fixRoom = typingFixes.room()
         var outcome: SettingsRestore.Outcome? = null
         settings.restoreBackup { current ->
-            SettingsRestore.restore(backup, RestorableSettings(current, learning), knownTypos, fixRoom = fixRoom)
-                .also { outcome = it }
+            SettingsRestore.restore(
+                backup,
+                RestorableSettings(current, learning),
+                knownTypos,
+                fixRoom = fixRoom,
+                canRunModel = canRunModel,
+            ).also { outcome = it }
                 .state.settings
         }
         val result = checkNotNull(outcome)

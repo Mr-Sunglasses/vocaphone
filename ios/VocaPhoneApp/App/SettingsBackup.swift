@@ -54,6 +54,10 @@ struct SettingsBackup: Equatable, Sendable {
         case tooLargeToExport
         case couldNotSave
 
+        /// Whether the import had already written its settings when it failed.
+        /// Every other failure is found before anything is changed.
+        var settingsWereWritten: Bool { self == .couldNotSave }
+
         var errorDescription: String? {
             switch self {
             case .notSettingsFile: "This file is not a vocaphone settings file."
