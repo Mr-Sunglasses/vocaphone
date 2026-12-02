@@ -35,8 +35,37 @@ enum KeyPlane: Equatable {
 /// test forwards from both. Changing one copy and not the others is silent:
 /// the stack simply starts claiming a strip the grid does not answer for.
 enum KeyboardChrome {
-    /// Between the dictation bar and the top row.
-    static let gapAboveKeys: CGFloat = 12
+    /// Whether iOS draws the keyboard's panel itself (iOS 26 and later).
+    ///
+    /// There it also adds a band of its own, about 17 pt, above a third-party
+    /// keyboard's view in portrait: the keyboard's frame is that much taller
+    /// than the height this extension asks for, and nothing can be drawn in
+    /// it. Measured in the iPhone 17 simulator (iOS 26.5) over the same field:
+    /// Apple's keyboard is 335 pt, and this one was 369 pt while it asked for
+    /// 277. So the room above the keys is budgeted against Apple's 51 pt from
+    /// panel top to first row, not against what looks airy in isolation.
+    static let systemDrawsPanel: Bool = {
+        if #available(iOS 26, *) { true } else { false }
+    }()
+
+    /// Between the strip and the top row. Apple's is 8 pt under a 44 pt bar
+    /// (6 pt in landscape); with the system's band above, 6 keeps this
+    /// keyboard within 9 pt of Apple's height whether or not iOS adds it.
+    static let gapAboveKeys: CGFloat = systemDrawsPanel ? 6 : 8
+    /// The one-row strip above the keys on an iPhone: Apple's 44 pt bar where
+    /// this view is the whole panel, and 38 pt where iOS adds its band.
+    static let phoneStripHeight: CGFloat = systemDrawsPanel ? 38 : 44
+    /// Above the strip. None: the strip's own controls carry their margin,
+    /// and on iOS 26 the system's band is already air above them.
+    static let topInset: CGFloat = 0
+    /// Under the last row of keys. The system draws its globe band below this
+    /// view; Apple's bottom row ends 3 pt above it.
+    static let bottomInset: CGFloat = 3
+    /// What the keyboard asks for on an upright iPhone with `gridHeight` of
+    /// keys: the strip, the gap and the bottom inset around them.
+    static func phoneHeight(gridHeight: CGFloat, stripHeight: CGFloat = phoneStripHeight) -> CGFloat {
+        topInset + stripHeight + gapAboveKeys + gridHeight + bottomInset
+    }
     /// Beyond the grid's left and right edges, out into the keyboard's own
     /// margin — wider than that margin, so a thumb landing on the bezel side
     /// of `a` or `l` is not thrown away.
@@ -758,7 +787,15 @@ struct KeyboardPalette: Equatable {
             // nothing for a translucent monochrome colour and silently scores
             // it as black. Everything else in this palette is RGB for the same
             // reason.
-            return isDark ? UIColor(red: 1, green: 1, blue: 1, alpha: 0.164) : .white
+            //
+            // Light is a film too. Apple's light key is white only over a
+            // light app: over the same glass it measures 235 on a black
+            // screen and 219 (green) on a magenta one, where an opaque white
+            // key stays 255 and reads as a sticker on the panel. 0.8 lands on
+            // 235 over black and 250 over white (iPhone 17, iOS 26.5).
+            return isDark
+                ? UIColor(red: 1, green: 1, blue: 1, alpha: 0.164)
+                : UIColor(red: 1, green: 1, blue: 1, alpha: 0.8)
         }
         return isDark ? UIColor(white: 0.29, alpha: 1) : .white
     }
@@ -771,7 +808,16 @@ struct KeyboardPalette: Equatable {
     /// over the row is standing on the keys themselves: left translucent, it
     /// shows the letters it exists to cover, which is what a magnified preview
     /// is for.
-    var raisedKey: UIColor { standardKey.compositedOver(background) }
+    ///
+    /// In dark the system's balloon is a step lighter than its keys, 83
+    /// against 61 on the same backdrop (iPhone 17, iOS 26.5), which is what
+    /// lets it read as lifted where it overlaps the row above.
+    var raisedKey: UIColor {
+        if usesUnifiedSystemKeyFill {
+            return isDark ? UIColor(red: 83 / 255, green: 83 / 255, blue: 83 / 255, alpha: 1) : .white
+        }
+        return standardKey.compositedOver(background)
+    }
 
     /// Visibly a step down from ``standardKey``, and neutral — a muddy or blue
     /// function key is what made the old palette read as someone else's product.

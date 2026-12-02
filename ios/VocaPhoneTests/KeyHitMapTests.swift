@@ -93,6 +93,24 @@ struct KeyHitMapTests {
         #expect(grid.hitMap.hysteresis < 12)
     }
 
+    /// Two thumbs overlap at speed. The system keyboard types a held letter
+    /// the moment the next finger lands, so letters come out in the order the
+    /// fingers arrived, whichever lifts first.
+    @Test func aHeldLetterOrSpaceRollsOverWhenAnotherFingerLands() {
+        #expect(KeyGridView.rollsOver(cap: .character("t"), isEngaged: true, isBusy: false))
+        #expect(KeyGridView.rollsOver(cap: .space, isEngaged: true, isBusy: false))
+        // A trace, an accent hold, the cursor trackpad or a slide off Shift
+        // keeps its own ending.
+        #expect(!KeyGridView.rollsOver(cap: .character("t"), isEngaged: true, isBusy: true))
+        // Slid off the key, so it would not have typed on lift either.
+        #expect(!KeyGridView.rollsOver(cap: .character("t"), isEngaged: false, isBusy: false))
+        // Symbols can send the keyboard back to letters when typed; they wait
+        // for their own lift, as do the keys that act on touch-down.
+        #expect(!KeyGridView.rollsOver(cap: .character("'"), isEngaged: true, isBusy: false))
+        #expect(!KeyGridView.rollsOver(cap: .delete, isEngaged: true, isBusy: false))
+        #expect(!KeyGridView.rollsOver(cap: .shift, isEngaged: true, isBusy: false))
+    }
+
     /// The whole point, in the geometry people actually type on: a finger that
     /// presses `d` a couple of points from its edge and skids six more must
     /// still produce `d`.
@@ -388,6 +406,24 @@ struct KeyHitMapTests {
         #expect(grid.completeKeyInteraction(six, shouldCommit: true))
         grid.endBatch()
         #expect(grid.plane == .letters)
+    }
+
+    /// A space typed by rollover has no lift of its own to settle its return to
+    /// letters. A plane key pressed by the finger that rolled it over must win:
+    /// the next lift used to send the user back to letters from symbols.
+    @Test func aPlaneKeyPressedAfterARolledOverSpaceKeepsItsPlane() throws {
+        let grid = Self.makeGrid(feedback: KeyboardFeedbackSpy(), delegate: KeyGridDelegateSpy())
+        grid.plane = .numbers
+        let five = try #require(grid.keyViews.first { $0.spec.cap == KeyCap.character("5") })
+        #expect(grid.completeKeyInteraction(five, shouldCommit: true))
+        grid.endBatch()
+        let space = try #require(grid.keyViews.first { $0.spec.cap == KeyCap.space })
+        #expect(grid.completeKeyInteraction(space, shouldCommit: true))
+
+        let symbols = try #require(grid.keyViews.first { $0.spec.cap == KeyCap.plane(.symbols) })
+        grid.performTouchDownAction(for: symbols, event: nil)
+        grid.endBatch()
+        #expect(grid.plane == .symbols)
     }
 
     /// A slide off the symbols key that types a digit, lifting with a space:

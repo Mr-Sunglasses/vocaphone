@@ -36,49 +36,61 @@ struct KeyboardHapticsTests {
 
     /// The click is the press, not the commit — the system keyboard sounds a
     /// key as the finger lands — and it never depends on the haptic preference.
-    @Test func pressingAKeyAlwaysClicksAndOnlyClicks() {
+    /// The tap lands with it, when the person asked for taps and the platform
+    /// allows them.
+    @Test func pressingAKeyAlwaysClicksAndTapsOnlyWhenAllowed() {
         for preferenceEnabled in [false, true] {
             for hasFullAccess in [false, true] {
+                let events = KeyboardFeedbackPolicy.events(
+                    for: .keyPressed,
+                    typingHapticsEnabled: preferenceEnabled,
+                    hasFullAccess: hasFullAccess
+                )
                 #expect(
-                    KeyboardFeedbackPolicy.events(
-                        for: .keyPressed,
-                        typingHapticsEnabled: preferenceEnabled,
-                        hasFullAccess: hasFullAccess
-                    ) == [.inputClick]
+                    events == (preferenceEnabled && hasFullAccess
+                        ? [.inputClick, .typingHaptic]
+                        : [.inputClick])
                 )
             }
         }
     }
 
-    /// Committing adds only the tactile half: clicking again on lift would
-    /// double every keystroke.
-    @Test func committingCarriesTheHapticButNotASecondClick() {
+    /// The press carried both halves, so the commit adds neither: a second
+    /// click or tap on the lift would double every keystroke.
+    @Test func committingAddsNothingToThePress() {
         for interaction in [
             KeyboardFeedbackInteraction.committedText,
             .committedKeyAction,
         ] {
-            #expect(
-                KeyboardFeedbackPolicy.events(
-                    for: interaction,
-                    typingHapticsEnabled: false,
-                    hasFullAccess: true
-                ).isEmpty
-            )
-            #expect(
-                KeyboardFeedbackPolicy.events(
-                    for: interaction,
-                    typingHapticsEnabled: true,
-                    hasFullAccess: false
-                ).isEmpty
-            )
-            #expect(
-                KeyboardFeedbackPolicy.events(
-                    for: interaction,
-                    typingHapticsEnabled: true,
-                    hasFullAccess: true
-                ) == [.typingHaptic]
-            )
+            for preferenceEnabled in [false, true] {
+                #expect(
+                    KeyboardFeedbackPolicy.events(
+                        for: interaction,
+                        typingHapticsEnabled: preferenceEnabled,
+                        hasFullAccess: true
+                    ).isEmpty
+                )
+            }
         }
+    }
+
+    /// A suggestion or a strip control has no key press before it, so its tap
+    /// is its own.
+    @Test func aTappedControlCarriesItsOwnHaptic() {
+        #expect(
+            KeyboardFeedbackPolicy.events(
+                for: .controlTapped,
+                typingHapticsEnabled: true,
+                hasFullAccess: true
+            ) == [.typingHaptic]
+        )
+        #expect(
+            KeyboardFeedbackPolicy.events(
+                for: .controlTapped,
+                typingHapticsEnabled: true,
+                hasFullAccess: false
+            ).isEmpty
+        )
     }
 
     /// A held Delete is a stream of separate deletions, and each one sounds —
@@ -144,6 +156,7 @@ struct KeyboardHapticsTests {
         haptics.attach(to: UIView(), hasFullAccess: false)
         haptics.keyPressed()
         haptics.textCommitted()
+        haptics.controlTapped()
         haptics.keyActionCommitted()
         haptics.deleteRepeated()
         haptics.selectionChanged()

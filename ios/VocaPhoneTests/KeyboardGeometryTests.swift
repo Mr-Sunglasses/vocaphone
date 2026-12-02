@@ -153,25 +153,71 @@ struct KeyboardGeometryTests {
     @Test func addingTheStripMadeTheKeyboardShorter() {
         // The heights this keyboard shipped with, before the strip existed.
         let previousIdleBar: CGFloat = 72
-        let chrome = 2 * 6 + 7.0
+        let previousChrome = 2 * 6 + 7.0
 
         for preference in KeyboardHeightPreference.allCases {
             let grid = KeyboardMetrics.resolved(for: Self.portrait, preference: preference)
             let bar = DictationBarMetrics.resolved(for: Self.portrait, preference: preference)
-            let idleTotal = chrome + bar.stripHeight + grid.gridHeight
-            let previousTotal = chrome + previousIdleBar + grid.gridHeight
+            let idleTotal = KeyboardChrome.phoneHeight(
+                gridHeight: grid.gridHeight,
+                stripHeight: bar.stripHeight
+            )
+            let previousTotal = previousChrome + previousIdleBar + grid.gridHeight
             #expect(
                 idleTotal < previousTotal,
-                "\\(preference) idle keyboard is \\(idleTotal)pt, was \\(previousTotal)pt"
+                "\(preference) idle keyboard is \(idleTotal)pt, was \(previousTotal)pt"
             )
         }
+    }
 
-        // The pinned reference for the default: 6pt inset twice, a 54pt strip,
-        // 7pt of spacing and the native-rhythm 205pt grid.
-        let standardGrid = KeyboardMetrics.resolved(for: Self.portrait, preference: .standard)
-        let standardBar = DictationBarMetrics.resolved(for: Self.portrait, preference: .standard)
-        #expect(standardBar.stripHeight == 54)
-        #expect(chrome + standardBar.stripHeight + standardGrid.gridHeight == 278)
+    /// The room above the keys is budgeted against Apple's keyboard, which is
+    /// 51 pt from the top of its panel to the first row (iPhone 17, iOS 26.5:
+    /// a 335 pt frame with 75 pt of globe band under the keys).
+    ///
+    /// On iOS 26 the system adds about 17 pt above a third-party keyboard in
+    /// portrait, so the strip and its gap come to 44 pt there: 9 pt over
+    /// Apple's with the band and 8 pt under without it. Before iOS 26 there is
+    /// no band and the numbers are Apple's own, 44 pt of bar over an 8 pt gap.
+    @Test func theRoomAboveTheKeysIsBudgetedAgainstTheSystemKeyboard() {
+        let grid = KeyboardMetrics.resolved(for: Self.portrait, preference: .standard)
+        let bar = DictationBarMetrics.resolved(for: Self.portrait, preference: .standard)
+        let aboveKeys = KeyboardChrome.topInset + bar.stripHeight + KeyboardChrome.gapAboveKeys
+        let total = KeyboardChrome.phoneHeight(gridHeight: grid.gridHeight, stripHeight: bar.stripHeight)
+        #expect(grid.gridHeight == 205)
+        if KeyboardChrome.systemDrawsPanel {
+            #expect(aboveKeys == 44)
+            #expect(total == 252)
+        } else {
+            #expect(aboveKeys == 52)
+            #expect(total == 260)
+        }
+        // Every height keeps the same strip: it is sized against the system's
+        // bar, not against the keys.
+        for preference in KeyboardHeightPreference.allCases {
+            let scaled = DictationBarMetrics.resolved(for: Self.portrait, preference: preference)
+            #expect(scaled.stripHeight == KeyboardChrome.phoneStripHeight)
+        }
+    }
+
+    /// Apple's balloon rises 66 pt over a 43 pt key. The top row cannot have
+    /// that: an extension draws nothing above its own view, so it takes the
+    /// room the strip and the gap leave, and never collapses to nothing.
+    @Test func theKeyPreviewRisesAsFarAsTheSystemsWhereThereIsRoom() {
+        #expect(abs(KeyGridView.previewRise(keyHeight: 43, roomAbove: 200) - 66) < 0.01)
+        // Top row under a 38 pt strip and a 6 pt gap.
+        #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 44) == 43)
+        // No room at all still leaves a head tall enough to read.
+        #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 0) == 43 * 0.6)
+    }
+
+    /// Up to three words share the strip equally; anything else scrolls.
+    @Test func upToThreeWordsStandInEqualCells() {
+        let words = ["works", "work", "worth"].map { TypingCandidate(text: $0, kind: .completion) }
+        #expect(CandidateRowLayout.usesEqualCells(words))
+        #expect(CandidateRowLayout.usesEqualCells(Array(words.prefix(1))))
+        #expect(!CandidateRowLayout.usesEqualCells([]))
+        #expect(!CandidateRowLayout.usesEqualCells(words + [TypingCandidate(text: "word", kind: .completion)]))
+        #expect(!CandidateRowLayout.usesEqualCells([TypingCandidate(text: "Paste", kind: .paste)]))
     }
 
     /// The strip is the shortest of the three bar shapes, in every orientation
@@ -183,8 +229,10 @@ struct KeyboardGeometryTests {
                 let bar = DictationBarMetrics.resolved(for: traits, preference: preference)
                 #expect(bar.height(for: .strip, expanded: false) <= bar.collapsedHeight)
                 #expect(bar.height(for: .status, expanded: true) == bar.expandedHeight)
-                // And a chip stays a target a thumb can actually hit.
-                #expect(bar.chipHeight >= 38)
+                // And a chip stays a target a thumb can actually hit, inside
+                // a strip that is now as short as the system's bar allows.
+                #expect(bar.chipHeight >= 36)
+                #expect(bar.chipHeight <= bar.stripHeight)
             }
         }
     }

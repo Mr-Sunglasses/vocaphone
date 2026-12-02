@@ -509,7 +509,9 @@ final class KeyPreviewView: UIView {
         backgroundColor = .clear
         shape.fillColor = palette.raisedKey.cgColor
         shape.shadowColor = UIColor.black.cgColor
-        shape.shadowOpacity = 0.22
+        // The system's balloon casts none on iOS 26; it is told from the row
+        // by being a step lighter (see `KeyboardPalette.raisedKey`).
+        shape.shadowOpacity = palette.usesSystemKeyboardBackdrop ? 0 : 0.22
         shape.shadowRadius = 5
         shape.shadowOffset = CGSize(width: 0, height: 3)
         layer.addSublayer(shape)

@@ -503,6 +503,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // setup expects the extension to prove its state.
         publishKeyboardStatus()
         KeyboardHaptics.shared.attach(to: view, hasFullAccess: hasFullAccess)
+        releaseEdgeTouchDelay()
 #if DEBUG
         installTouchWitnessOnWindow()
         FrameMonitor.start()
@@ -3206,7 +3207,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         }
 
         topBarContainer.translatesAutoresizingMaskIntoConstraints = false
-        topBarContainer.clipsToBounds = true
+        topBarContainer.clipsToBounds = false
         topBarContainer.addSubview(dictationBar)
         dictationBar.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -3259,11 +3260,11 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             ),
             stack.topAnchor.constraint(
                 greaterThanOrEqualTo: view.topAnchor,
-                constant: Self.chromeInset
+                constant: KeyboardChrome.topInset
             ),
             stack.bottomAnchor.constraint(
                 equalTo: view.bottomAnchor,
-                constant: -Self.chromeBottomInset
+                constant: -KeyboardChrome.bottomInset
             ),
             barHeight,
             gridHeight,
@@ -3277,7 +3278,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // which is the one part built to be any height.
         let stackTop = stack.topAnchor.constraint(
             equalTo: view.topAnchor,
-            constant: Self.chromeInset
+            constant: KeyboardChrome.topInset
         )
         stackTop.priority = UILayoutPriority(999)
         stackTop.isActive = true
@@ -3303,7 +3304,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         DictationBarModel.surfaceOwnsKeyboard(state, hasFullAccess: hasFullAccess)
     }
 
-    /// The margin between the keys and the edge of the screen.
+    /// The margin between the keys and the left and right edges of the screen.
     ///
     /// Three points, which is the system keyboard's, and it has to be the
     /// system keyboard's because every key's position is measured from it. At
@@ -3322,15 +3323,6 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     /// edge keys' targets out to this margin, so the outermost columns keep
     /// every point of touch target they had.
     private static let chromeInset: CGFloat = 3
-
-    /// The air under the last row of keys.
-    ///
-    /// The system draws its own globe and dictation bar below this view and
-    /// gives that bar its own padding; six more points of ours sat on top of it
-    /// and read as a gap the system keyboard does not have. None at all was
-    /// too little: over the same field in the iPhone 17 simulator, Apple's
-    /// bottom row ends 9 px (3 pt) higher above that system bar than ours did.
-    private static let chromeBottomInset: CGFloat = 3
 
     /// Sizes everything from the current traits instead of a single portrait
     /// iPhone constant, and gives the dictation bar only as much room as the
@@ -3373,14 +3365,13 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // jump: two sums over the same three numbers, and any drift between
         // them moves the keyboard, which the host app sits on the bottom of the
         // screen. There is one sum now.
-        let keyboardHeight = Self.chromeInset
-            + Self.chromeBottomInset
-            + barHeight
-            + KeyboardChrome.gapAboveKeys
-            + metrics.gridHeight
+        let keyboardHeight = KeyboardChrome.phoneHeight(
+            gridHeight: metrics.gridHeight,
+            stripHeight: barHeight
+        )
 
         let wantedBarHeight = surfaceFillsKeyboard
-            ? keyboardHeight - Self.chromeInset - Self.chromeBottomInset
+            ? keyboardHeight - KeyboardChrome.topInset - KeyboardChrome.bottomInset
             : barHeight
         // Nothing moved, so nothing is animated.
         //
@@ -3594,6 +3585,18 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         case .numbersAndPunctuation: .numbers
         default: .letters
         }
+    }
+
+    /// Stops iOS holding back touches that land beside the screen's edges.
+    ///
+    /// The window's own gesture recognizers (the system's edge swipes) delay
+    /// a touch that begins near an edge until they have decided it is not
+    /// theirs. On a keyboard that is `q`, `a`, `p`, `l`, Shift and Delete: the
+    /// press draws and types a beat after the same press in the middle of a
+    /// row. The recognizers still recognise; they only stop withholding the
+    /// touch from the keys while they think.
+    private func releaseEdgeTouchDelay() {
+        view.window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
     }
 
     /// Fields can request a dark keyboard inside a light app, so the appearance

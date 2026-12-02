@@ -319,7 +319,7 @@ final class DictationSurfaceState: ObservableObject {
     /// at all.
     @MainActor
     func tap() {
-        KeyboardHaptics.shared.textCommitted()
+        KeyboardHaptics.shared.controlTapped()
     }
 
     /// Announces a change only when there is one.
@@ -697,7 +697,7 @@ final class TypingRowState: ObservableObject {
     /// Full Access is honoured — see the note on the surface's own `tap()`.
     @MainActor
     func tap() {
-        KeyboardHaptics.shared.textCommitted()
+        KeyboardHaptics.shared.controlTapped()
     }
 }
 
@@ -726,15 +726,19 @@ struct DictationSurfaceView: View {
     ///
     /// 60 was picked by eye from a mockup and came out a third larger than the
     /// toolbar buttons on the app's own home screen.
-    private static let buttonDiameter: CGFloat = 44
+    ///
+    /// On an iPhone it is now whatever the strip leaves: the strip is sized
+    /// against the system's prediction bar (see ``KeyboardChrome``), and the
+    /// controls take it less a point or two of air.
+    private static let buttonDiameter: CGFloat = SurfaceStripMetrics.controlHeight
     /// The air around the control row.
     ///
     /// Ten above and nothing below sat the buttons on the keys; six and four
     /// puts the row in the middle of its strip. The sides matter for the same
     /// reason — the keyboard's own inset is six points, and a round control
     /// against that edge reads as falling off it.
-    private static let topInset: CGFloat = 6
-    private static let bottomInset: CGFloat = 4
+    private static let topInset: CGFloat = SurfaceStripMetrics.topInset
+    private static let bottomInset: CGFloat = SurfaceStripMetrics.bottomInset
     private static let sideInset: CGFloat = 6
     /// Glyphs at the toolbar's own weight and size, for the same reason.
     private static let glyphSize: CGFloat = 17
@@ -2037,10 +2041,36 @@ struct DictationSurfaceView: View {
 /// Its own view on purpose: it observes ``TypingRowState`` and nothing else, so
 /// the letter-by-letter churn of candidates redraws these words and leaves the
 /// glass, the waveform and the menus alone.
+/// The control row's own numbers, shared by the surface and its candidates.
+///
+/// An iPad keeps the roomy row it had: its strip is 62 pt and iOS adds nothing
+/// above it. A phone's row fills ``KeyboardChrome/phoneStripHeight`` exactly.
+@MainActor
+enum SurfaceStripMetrics {
+    static let isPhone = UIDevice.current.userInterfaceIdiom != .pad
+    static let topInset: CGFloat = isPhone ? (KeyboardChrome.systemDrawsPanel ? 1 : 2) : 6
+    static let bottomInset: CGFloat = isPhone ? (KeyboardChrome.systemDrawsPanel ? 1 : 2) : 4
+    static let controlHeight: CGFloat = isPhone
+        ? KeyboardChrome.phoneStripHeight - topInset - bottomInset
+        : 44
+}
+
+/// How the candidates share the strip.
+enum CandidateRowLayout {
+    /// Up to three plain words stand in equal cells, as the system's
+    /// prediction bar lays them out. Anything that is not a word (Paste, a
+    /// writing fix with its own label) or a longer row scrolls instead.
+    static func usesEqualCells(_ candidates: [TypingCandidate]) -> Bool {
+        !candidates.isEmpty && candidates.count <= 3 && candidates.allSatisfy { candidate in
+            candidate.kind != .paste && !(candidate.kind == .writingFix && candidate.payload != nil)
+        }
+    }
+}
+
 private struct CandidateRow: View {
     @ObservedObject var state: TypingRowState
 
-    private static let rowHeight: CGFloat = 44
+    private static let rowHeight: CGFloat = SurfaceStripMetrics.controlHeight
 
     var body: some View {
         // Scrolls rather than squeezes. Dividing the row equally meant every
@@ -2055,25 +2085,38 @@ private struct CandidateRow: View {
         // the scroll comes back. What does not come back is `ViewThatFits`,
         // which was measured making it worse — it builds and measures every
         // branch it might choose, mask and all.
-        ScrollView(.horizontal) {
-            row
-        }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .modifier(ScrollEdgeEffectHiddenModifier())
-        // The fade says "there is more this way" without a scrollbar, which on
-        // a strip this short would be most of the strip.
-        .mask {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 0),
-                    .init(color: .black, location: 0.04),
-                    .init(color: .black, location: 0.96),
-                    .init(color: .clear, location: 1),
-                ],
-                startPoint: .leading,
-                endPoint: .trailing
-            )
+        //
+        // Up to three plain words are the exception, and the common case: they
+        // stand in equal cells, as the system's prediction bar does, so the
+        // middle word is under the same thumb on every keystroke instead of
+        // sliding with the widths of its neighbours. A long word shrinks a
+        // little before it is ever cut. Chips that are not words (Paste, a
+        // writing fix) and longer rows keep the scroll.
+        Group {
+            if usesEqualCells {
+                row(equalCells: true)
+            } else {
+                ScrollView(.horizontal) {
+                    row(equalCells: false)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+                .modifier(ScrollEdgeEffectHiddenModifier())
+                // The fade says "there is more this way" without a scrollbar,
+                // which on a strip this short would be most of the strip.
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.04),
+                            .init(color: .black, location: 0.96),
+                            .init(color: .clear, location: 1),
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+            }
         }
         .frame(maxWidth: .infinity)
         .animation(
@@ -2084,7 +2127,12 @@ private struct CandidateRow: View {
         )
     }
 
-    private var row: some View {
+    /// Whether the candidates stand in equal cells rather than scroll.
+    private var usesEqualCells: Bool {
+        CandidateRowLayout.usesEqualCells(state.candidates)
+    }
+
+    private func row(equalCells: Bool) -> some View {
         HStack(spacing: 0) {
             // Identified by the word, not by the slot. On `\.offset` SwiftUI
             // treats the candidate for a new prefix as the same chip with new
@@ -2093,8 +2141,14 @@ private struct CandidateRow: View {
             ForEach(Array(state.candidates.enumerated()), id: \.element.identity) { index, candidate in
                 if index > 0 {
                     Divider()
-                        .frame(height: 20)
-                        .padding(.horizontal, 2)
+                        .frame(height: equalCells ? 24 : 20)
+                        .padding(.horizontal, equalCells ? 0 : 2)
+                        // The system hides the rule beside its highlighted
+                        // word: the capsule is the edge there.
+                        .opacity(
+                            equalCells && (candidate.isEmphasised
+                                || state.candidates[index - 1].isEmphasised) ? 0 : 1
+                        )
                 }
                 if candidate.kind == .paste {
                     // The system's own control: it hands the clipboard over
@@ -2146,12 +2200,14 @@ private struct CandidateRow: View {
                         }
                     }
                         .lineLimit(1)
-                        // No truncation and no equal shares: each word takes
-                        // the width it needs, and the row scrolls. An ellipsis
-                        // in a suggestion is a word the reader has to guess at.
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: Self.rowHeight)
+                        // Scrolling: no truncation, each word takes the width
+                        // it needs. An ellipsis in a suggestion is a word the
+                        // reader has to guess at. In equal cells a long word
+                        // shrinks instead, as the system's does.
+                        .minimumScaleFactor(equalCells ? 0.6 : 1)
+                        .fixedSize(horizontal: !equalCells, vertical: false)
+                        .padding(.horizontal, equalCells ? 6 : 14)
+                        .frame(maxWidth: equalCells ? .infinity : nil, minHeight: Self.rowHeight)
                         .background {
                             // The one the keyboard will apply when you press
                             // space still has to be tellable from the rest —
@@ -2161,7 +2217,7 @@ private struct CandidateRow: View {
                                 .fill(state.isDark ? Color.white.opacity(0.14) : Color.white)
                                 .opacity(candidate.isEmphasised ? 1 : 0)
                         }
-                        .contentShape(Capsule())
+                        .contentShape(equalCells ? AnyShape(Rectangle()) : AnyShape(Capsule()))
                 }
                 .buttonStyle(CandidateButtonStyle(isDark: state.isDark))
                 .accessibilityLabel(Self.accessibilityLabel(for: candidate))

@@ -43,6 +43,8 @@ enum KeyboardFeedbackInteraction {
     case keyPressed
     case committedText
     case committedKeyAction
+    /// A tap on something that is not a key: a suggestion, a strip control.
+    case controlTapped
     case deleteRepeated
     case selectionChanged
     case dictationAction
@@ -59,19 +61,18 @@ enum KeyboardFeedbackPolicy {
         let allowsHaptics = typingHapticsEnabled && hasFullAccess
         switch interaction {
         case .keyPressed:
-            // The system keyboard clicks the instant a finger lands, not when
-            // it lifts. Feedback that waits for the commit arrives after the
-            // key has already animated, which is what reads as "not native".
-            return [.inputClick]
-        case .committedText:
-            // The click has already been played on touch-down. What waits for
-            // the commit is the tactile confirmation, so a cancelled or
-            // slid-away touch never buzzes for a character it did not insert.
-            return allowsHaptics ? [.typingHaptic] : []
-        case .committedKeyAction:
-            // Shift, Delete, plane switching and the globe resolve on
-            // touch-down, so their haptic lands with the same press that
-            // already clicked.
+            // The system keyboard clicks and taps the instant a finger lands,
+            // not when it lifts. Feedback that waits for the commit arrives
+            // after the key has already drawn its press, and at typing speed
+            // that reads as the keyboard answering a beat late. (The tap used
+            // to wait for the commit, so a slid-away touch never buzzed; the
+            // system's does, and matching its timing is worth more.)
+            return allowsHaptics ? [.inputClick, .typingHaptic] : [.inputClick]
+        case .committedText, .committedKeyAction:
+            // The press already sounded and tapped. A second of either on the
+            // lift would double every keystroke.
+            return []
+        case .controlTapped:
             return allowsHaptics ? [.typingHaptic] : []
         case .deleteRepeated:
             // The click stays — the system keyboard sounds every deletion, and
@@ -97,9 +98,9 @@ enum KeyboardFeedbackPolicy {
 /// A standard keyboard click is audio feedback controlled by iOS Settings. It
 /// is not a haptic, must not be disabled by VocaPhone's optional tactile
 /// preference, and is played on touch-down because that is when the system
-/// keyboard plays it. Custom haptics are deliberately opt-in and wait for the
-/// interaction to commit. The rarer events vary against typing's tap rather
-/// than sitting below it.
+/// keyboard plays it. Custom haptics are deliberately opt-in and land with the
+/// press as well, as the system's do. The rarer events vary against typing's
+/// tap rather than sitting below it.
 @MainActor
 final class KeyboardHaptics: KeyboardFeedbackProviding {
     static let shared = KeyboardHaptics()
@@ -186,11 +187,17 @@ final class KeyboardHaptics: KeyboardFeedbackProviding {
         perform(.keyPressed)
     }
 
-    /// A character, space, Return, or emoji that has actually inserted. Calling
-    /// this only after target resolution prevents a missed or cancelled touch
-    /// from confirming the wrong key in the person's hand.
+    /// A character, space or Return that has actually inserted. Silent now:
+    /// its press already clicked and tapped. Kept as the place a commit is
+    /// announced, so the grid's own tests can still see one.
     func textCommitted() {
         perform(.committedText)
+    }
+
+    /// A tap on a suggestion or a strip control, which has no key press
+    /// before it to carry the tap.
+    func controlTapped() {
+        perform(.controlTapped)
     }
 
     /// An immediate keyboard control such as Shift, Delete, plane switching, or

@@ -80,21 +80,21 @@ private struct KeyboardPreviewRepresentable: UIViewRepresentable {
 
     /// The same arithmetic the extension does, so the preview is the height the
     /// keyboard will actually be.
-    static let chromeInset: CGFloat = 6
-    static let chromeSpacing: CGFloat = 12
+    static let chromeInset: CGFloat = 3
+    static let chromeSpacing: CGFloat = KeyboardChrome.gapAboveKeys
 
     static func height(for preference: KeyboardHeightPreference, numberRow: Bool = false) -> CGFloat {
         let traits = UITraitCollection { $0.verticalSizeClass = .regular }
         let grid = KeyboardMetrics.resolved(for: traits, preference: preference).withNumberRow(numberRow)
         let bar = DictationBarMetrics.resolved(for: traits, preference: preference)
-        return 2 * chromeInset + bar.stripHeight + chromeSpacing + grid.gridHeight
+        return KeyboardChrome.phoneHeight(gridHeight: grid.gridHeight, stripHeight: bar.stripHeight)
     }
 
     /// The band above the keys, where the dictation row sits.
     static func stripAreaHeight(for preference: KeyboardHeightPreference) -> CGFloat {
         let traits = UITraitCollection { $0.verticalSizeClass = .regular }
         let bar = DictationBarMetrics.resolved(for: traits, preference: preference)
-        return chromeInset + bar.stripHeight + chromeSpacing / 2
+        return KeyboardChrome.topInset + bar.stripHeight + chromeSpacing / 2
     }
 
     func makeUIView(context: Context) -> KeyboardPreviewContainer {
@@ -206,7 +206,12 @@ final class KeyboardPreviewContainer: UIView {
         let inset = KeyboardPreviewRepresentable.chromeInset
         let spacing = KeyboardPreviewRepresentable.chromeSpacing
         let width = bounds.width - 2 * inset
-        bar.frame = CGRect(x: inset, y: inset, width: width, height: barMetrics.stripHeight)
+        bar.frame = CGRect(
+            x: inset,
+            y: KeyboardChrome.topInset,
+            width: width,
+            height: barMetrics.stripHeight
+        )
         grid.frame = CGRect(
             x: inset,
             y: bar.frame.maxY + spacing,
