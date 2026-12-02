@@ -19,6 +19,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import com.vocahq.vocaphone.R
 import com.vocahq.vocaphone.core.DictationPhase
 import com.vocahq.vocaphone.core.DictationState
+import com.vocahq.vocaphone.core.ElapsedTime
 import com.vocahq.vocaphone.dictation.DictationController
 import com.vocahq.vocaphone.dictation.DictationService
 import com.vocahq.vocaphone.dictation.DictationSource
@@ -216,12 +217,10 @@ class BubbleController(
         // themselves as the model catches up and only settle after the gateway's
         // post-processing, so a live preview next to the text field the user is
         // dictating into is noise — and wrong often enough to be distracting.
-        status?.text = when {
-            state.approachingLimit && state.phase == DictationPhase.LISTENING ->
-                "Listening — one minute left"
-
-            else -> state.statusText
-        }
+        // Level updates arrive ten times a second; the text changes once.
+        // setText relays out the overlay even for the same string.
+        val line = bubbleStatusLine(state)
+        if (status?.text?.toString() != line) status?.text = line
         status?.visibility = if (state.phase == DictationPhase.IDLE) View.GONE else View.VISIBLE
         finish?.visibility = if (state.phase.holdsMicrophone) View.VISIBLE else View.GONE
         mic?.isSelected = state.phase.holdsMicrophone
@@ -405,6 +404,19 @@ class BubbleController(
         const val SNOOZE_MILLIS = 15 * 60 * 1000L
         const val SNOOZE_LABEL = "Hide the bubble for 15 minutes"
     }
+}
+
+/**
+ * The line beside the bubble's mic. While recording it carries the elapsed
+ * time, as the keyboard's bar does; the bubble's TalkBack label stays the phase
+ * alone so a screen reader is not read a clock every second.
+ */
+internal fun bubbleStatusLine(state: DictationState): String = when {
+    state.phase == DictationPhase.LISTENING && state.approachingLimit ->
+        "${ElapsedTime.format(state.recordedMillis)} · one minute left"
+    state.phase == DictationPhase.LISTENING ->
+        "Listening · ${ElapsedTime.format(state.recordedMillis)}"
+    else -> state.statusText
 }
 
 /** What the bubble's mic says it will do, for TalkBack. */

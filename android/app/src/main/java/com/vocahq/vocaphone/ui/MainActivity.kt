@@ -540,6 +540,8 @@ fun VocaPhoneApp(
                 onAutomaticInsertion = viewModel::setAutomaticInsertion,
                 onBubbleBehavior = viewModel::setBubbleBehavior,
                 onToggleExcludedApp = viewModel::toggleExcludedApp,
+                onToggleAllowedApp = viewModel::toggleAllowedApp,
+                defaultSmsPackage = remember { viewModel.defaultSmsPackage() },
                 page = settingsPage,
                 onPageChange = { settingsPage = it },
                 openLanguagePicker = openLanguagePicker,

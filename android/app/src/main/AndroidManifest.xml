@@ -101,6 +101,11 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Only the recording notification's own Copy last action reaches it. -->
+        <receiver
+            android:name=".dictation.CopyLastTranscriptReceiver"
+            android:exported="false" />
+
         <service
             android:name=".local.ModelDownloadService"
             android:exported="false"

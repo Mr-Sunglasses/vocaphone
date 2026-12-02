@@ -127,6 +127,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.positionInWindow
 import com.vocahq.vocaphone.core.DictationPhase
 import com.vocahq.vocaphone.core.DictationState
+import com.vocahq.vocaphone.core.ElapsedTime
 import com.vocahq.vocaphone.core.ModelLanguageSupport
 import com.vocahq.vocaphone.core.ModelTranslationSupport
 import com.vocahq.vocaphone.core.TranscriptionLanguage
@@ -1624,8 +1625,17 @@ private fun DictationBar(
                     )
                     .semantics {
                         role = Role.Button
-                        contentDescription = "Keyboard menu"
-                        if (!menuEnabled) disabled()
+                        // The only way to close the tile menu now (#299), so
+                        // TalkBack needs an action, not just the raw tap below.
+                        contentDescription = if (menuOpen) "Close keyboard menu" else "Keyboard menu"
+                        if (!menuEnabled) {
+                            disabled()
+                        } else {
+                            onClick {
+                                onMenuTap()
+                                true
+                            }
+                        }
                     }
                     .pointerInput(menuEnabled, menuOpen) {
                         if (!menuEnabled) return@pointerInput
@@ -1778,7 +1788,11 @@ private fun DictationBar(
                 )
             }
         }
-        if (panelTitle != null) {
+        // The tile menu closes from the menu button that opened it (#299). A
+        // grey X beside the mic read as part of the mic, and in the same spot
+        // as the red discard X a dictation shows. The pickers the menu opens
+        // keep theirs: the menu button there goes back to the tiles.
+        if (panelTitle != null && !menuOpen) {
             ToolbarCloseButton(onClick = onClosePanel)
         }
         if (barAction != null) {
@@ -4563,8 +4577,4 @@ private fun keyDescription(
     }
 }
 
-private fun formatDuration(millis: Long): String {
-    val totalSeconds = (millis / 1_000).coerceAtLeast(0)
-    val seconds = (totalSeconds % 60).toString().padStart(2, '0')
-    return "${totalSeconds / 60}:$seconds"
-}
+private fun formatDuration(millis: Long): String = ElapsedTime.format(millis)

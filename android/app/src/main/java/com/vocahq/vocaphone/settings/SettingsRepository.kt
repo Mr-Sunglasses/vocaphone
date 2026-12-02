@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.vocahq.vocaphone.core.ChineseScript
 import com.vocahq.vocaphone.core.DictationTone
+import com.vocahq.vocaphone.core.FloatingMicApps
 import com.vocahq.vocaphone.core.MaximumRecordingLength
 import com.vocahq.vocaphone.core.MicrophonePreference
 import com.vocahq.vocaphone.core.ModelLanguageSupport
@@ -145,17 +146,32 @@ enum class AudioRetention(val hours: Int) {
     }
 }
 
-/** When the floating mic bubble is allowed to appear. X builds only. */
+/**
+ * When the floating mic bubble is allowed to appear. X builds only.
+ *
+ * Nothing stored means [ALLOWED_APPS] for a new install, and
+ * [EVERY_EDITABLE_FIELD] for anyone who accepted the accessibility disclosure
+ * before the allowlist existed: their bubble keeps appearing where it did
+ * until they choose otherwise (#504). See [SettingsRepository.setDisclosureAccepted].
+ */
 enum class BubbleBehavior {
+    ALLOWED_APPS,
     EVERY_EDITABLE_FIELD,
     OFF,
     ;
 
     val displayName: String
         get() = when (this) {
+            ALLOWED_APPS -> "Only in the apps you choose"
             EVERY_EDITABLE_FIELD -> "Every eligible text field"
             OFF -> "Never (app only)"
         }
+
+    companion object {
+        fun fromStored(name: String?, disclosureAccepted: Boolean): BubbleBehavior =
+            entries.firstOrNull { it.name == name }
+                ?: if (disclosureAccepted) EVERY_EDITABLE_FIELD else ALLOWED_APPS
+    }
 }
 
 /**
@@ -435,9 +451,18 @@ data class VocaPhoneSettings(
      */
     val automaticInsertion: Boolean = true,
     /** Whether the floating bubble may appear over an editable field. X build only. */
-    val bubbleBehavior: BubbleBehavior = BubbleBehavior.EVERY_EDITABLE_FIELD,
-    /** Apps the bubble stays out of and reads nothing in. X build only. */
+    val bubbleBehavior: BubbleBehavior = BubbleBehavior.ALLOWED_APPS,
+    /**
+     * With [BubbleBehavior.EVERY_EDITABLE_FIELD]: apps the bubble stays out of
+     * and reads nothing in. X build only.
+     */
     val excludedPackages: Set<String> = emptySet(),
+    /**
+     * With [BubbleBehavior.ALLOWED_APPS]: the only apps the bubble appears in.
+     * Null until the user first edits it, meaning the messaging defaults in
+     * [com.vocahq.vocaphone.core.FloatingMicApps]. X build only.
+     */
+    val bubbleAllowedPackages: Set<String>? = null,
     /**
      * The prominent accessibility disclosure has been read and accepted. the X build
      * only — the keyboard build never asks for accessibility access.
@@ -622,9 +647,50 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setBubbleBehavior(behavior: BubbleBehavior) = put(Keys.BUBBLE_BEHAVIOR, behavior.name)
 
-    suspend fun setExcludedPackages(packages: Set<String>) = put(Keys.EXCLUDED_PACKAGES, packages)
+    /**
+     * Ticks or unticks an app under "Allowed apps" (#504). Read and write in
+     * one edit, so two quick taps cannot both start from the same list and
+     * have the second write drop the first.
+     */
+    suspend fun toggleBubbleAllowedPackage(packageName: String, defaultSmsPackage: String?) {
+        context.dataStore.edit { preferences ->
+            val lists = FloatingMicApps.toggle(
+                stored = preferences[Keys.BUBBLE_ALLOWED_PACKAGES],
+                defaultSmsPackage = defaultSmsPackage,
+                excluded = preferences[Keys.EXCLUDED_PACKAGES].orEmpty(),
+                packageName = packageName,
+            )
+            preferences[Keys.BUBBLE_ALLOWED_PACKAGES] = lists.allowed
+            preferences[Keys.EXCLUDED_PACKAGES] = lists.excluded
+        }
+    }
 
-    suspend fun setDisclosureAccepted(accepted: Boolean) = put(Keys.DISCLOSURE_ACCEPTED, accepted)
+    /** Ticks or unticks an app under "Excluded apps", in one edit for the same reason. */
+    suspend fun toggleExcludedPackage(packageName: String) {
+        context.dataStore.edit { preferences ->
+            val current = preferences[Keys.EXCLUDED_PACKAGES].orEmpty()
+            preferences[Keys.EXCLUDED_PACKAGES] =
+                if (packageName in current) current - packageName else current + packageName
+        }
+    }
+
+    /**
+     * Accepting also pins the bubble's behaviour if none is stored yet, in the
+     * same edit. An unset behaviour reads as "every field" for someone who
+     * accepted before the allowlist existed; without pinning it here, a new
+     * user would flip to that the moment they accepted.
+     */
+    suspend fun setDisclosureAccepted(accepted: Boolean) {
+        context.dataStore.edit { preferences ->
+            if (accepted && preferences[Keys.BUBBLE_BEHAVIOR] == null) {
+                preferences[Keys.BUBBLE_BEHAVIOR] = BubbleBehavior.fromStored(
+                    null,
+                    disclosureAccepted = preferences[Keys.DISCLOSURE_ACCEPTED] ?: false,
+                ).name
+            }
+            preferences[Keys.DISCLOSURE_ACCEPTED] = accepted
+        }
+    }
 
     suspend fun setModelIdleTimeout(timeout: ModelIdleTimeout) =
         put(Keys.MODEL_IDLE_TIMEOUT, timeout.storedValue)
@@ -1203,10 +1269,12 @@ class SettingsRepository(private val context: Context) {
         snippets = Snippet.decode(this[Keys.SNIPPETS]),
         replacements = WordReplacement.decode(this[Keys.REPLACEMENTS]),
         automaticInsertion = this[Keys.AUTOMATIC_INSERTION] ?: true,
-        bubbleBehavior = this[Keys.BUBBLE_BEHAVIOR]?.let { name ->
-            BubbleBehavior.entries.firstOrNull { it.name == name }
-        } ?: BubbleBehavior.EVERY_EDITABLE_FIELD,
+        bubbleBehavior = BubbleBehavior.fromStored(
+            this[Keys.BUBBLE_BEHAVIOR],
+            disclosureAccepted = this[Keys.DISCLOSURE_ACCEPTED] ?: false,
+        ),
         excludedPackages = this[Keys.EXCLUDED_PACKAGES].orEmpty(),
+        bubbleAllowedPackages = this[Keys.BUBBLE_ALLOWED_PACKAGES],
         disclosureAccepted = this[Keys.DISCLOSURE_ACCEPTED] ?: false,
         clipboardEntries = clipboardEntriesForDisplay(),
         clipboardRetention = clipboardRetention(),
@@ -1310,6 +1378,7 @@ class SettingsRepository(private val context: Context) {
         val AUTOMATIC_INSERTION = booleanPreferencesKey("automatic_insertion")
         val BUBBLE_BEHAVIOR = stringPreferencesKey("bubble_behavior")
         val EXCLUDED_PACKAGES = stringSetPreferencesKey("excluded_packages")
+        val BUBBLE_ALLOWED_PACKAGES = stringSetPreferencesKey("bubble_allowed_packages")
         val DISCLOSURE_ACCEPTED = booleanPreferencesKey("disclosure_accepted")
         val LAST_REPORTED_EXIT_AT = longPreferencesKey("last_reported_process_exit_at")
         val CLIPBOARD_ENTRIES = stringPreferencesKey("keyboard_clipboard_entries")

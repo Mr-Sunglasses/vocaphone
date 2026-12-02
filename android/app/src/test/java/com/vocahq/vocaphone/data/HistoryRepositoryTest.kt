@@ -15,6 +15,11 @@ class HistoryRepositoryTest {
         val records = linkedMapOf<String, DictationRecordEntity>()
         override fun observeRecent(limit: Int): Flow<List<DictationRecordEntity>> = emptyFlow()
         override suspend fun find(sessionId: String) = records[sessionId]
+        // Mirrors the SQL: newest by creation, empty transcripts skipped.
+        override suspend fun latestTranscript() = records.values
+            .filter { !it.transcript.isNullOrEmpty() }
+            .maxByOrNull { it.createdAt }
+            ?.transcript
         override suspend fun upsert(record: DictationRecordEntity) {
             records[record.sessionId] = record
         }
@@ -37,6 +42,19 @@ class HistoryRepositoryTest {
                 updatedAt = now,
             )
         }
+    }
+
+    @Test
+    fun `copy last reads the newest transcript and nothing when there is none`() = runBlocking {
+        val dao = MemoryDao()
+        val history = HistoryRepository(dao)
+        assertNull(history.latestTranscript())
+        history.recordSuccess("a", "en", "clean", "first", null, insertedIntoField = true, now = 1)
+        history.recordSuccess("b", "en", "clean", "second", null, insertedIntoField = false, now = 2)
+        assertEquals("second", history.latestTranscript())
+        dao.upsert(dao.records.getValue("b").copy(transcript = "   "))
+        // Blank is not something to copy.
+        assertNull(history.latestTranscript())
     }
 
     @Test

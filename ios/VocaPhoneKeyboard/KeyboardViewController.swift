@@ -2964,11 +2964,15 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         guard state == .recording else {
             recordingStartedAt = nil
             dictationBar.setElapsed(nil)
+            dictationSurfaceState.recordingStartedAt = nil
             return
         }
         let start = recordingStartedAt ?? Date()
         recordingStartedAt = start
         dictationBar.setElapsed(Date().timeIntervalSince(start))
+        // The surface owns the keyboard while recording and hides the bar, so
+        // it carries the time too.
+        dictationSurfaceState.recordingStartedAt = start
     }
 
     /// The keyboard is often not the view the user is looking at while a

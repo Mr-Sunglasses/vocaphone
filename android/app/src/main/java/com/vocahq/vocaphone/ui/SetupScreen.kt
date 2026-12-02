@@ -885,7 +885,8 @@ fun AccessibilityDisclosure(
                 "it, and only in memory. Field text is never stored, logged, or sent " +
                 "anywhere — not to the gateway, and not to us. The mic stays " +
                 "hidden in password and payment fields, on system permission " +
-                "screens, and in any app you exclude.",
+                "screens, and in apps you have not allowed (messaging apps to " +
+                "start with; change the list in Settings).",
             style = MaterialTheme.typography.bodyMedium,
         )
         if (accepted) {

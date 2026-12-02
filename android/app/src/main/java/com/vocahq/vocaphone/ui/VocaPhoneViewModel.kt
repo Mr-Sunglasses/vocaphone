@@ -10,6 +10,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.provider.Telephony
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vocahq.vocaphone.VocaPhoneApplication
@@ -73,7 +74,7 @@ data class ConnectionReport(
     val message: String,
 )
 
-/** One launchable app, for the X build "excluded apps" bubble blocklist. */
+/** One launchable app, for the X build bubble's allowed and excluded app lists. */
 data class InstalledApp(val packageName: String, val label: String)
 
 /**
@@ -559,7 +560,7 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     fun setAudioRetention(retention: AudioRetention) =
         viewModelScope.launch { container.settings.setAudioRetention(retention) }
 
-    // X build only: the floating mic's insert/show behavior and app blocklist.
+    // X build only: the floating mic's insert/show behavior and its app lists.
     fun setAutomaticInsertion(enabled: Boolean) =
         viewModelScope.launch { container.settings.setAutomaticInsertion(enabled) }
 
@@ -572,12 +573,19 @@ class VocaPhoneViewModel @JvmOverloads constructor(
     }
 
     fun toggleExcludedApp(packageName: String) {
+        viewModelScope.launch { container.settings.toggleExcludedPackage(packageName) }
+    }
+
+    /** Adds or removes an app from the floating mic's allowlist (#504). */
+    fun toggleAllowedApp(packageName: String) {
         viewModelScope.launch {
-            val current = container.settings.current().excludedPackages
-            val updated = if (packageName in current) current - packageName else current + packageName
-            container.settings.setExcludedPackages(updated)
+            container.settings.toggleBubbleAllowedPackage(packageName, defaultSmsPackage())
         }
     }
+
+    /** The phone's default SMS app, which the allowlist's defaults include. */
+    fun defaultSmsPackage(): String? =
+        runCatching { Telephony.Sms.getDefaultSmsPackage(getApplication()) }.getOrNull()
 
     fun loadInstalledApps() {
         if (_installedApps.value.isNotEmpty()) return

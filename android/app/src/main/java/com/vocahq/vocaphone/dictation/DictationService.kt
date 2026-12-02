@@ -12,6 +12,7 @@ import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.vocahq.vocaphone.NotificationIds
@@ -258,6 +259,17 @@ class DictationService : Service() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
+        // The system ticks the chronometer itself, so the notice is posted once
+        // per phase rather than once a second.
+        val since = notice.recordingSinceElapsedMillis
+        if (since != null) {
+            builder
+                .setWhen(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - since))
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+        } else {
+            builder.setShowWhen(false)
+        }
         if (notice.offersFinish) {
             val finish = PendingIntent.getService(
                 this,
@@ -267,8 +279,18 @@ class DictationService : Service() {
             )
             builder.addAction(R.drawable.ic_check, "Finish", finish)
         }
+        // Copies only on a tap, and only what History already holds: the
+        // dictation before this one, for when it did not land where it should.
+        val copyLast = PendingIntent.getBroadcast(
+            this,
+            3,
+            Intent(this, CopyLastTranscriptReceiver::class.java)
+                .setAction(CopyLastTranscriptReceiver.ACTION_COPY_LAST),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
         return builder
             .addAction(R.drawable.ic_cancel, "Cancel", cancel)
+            .addAction(R.drawable.ic_copy, "Copy last", copyLast)
             .build()
     }
 

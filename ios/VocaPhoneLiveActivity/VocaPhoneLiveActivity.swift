@@ -35,7 +35,7 @@ struct VocaPhoneRecordingActivity: Widget {
                             .foregroundStyle(.secondary)
                     }
                     if context.state.canFinish {
-                        Text(context.state.startedAt ?? context.attributes.startedAt, style: .timer)
+                        ElapsedTimer(since: recordingStart(context))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
@@ -60,9 +60,10 @@ struct VocaPhoneRecordingActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if context.state.canFinish {
-                        Text(context.state.startedAt ?? context.attributes.startedAt, style: .timer)
+                        ElapsedTimer(since: recordingStart(context))
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(Color.vocaRecording)
+                            .multilineTextAlignment(.trailing)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -74,14 +75,34 @@ struct VocaPhoneRecordingActivity: Widget {
             } compactLeading: {
                 VocaPhoneLogo(size: 18)
             } compactTrailing: {
-                Text(compactLabel(for: context.state.effectivePhase))
-                    .font(.caption2.bold())
-                    .foregroundStyle(tint(for: context.state.effectivePhase))
-                    .accessibilityLabel(compactAccessibilityLabel(for: context.state))
+                // While recording, the island's always-visible half carries the
+                // elapsed time instead of "REC": the red tint already says
+                // recording, and the time is what the speaker glances for.
+                if context.state.effectivePhase == .recording {
+                    ElapsedTimer(since: recordingStart(context))
+                        .font(.caption2.bold().monospacedDigit())
+                        .foregroundStyle(tint(for: .recording))
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 44)
+                        .accessibilityLabel(compactAccessibilityLabel(for: context.state))
+                } else {
+                    Text(compactLabel(for: context.state.effectivePhase))
+                        .font(.caption2.bold())
+                        .foregroundStyle(tint(for: context.state.effectivePhase))
+                        .accessibilityLabel(compactAccessibilityLabel(for: context.state))
+                }
             } minimal: {
                 VocaPhoneLogo(size: 18)
             }
         }
+    }
+
+    /// When this capture began. Standby has its own start; a recording carries
+    /// the moment it left standby in the content state.
+    private func recordingStart(
+        _ context: ActivityViewContext<VocaPhoneActivityAttributes>
+    ) -> Date {
+        context.state.startedAt ?? context.attributes.startedAt
     }
 
     @ViewBuilder
@@ -190,6 +211,16 @@ struct VocaPhoneRecordingActivity: Widget {
         case .processing: "•••"
         case .finished: "DONE"
         }
+    }
+}
+
+/// A count-up clock the system ticks by itself, so the activity is never
+/// updated once a second to move it.
+private struct ElapsedTimer: View {
+    let since: Date
+
+    var body: some View {
+        Text(timerInterval: since...Date.distantFuture, countsDown: false)
     }
 }
 
