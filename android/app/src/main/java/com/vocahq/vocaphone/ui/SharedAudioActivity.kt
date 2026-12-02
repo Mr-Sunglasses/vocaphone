@@ -89,9 +89,47 @@ class SharedAudioActivity : ComponentActivity() {
     }
 }
 
+enum class SharedAudioSave { Unsaved, Saving, Saved, Failed }
+
+/**
+ * Writes the transcript in [state] to History once. "Saved" is shown only after
+ * [record] returns; a failed write goes back to a button the user can press
+ * again instead of claiming a save that did not happen.
+ */
+internal suspend fun saveSharedTranscript(
+    state: MutableStateFlow<SharedAudioState>,
+    record: suspend (SharedAudioTranscript) -> Unit,
+) {
+    var transcript: SharedAudioTranscript? = null
+    state.update { current ->
+        val done = current as? SharedAudioState.Done
+        if (done == null || done.save == SharedAudioSave.Saving || done.save == SharedAudioSave.Saved) {
+            transcript = null
+            current
+        } else {
+            transcript = done.transcript
+            done.copy(save = SharedAudioSave.Saving)
+        }
+    }
+    val text = transcript ?: return
+    val outcome = try {
+        record(text)
+        SharedAudioSave.Saved
+    } catch (error: CancellationException) {
+        state.update { (it as? SharedAudioState.Done)?.copy(save = SharedAudioSave.Unsaved) ?: it }
+        throw error
+    } catch (error: Exception) {
+        SharedAudioSave.Failed
+    }
+    state.update { (it as? SharedAudioState.Done)?.copy(save = outcome) ?: it }
+}
+
 sealed interface SharedAudioState {
     data class Working(val phase: SharedAudioPhase) : SharedAudioState
-    data class Done(val transcript: SharedAudioTranscript, val saved: Boolean = false) : SharedAudioState
+    data class Done(
+        val transcript: SharedAudioTranscript,
+        val save: SharedAudioSave = SharedAudioSave.Unsaved,
+    ) : SharedAudioState
     data class Failed(val message: String) : SharedAudioState
 }
 
@@ -136,18 +174,19 @@ class SharedAudioViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun save() {
-        val done = _state.value as? SharedAudioState.Done ?: return
-        if (done.saved) return
-        _state.update { (it as? SharedAudioState.Done)?.copy(saved = true) ?: it }
+        // The app's scope, not the view model's: closing the screen right
+        // after tapping Save should not lose the entry.
         container.workScope.launch {
-            container.history.recordSuccess(
-                sessionId = UUID.randomUUID().toString(),
-                language = done.transcript.language,
-                style = done.transcript.style,
-                transcript = done.transcript.text,
-                targetPackage = null,
-                insertedIntoField = false,
-            )
+            saveSharedTranscript(_state) { transcript ->
+                container.history.recordSuccess(
+                    sessionId = UUID.randomUUID().toString(),
+                    language = transcript.language,
+                    style = transcript.style,
+                    transcript = transcript.text,
+                    targetPackage = null,
+                    insertedIntoField = false,
+                )
+            }
         }
     }
 
@@ -205,9 +244,14 @@ private fun SharedAudioScreen(state: SharedAudioState, onSave: () -> Unit, onClo
                         )
                     }
                     SecondaryButton(
-                        if (state.saved) "Saved to History" else "Save to History",
+                        when (state.save) {
+                            SharedAudioSave.Saved -> "Saved to History"
+                            SharedAudioSave.Saving -> "Saving…"
+                            SharedAudioSave.Failed -> "Could not save. Try again"
+                            SharedAudioSave.Unsaved -> "Save to History"
+                        },
                         onClick = onSave,
-                        enabled = !state.saved,
+                        enabled = state.save == SharedAudioSave.Unsaved || state.save == SharedAudioSave.Failed,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Text(

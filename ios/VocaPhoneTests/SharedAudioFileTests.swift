@@ -263,4 +263,38 @@ struct SharedAudioFileTests {
             documents.appendingPathComponent("recording.wav"), documents: documents, temporary: temporary
         ))
     }
+
+    @Test func aModelStillBeingCheckedIsNotMissing() {
+        #expect(SharedAudioFile.modelState(isDownloaded: true, isVerifying: false) == .ready)
+        #expect(SharedAudioFile.modelState(isDownloaded: false, isVerifying: true) == .verifying)
+        #expect(SharedAudioFile.modelState(isDownloaded: false, isVerifying: false) == .missing)
+    }
+
+    @Test @MainActor func waitsForTheLaunchCheckToPass() async throws {
+        var polls = 0
+        try await SharedAudioFile.waitForModel(interval: .milliseconds(1)) {
+            polls += 1
+            return polls < 4 ? .verifying : .ready
+        }
+        #expect(polls == 4)
+    }
+
+    @Test @MainActor func aModelThatFailsItsCheckIsReportedMissing() async {
+        var polls = 0
+        await #expect(throws: SharedAudioError.modelNotDownloaded) {
+            try await SharedAudioFile.waitForModel(interval: .milliseconds(1)) {
+                polls += 1
+                return polls < 3 ? .verifying : .missing
+            }
+        }
+        #expect(polls == 3)
+    }
+
+    @Test @MainActor func aCheckThatNeverEndsTimesOut() async {
+        await #expect(throws: SharedAudioError.modelNotDownloaded) {
+            try await SharedAudioFile.waitForModel(
+                timeout: .milliseconds(20), interval: .milliseconds(2)
+            ) { .verifying }
+        }
+    }
 }

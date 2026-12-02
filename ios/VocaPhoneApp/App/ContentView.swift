@@ -78,6 +78,18 @@ struct ContentView: View {
                 home
             }
         }
+        // On the outer view, not on home: a file can be shared before first
+        // run is finished, and transcribing it (or saying why it cannot be)
+        // needs neither the keyboard nor the microphone set up.
+        .sheet(item: Bindable(coordinator).sharedAudioRequest, onDismiss: {
+            Task { await reloadRecent() }
+        }) { request in
+            NavigationStack {
+                SharedAudioView(request: request, coordinator: coordinator)
+            }
+            .environment(coordinator)
+            .tint(.brand)
+        }
         .task {
             coordinator.refreshSetupStatus()
             coordinator.enforceClipboardHistory()
@@ -217,15 +229,6 @@ struct ContentView: View {
             .sheet(item: Bindable(coordinator).writingCheckRequest) { request in
                 NavigationStack {
                     WritingCheckView(initialText: request.text)
-                }
-                .environment(coordinator)
-                .tint(.brand)
-            }
-            .sheet(item: Bindable(coordinator).sharedAudioRequest, onDismiss: {
-                Task { await reloadRecent() }
-            }) { request in
-                NavigationStack {
-                    SharedAudioView(request: request, coordinator: coordinator)
                 }
                 .environment(coordinator)
                 .tint(.brand)

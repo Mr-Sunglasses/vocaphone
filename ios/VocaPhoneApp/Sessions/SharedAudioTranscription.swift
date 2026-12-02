@@ -131,12 +131,19 @@ final class SharedAudioTranscription {
         if LocalTranscriptionPreferences.enabled {
             guard let id = LocalTranscriptionPreferences.modelIdentifier,
                   LocalModelCatalog.descriptor(for: id) != nil,
-                  coordinator.localModels.isDownloaded(id)
+                  Self.modelState(coordinator, id: id) != .missing
             else { throw SharedAudioError.modelNotDownloaded }
             return Route(gateway: nil)
         }
         guard let client = coordinator.sharedAudioGatewayClient() else { throw SharedAudioError.noRoute }
         return Route(gateway: client)
+    }
+
+    private static func modelState(_ coordinator: RecordingCoordinator, id: String) -> SharedAudioFile.ModelState {
+        SharedAudioFile.modelState(
+            isDownloaded: coordinator.localModels.isDownloaded(id),
+            isVerifying: coordinator.localModels.verifyingModelIDs.contains(id)
+        )
     }
 
     private func decode(_ source: URL, to wav: URL) async throws -> TimeInterval {
@@ -158,6 +165,12 @@ final class SharedAudioTranscription {
 
     private func transcribeOnDevice(_ wav: URL, coordinator: RecordingCoordinator) async throws -> String {
         phase = .transcribing(onGateway: false)
+        // A model hashed after a cold launch (the usual case for a file opened
+        // from another app) is on disk but not yet usable; the engine refuses
+        // it until the check passes. The decode has usually outlasted it.
+        if let id = LocalTranscriptionPreferences.modelIdentifier {
+            try await SharedAudioFile.waitForModel { Self.modelState(coordinator, id: id) }
+        }
         let transcribed = try await coordinator.localModels.transcribe(audioURL: wav, language: self.language)
         try Task.checkCancellation()
         let style = WritingStyle(rawValue: self.style) ?? .casual

@@ -161,6 +161,42 @@ enum SharedAudioFile {
         FileManager.default.temporaryDirectory.appendingPathComponent("shared-audio", isDirectory: true)
     }
 
+    /// Where the selected on-device model stands. A model already on disk is
+    /// re-hashed in the background after launch; until that finishes it is
+    /// `verifying`, not missing.
+    enum ModelState: Equatable, Sendable {
+        case ready, verifying, missing
+    }
+
+    static func modelState(isDownloaded: Bool, isVerifying: Bool) -> ModelState {
+        if isDownloaded { return .ready }
+        return isVerifying ? .verifying : .missing
+    }
+
+    /// Waits out a launch-time integrity check before the on-device engine is
+    /// asked for the model, so a file opened from a cold launch is not refused
+    /// for a model that is about to pass. Throws `modelNotDownloaded` when the
+    /// model is missing or failed its check, or is still being checked after
+    /// [timeout].
+    static func waitForModel(
+        timeout: Duration = .seconds(120),
+        interval: Duration = .milliseconds(200),
+        isolation: isolated (any Actor)? = #isolation,
+        state: () -> ModelState
+    ) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: timeout)
+        while true {
+            switch state() {
+            case .ready: return
+            case .missing: throw SharedAudioError.modelNotDownloaded
+            case .verifying:
+                guard clock.now < deadline else { throw SharedAudioError.modelNotDownloaded }
+                try await Task.sleep(for: interval)
+            }
+        }
+    }
+
     /// Decodes into a fresh WAV in [directory], hands it to [use], and removes
     /// everything in [directory] afterwards, whether [use] returned, threw or
     /// was cancelled. Leftovers from a killed process are swept first.
