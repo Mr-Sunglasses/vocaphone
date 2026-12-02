@@ -42,6 +42,12 @@ android {
             assets.srcDir("${rootDir}/../assets/keyboard")
             assets.srcDir("${rootDir}/../assets/speech")
         }
+        // The typing layouts (assets/keyboard/layouts/layouts.json) on the JVM
+        // test classpath, so unit tests read the file the APK ships rather
+        // than a copy. The app reads it from assets (KeyboardLanguages.bind).
+        getByName("test") {
+            resources.srcDir("${rootDir}/../assets/keyboard/layouts")
+        }
     }
 
     flavorDimensions += "distribution"

@@ -503,6 +503,10 @@ enum KeyboardHeightPreference: String, CaseIterable, Codable, Identifiable, Send
 /// The rows carry no widths. How wide eleven columns make a key is
 /// ``KeyGridView``'s question and it answers it from the rows it is handed;
 /// nothing here has to be kept in step with anything there.
+/// Finds the bundle the layout file ships in when this code is compiled into
+/// the unit-test bundle rather than the app or the keyboard.
+private final class TypingLayoutBundleToken {}
+
 struct TypingLayout: Identifiable, Hashable, Sendable {
     let id: String
     /// What the language key says: two letters, written in the language's own
@@ -533,82 +537,64 @@ struct TypingLayout: Identifiable, Hashable, Sendable {
     /// own language, and that is a test rather than a code review.
     let alphabet: String
 
-    /// The four arrangements almost every Latin layout in the catalogue is.
+    /// The layouts the keyboard knows, in the order Settings lists them.
     ///
-    /// Named rather than repeated, because the difference between Danish and
-    /// Swedish is two letters in the home row and nothing else, and a table
-    /// that spells all three rows out forty times hides that.
-    enum Arrangement {
-        static let qwerty = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
-        static let qwertz = ["qwertzuiop", "asdfghjkl", "yxcvbnm"]
-        static let azerty = ["azertyuiop", "qsdfghjklm", "wxcvbn"]
-    }
-
-    private static let latin = "abcdefghijklmnopqrstuvwxyz"
-
-    /// The layouts the keyboard knows.
-    ///
-    /// Seven, and deliberately not forty. A picker of forty languages is a
-    /// list somebody scrolls; seven is a list somebody reads. These are the
-    /// ones a keyboard is asked for first, and the shape of this table is what
-    /// makes the eighth a three-line addition rather than a project.
+    /// Read from `assets/keyboard/layouts/layouts.json`, the same file the
+    /// Android keyboard reads, so the two cannot drift and adding a layout is
+    /// an entry in that file rather than code on two platforms. Swift's lazy
+    /// `static let` reads it once, on first use, never per keystroke.
     ///
     /// Every entry is checked by ``KeyAlternativesTests`` for the only thing
     /// that really matters here — that each letter of its alphabet is on a key
     /// or behind one — so a wrong row is a failing test rather than a keyboard
     /// that cannot spell its own language.
-    static let catalogue: [TypingLayout] = [
-        TypingLayout(
-            id: "en", shortName: "EN", displayName: "English", flag: "🇺🇸",
-            checkerLanguage: "en_US", rows: Arrangement.qwerty, alphabet: latin
-        ),
-        TypingLayout(
-            id: "es", shortName: "ES", displayName: "Español", flag: "🇪🇸",
-            checkerLanguage: "es_ES",
-            // ñ is on the grid rather than behind n: it is an ordinary letter
-            // in Spanish, reached as often as any other, and a hold per word
-            // is not typing. It is also why the home row here is the longer
-            // one, and why the middle row correctly does not indent.
-            rows: ["qwertyuiop", "asdfghjklñ", "zxcvbnm"],
-            alphabet: latin + "áéíóúüñ"
-        ),
-        TypingLayout(
-            id: "pt", shortName: "PT", displayName: "Português", flag: "🇧🇷",
-            checkerLanguage: "pt_BR", rows: Arrangement.qwerty,
-            alphabet: latin + "áâãàçéêíóôõú"
-        ),
-        TypingLayout(
-            id: "fr", shortName: "FR", displayName: "Français", flag: "🇫🇷",
-            checkerLanguage: "fr_FR", rows: Arrangement.azerty,
-            alphabet: latin + "àâçéèêëîïôùûü"
-        ),
-        TypingLayout(
-            id: "de", shortName: "DE", displayName: "Deutsch", flag: "🇩🇪",
-            checkerLanguage: "de_DE", rows: Arrangement.qwertz,
-            alphabet: latin + "äöüß"
-        ),
-        TypingLayout(
-            id: "ru", shortName: "РУ", displayName: "Русский", flag: "🇷🇺",
-            checkerLanguage: "ru_RU",
-            // Thirty-three letters over thirty-one keys: ё and ъ live behind е
-            // and ь, where iOS puts them and where ``KeyAlternatives`` has them.
-            rows: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
-            alphabet: "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
-        ),
-        TypingLayout(
-            id: "uk", shortName: "УК", displayName: "Українська", flag: "🇺🇦",
-            checkerLanguage: "uk_UA",
-            // Twelve on the top row, which is the widest the grid takes: ї is
-            // a letter here, not an accent on і. ґ is rare enough to sit
-            // behind г, which is where iOS puts it too.
-            rows: ["йцукенгшщзхї", "фівапролджє", "ячсмитьбю"],
-            alphabet: "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"
-        ),
-    ]
+    static let catalogue: [TypingLayout] = bundled() ?? [english]
 
     /// The layout every keyboard starts with, and the one that cannot be turned
     /// off: a keyboard with no layouts types nothing.
-    static let fallback = catalogue[0]
+    static let fallback = catalogue.first { $0.id == english.id } ?? english
+
+    /// Only if the bundled file cannot be read: a keyboard with one layout
+    /// beats a keyboard that cannot type. Tests pin the file's contents.
+    private static let english = TypingLayout(
+        id: "en", shortName: "EN", displayName: "English", flag: "🇺🇸",
+        checkerLanguage: "en_US", rows: ["qwertyuiop", "asdfghjkl", "zxcvbnm"],
+        alphabet: "abcdefghijklmnopqrstuvwxyz"
+    )
+
+    /// The copy in the app's or keyboard's bundle (or the test bundle's).
+    /// XcodeGen may flatten `layouts/` into the bundle root, so both names.
+    static func bundled() -> [TypingLayout]? {
+        for bundle in [Bundle.main, Bundle(for: TypingLayoutBundleToken.self)] {
+            for name in ["layouts", "layouts/layouts"] {
+                guard let url = bundle.url(forResource: name, withExtension: "json"),
+                      let data = try? Data(contentsOf: url),
+                      let layouts = try? parse(data),
+                      layouts.contains(where: { $0.id == english.id })
+                else { continue }
+                return layouts
+            }
+        }
+        return nil
+    }
+
+    /// `layouts.json` to layouts. Fields only Android reads (`accents`; iOS
+    /// keeps one general table in ``KeyAlternatives``) are ignored.
+    static func parse(_ data: Data) throws -> [TypingLayout] {
+        struct File: Decodable {
+            struct Entry: Decodable {
+                let id, shortName, displayName, flag, checkerLanguage, alphabet: String
+                let rows: [String]
+            }
+            let layouts: [Entry]
+        }
+        return try JSONDecoder().decode(File.self, from: data).layouts.map {
+            TypingLayout(
+                id: $0.id, shortName: $0.shortName, displayName: $0.displayName, flag: $0.flag,
+                checkerLanguage: $0.checkerLanguage, rows: $0.rows, alphabet: $0.alphabet
+            )
+        }
+    }
 
     static func layout(id: String) -> TypingLayout? {
         catalogue.first { $0.id == id }
