@@ -83,6 +83,16 @@ struct SpokenListsTests {
         #expect(finished == "1. Buy 6 eggs\n2. Call at 5 pm")
     }
 
+    /// An item's capital comes before the user's vocabulary, so a saved spelling wins.
+    @Test(arguments: [false, true]) func keepsSavedSpellings(styledUpstream: Bool) {
+        let finished = DictatedTranscript.finished(
+            "first iphone second ebay", style: .formal, language: "en", styledUpstream: styledUpstream,
+            repairSpeech: true, spokenLists: true, numbersAsDigits: false, spokenEmoji: false,
+            snippets: [], vocabulary: ["iPhone", "eBay"], replacements: []
+        )
+        #expect(finished == "1. iPhone\n2. eBay")
+    }
+
     private func finish(
         _ text: String, style: String, language: String, lists: Bool, punctuation: Bool = false
     ) -> String {

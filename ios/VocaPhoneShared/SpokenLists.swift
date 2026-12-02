@@ -31,18 +31,23 @@ import Foundation
 /// `SpokenLists.kt`; both read `assets/dictation/spoken_lists.json`.
 enum SpokenLists {
 
-    /// Lines `firstLine` until `firstLine + count` of a shaped text are a list's items.
+    /// Where a shaped text's list is: each item starts on one of `starts`
+    /// (line numbers, in order) and runs to the next one, or to the last of
+    /// `lines`. An item spans more than one line only where the speaker
+    /// dictated a break.
     struct Layout: Equatable {
-        let firstLine: Int
-        let count: Int
+        let starts: [Int]
+        let lines: Int
         let numbered: Bool
+        var firstLine: Int { starts[0] }
     }
 
     /// `shape` and `mark` together: the stage on its own, as the fixtures' `apply` cases read it.
     static func format(_ text: String) -> String {
         let shaped = shape(text)
         guard let layout = shaped.layout else { return shaped.text }
-        return mark(shaped.text, layout: layout, capitalizing: capitalizes(text), keepingStops: [])
+        let capitalized = capitalizes(text) ? capitalizingItems(shaped.text, layout: layout) : shaped.text
+        return mark(capitalized, layout: layout, keepingStops: [])
     }
 
     /// `text` with its "scratch that" commands carried out and its list, if any, split into lines.
@@ -123,36 +128,38 @@ enum SpokenLists {
         return nil
     }
 
-    /// Where the sentence that `body` ends begins: after the last stop or line
-    /// break before its end. The full stop of an abbreviation or an initial
-    /// ("Dr. Smith", "J. Smith") does not end a sentence.
+    /// Where the sentence that `body` ends begins: after the last stop (and
+    /// any closing quote or bracket on it) or line break before its end. When
+    /// a stop might end a sentence it is taken to, so a command never removes
+    /// more than one: only a title before a name ("Dr. Smith") is passed over,
+    /// since nothing else is sure not to end one ("plan B.", "at 9 a.m.").
     private static func sentenceStart(_ body: [Character]) -> Int {
         var index = body.count - 2
         while index >= 0 {
+            defer { index -= 1 }
             if body[index] == "\n" { return index + 1 }
-            if terminators.contains(body[index]), body[index + 1].isWhitespace, !isAbbreviation(body, stop: index) {
-                return index + 1
-            }
-            index -= 1
+            guard terminators.contains(body[index]), !isTitle(body, stop: index) else { continue }
+            var after = index + 1
+            while after < body.count - 1, closers.contains(body[after]) { after += 1 }
+            if body[after].isWhitespace { return after }
         }
         return 0
     }
 
-    /// Whether the full stop at `stop` closes an abbreviation or an initial rather than a sentence.
-    private static func isAbbreviation(_ text: [Character], stop: Int) -> Bool {
+    /// Quotes and brackets that close on a sentence's stop: `She said "hello."`
+    private static let closers: Set<Character> = ["\"", "”", "’", "'", ")", "]"]
+
+    /// Whether the full stop at `stop` closes a title that a name follows.
+    private static func isTitle(_ text: [Character], stop: Int) -> Bool {
         guard text[stop] == "." else { return false }
         var start = stop
-        while start > 0, text[start - 1].isLetter || text[start - 1] == "." { start -= 1 }
-        let word = String(text[start..<stop]).lowercased()
-        return (word.count == 1 && word.first!.isLetter) || abbreviations.contains(word)
-            || (word.contains(".") && word.count <= 4)
+        while start > 0, text[start - 1].isLetter { start -= 1 }
+        if start > 0, !text[start - 1].isWhitespace, !"\"“(".contains(text[start - 1]) { return false }
+        return titles.contains(String(text[start..<stop]).lowercased())
     }
 
-    /// Words written with a full stop that does not end the sentence.
-    static let abbreviations: Set<String> = [
-        "dr", "mr", "mrs", "ms", "mx", "prof", "st", "jr", "sr", "vs", "etc", "approx", "dept", "inc", "ltd",
-        "corp", "ave", "capt", "lt", "sgt", "rev",
-    ]
+    /// Titles written with a full stop before a name, which never end a sentence.
+    static let titles: Set<String> = ["dr", "mr", "mrs", "ms", "mx", "prof", "rev", "capt", "lt", "sgt"]
 
     /// Whether `before` leaves a quotation open: what someone said is not a command.
     private static func isQuoted(_ before: [Character]) -> Bool {
@@ -289,19 +296,29 @@ enum SpokenLists {
         for (index, marker) in run.enumerated() {
             let from = words[marker.end].start
             let to = index + 1 < run.count ? words[run[index + 1].start].start : text.count
+            // A break the speaker dictated inside an item stays; the ones at
+            // its edges are the list's own.
             let spaced = String(text[from..<to])
-                .split(whereSeparator: \.isWhitespace)
-                .joined(separator: " ")
+                .components(separatedBy: "\n")
+                .map { $0.split(whereSeparator: { $0 == " " || $0 == "\t" }).joined(separator: " ") }
+                .joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             let item = String(spaced.drop(while: { ",.:;)-–— ".contains($0) }))
                 .trimmingTrailing { ",;: ".contains($0) }
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             guard item.contains(where: isWordCharacter) else { return nil }
             items.append(item)
         }
+        var line = intro.isEmpty ? 0 : intro.filter { $0 == "\n" }.count + 1
+        var starts: [Int] = []
+        for item in items {
+            starts.append(line)
+            line += item.filter { $0 == "\n" }.count + 1
+        }
         let lines = intro.isEmpty ? items : [intro] + items
-        let firstLine = intro.isEmpty ? 0 : intro.filter { $0 == "\n" }.count + 1
         return (
             lines.joined(separator: "\n"),
-            Layout(firstLine: firstLine, count: items.count, numbered: run[0].family != .bullet)
+            Layout(starts: starts, lines: line, numbered: run[0].family != .bullet)
         )
     }
 
@@ -380,23 +397,37 @@ enum SpokenLists {
     }
 
     /// `text`, shaped by `shape` and finished by the rest of the funnel, with
-    /// the item lines `layout` names numbered or bulleted and the line before
-    /// them ending on a colon. A sentence stop the styles gave an item goes;
-    /// a question or exclamation mark stays, and so does a stop the speaker
+    /// each item numbered or bulleted and the line before them ending on a
+    /// colon. A sentence stop the styles gave an item's last line goes; a
+    /// question or exclamation mark stays, and so does a stop the speaker
     /// named on the lines in `keepingStops`. Left as it is if the line count
     /// no longer matches.
-    static func mark(_ text: String, layout: Layout, capitalizing: Bool, keepingStops: Set<Int>) -> String {
+    static func mark(_ text: String, layout: Layout, keepingStops: Set<Int>) -> String {
         let lines = text.components(separatedBy: "\n")
-        guard lines.count == layout.firstLine + layout.count else { return text }
+        guard lines.count == layout.lines else { return text }
         return lines.enumerated().map { index, line in
             if index == layout.firstLine - 1 { return introducing(line) }
             guard index >= layout.firstLine else { return line }
+            let position = layout.starts.lastIndex(where: { $0 <= index })!
+            let last = (position + 1 < layout.starts.count ? layout.starts[position + 1] : layout.lines) - 1
             var item = line.trimmingCharacters(in: .whitespaces)
-            if !keepingStops.contains(index), item.hasSuffix("."), !item.hasSuffix("..") { item.removeLast() }
-            item = item.trimmingTrailing { ",;:".contains($0) }
-            if capitalizing { item = capitalized(item) }
-            let position = index - layout.firstLine + 1
-            return (layout.numbered ? "\(position). " : "- ") + item
+            if index == last {
+                if !keepingStops.contains(index), item.hasSuffix("."), !item.hasSuffix("..") { item.removeLast() }
+                item = item.trimmingTrailing { ",;:".contains($0) }
+            }
+            guard index == layout.starts[position] else { return item }
+            return (layout.numbered ? "\(position + 1). " : "- ") + item
+        }.joined(separator: "\n")
+    }
+
+    /// `text` with the first letter of each item a capital. The funnel runs it
+    /// right after styling, before the user's vocabulary, so a saved "iPhone"
+    /// opening an item keeps its spelling.
+    static func capitalizingItems(_ text: String, layout: Layout) -> String {
+        let lines = text.components(separatedBy: "\n")
+        guard lines.count == layout.lines else { return text }
+        return lines.enumerated().map { index, line in
+            layout.starts.contains(index) ? capitalized(line) : line
         }.joined(separator: "\n")
     }
 

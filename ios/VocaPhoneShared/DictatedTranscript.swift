@@ -187,9 +187,16 @@ enum DictatedTranscript {
             }
             return corrected
         }
-        let lines = byLine
+        let finishedLines = byLine
             ? SpokenPunctuation.eachLine(repaired, correctAndStyle)
             : correctAndStyle(repaired)
+        // Each item opens on a capital, as the gateway's styles do not know it
+        // is a line of its own; before the vocabulary, so a saved "iPhone" wins.
+        let lines = if let layout, style != .veryCasual {
+            SpokenLists.capitalizingItems(finishedLines, layout: layout)
+        } else {
+            finishedLines
+        }
         // A mark the speaker named is not a guess for repair or a style to
         // rewrite: each goes back on its word, as named.
         let styled = SpokenPunctuation.reassert(
@@ -241,7 +248,7 @@ enum DictatedTranscript {
             : emojified
         // Last before the snippets expand, so no stage reads "1." as a
         // sentence or a figure, and a snippet's own lines are not items.
-        let listed = layout.map { SpokenLists.mark(digited, layout: $0, capitalizing: style != .veryCasual, keepingStops: namedStops) } ?? digited
+        let listed = layout.map { SpokenLists.mark(digited, layout: $0, keepingStops: namedStops) } ?? digited
         return snippetExpander.expand(in: listed, using: snippets)
     }
 

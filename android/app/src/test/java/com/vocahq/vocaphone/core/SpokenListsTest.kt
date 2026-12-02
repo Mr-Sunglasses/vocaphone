@@ -118,6 +118,25 @@ class SpokenListsTest {
             spokenLists = lists,
         )
 
+    /** An item's capital comes before the user's vocabulary, so a saved spelling wins. */
+    @Test
+    fun `keeps saved spellings`() {
+        for (styledUpstream in listOf(false, true)) {
+            assertEquals(
+                "1. iPhone\n2. eBay",
+                DictatedTranscript.finished(
+                    "first iphone second ebay",
+                    style = WritingStyle.FORMAL,
+                    language = "en",
+                    styledUpstream = styledUpstream,
+                    repairSpeech = true,
+                    spokenLists = true,
+                    vocabulary = listOf("iPhone", "eBay"),
+                ),
+            )
+        }
+    }
+
     /** A list that is not in order is not a list, even when an in-order run hides inside it. */
     @Test
     fun `out of order is left alone`() {

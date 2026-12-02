@@ -176,10 +176,17 @@ object DictatedTranscript {
                 else -> corrected
             }
         }
-        val lines = if (byLine) {
+        val finishedLines = if (byLine) {
             SpokenPunctuation.eachLine(repaired, ::correctAndStyle)
         } else {
             correctAndStyle(repaired)
+        }
+        // Each item opens on a capital, as the gateway's styles do not know it
+        // is a line of its own; before the vocabulary, so a saved "iPhone" wins.
+        val lines = if (layout != null && style != WritingStyle.VERY_CASUAL) {
+            SpokenLists.capitalizingItems(finishedLines, layout)
+        } else {
+            finishedLines
         }
         // A mark the speaker named is not a guess for repair or a style to
         // rewrite: each goes back on its word, as named.
@@ -216,7 +223,7 @@ object DictatedTranscript {
         // Last before the snippets expand, so no stage reads "1." as a
         // sentence or a figure, and a snippet's own lines are not items.
         fun listed(text: String): String =
-            if (layout == null) text else SpokenLists.mark(text, layout, capitalizing = style != WritingStyle.VERY_CASUAL, keepingStops = namedStops)
+            if (layout == null) text else SpokenLists.mark(text, layout, keepingStops = namedStops)
         if (!numbersAsDigits) return SnippetExpander.expand(listed(emojified), snippets)
 
         val protected = SnippetExpander.protect(emojified, snippets)

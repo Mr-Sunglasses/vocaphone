@@ -29,7 +29,11 @@
     {"text": "Call me tonight, scratch that, tomorrow works.", "expected": "Tomorrow works."},
     {"text": "Lunch is at one. Scratch that.\nSee you there.", "expected": "See you there."},
     {"text": "Hi Sam. Meet Dr. Smith. Scratch that.", "expected": "Hi Sam."},
-    {"text": "Hi Sam. I saw J. Smith today. Scratch that. See you soon.", "expected": "Hi Sam. See you soon."},
+    {"text": "She said \"hello.\" We leave. Scratch that.", "expected": "She said \"hello.\""},
+    {"text": "I prefer plan B. We leave at five. Scratch that.", "expected": "I prefer plan B."},
+    {"text": "Lunch is at 9 a.m. We leave at noon. Scratch that.", "expected": "Lunch is at 9 a.m."},
+    {"text": "Ask Mr. Lee. We leave at noon. Scratch that.", "expected": "Ask Mr. Lee."},
+    {"text": "first buy milk\nbring a bag second call mom", "expected": "1. buy milk\nbring a bag\n2. call mom"},
     {"text": "Ignore this. Scratch that. First, buy milk. Second, call mom.", "expected": "1. Buy milk\n2. Call mom"}
   ],
   "unchanged": [
@@ -101,6 +105,8 @@
     {"text": "i'll come at five scratch that i'll come at six", "expected": "I'll come at five scratch that I'll come at six."},
     {"text": "first buy milk period second call mom period", "spokenPunctuation": true, "expected": "1. Buy milk.\n2. Call mom."},
     {"text": "first buy milk second call mom period", "spokenPunctuation": true, "expected": "1. Buy milk\n2. Call mom."},
+    {"text": "first buy milk new line bring a bag second call mom", "spokenPunctuation": true, "expected": "1. Buy milk.\nBring a bag\n2. Call mom"},
+    {"text": "first buy milk new paragraph bring a bag second call mom", "spokenPunctuation": true, "expected": "1. Buy milk.\n\nBring a bag\n2. Call mom"},
     {"text": "first buy milk second call mom", "language": "fr", "expected": "First buy milk second call mom."},
     {"text": "First, buy milk. Second, call mom.", "style": "raw", "expected": "First, buy milk. Second, call mom."}
   ],
