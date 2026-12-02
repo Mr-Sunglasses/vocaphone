@@ -437,6 +437,7 @@ fun VocaPhoneApp(
                 onLanguage = { viewModel.setLanguage(it) },
                 onTranslateTo = { viewModel.setTranslateTo(it) },
                 onStyle = { viewModel.setStyle(it) },
+                onAppStyle = viewModel::setAppStyle,
                 onRepairSpeech = { viewModel.setRepairSpeech(it) },
                 onSpokenPunctuation = { viewModel.setSpokenPunctuation(it) },
                 grammarModel = grammarModel,

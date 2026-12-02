@@ -401,7 +401,8 @@ class DictationController(
                 pipeline = scope.launch {
                 noteSessionChanged()
             awaitSettingsMigration()
-            val configuration = settings.current()
+            // The app being dictated into may have a style of its own.
+            val configuration = settings.current().forApp(targetPackage(source))
             val blocked = startupBlocker(configuration, source)
             if (blocked != null) {
                 diagnostics.recordError("setup", source.name)
@@ -756,7 +757,7 @@ class DictationController(
             // retry against a model that is not on the phone fails again every
             // time -- recoverably, so it could be retried forever.
             awaitSettingsMigration()
-            val configuration = settings.current()
+            val configuration = settings.current().forApp(targetPackage(source))
             // A recording the gateway refused for its language is retried
             // because the user has since picked another one; replaying the
             // language it was recorded with would fail the same way forever.
@@ -886,6 +887,17 @@ class DictationController(
             _state.value = failed
         }
         lingerThenIdle(sessionId, DictationPhase.FAILED, FAILED_LINGER_MILLIS)
+    }
+
+    /**
+     * The app a dictation from [source] is going into, for its per-app writing
+     * style ([VocaPhoneSettings.forApp]). None for the companion app's own
+     * scratchpad, which always uses the global style.
+     */
+    private fun targetPackage(source: DictationSource): String? = when (source) {
+        DictationSource.IME -> imeInserter?.currentTargetPackage()
+        DictationSource.FLOATING -> floatingInserter?.currentTargetPackage()
+        DictationSource.COMPANION_APP -> null
     }
 
     /** Removes the last insertion when the exact text is still where it was put. */

@@ -314,7 +314,7 @@ fun <T> SettingsChoiceRow(
 }
 
 @Composable
-private fun <T> SettingsChoiceDialog(
+internal fun <T> SettingsChoiceDialog(
     title: String,
     options: List<T>,
     selected: T,
