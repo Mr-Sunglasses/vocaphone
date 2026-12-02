@@ -1233,6 +1233,13 @@ struct TranscriptionSettingsView: View {
             guidanceLanguage: KeyboardPreferences.transcriptionLanguage.rawValue
         )
 
+        // On-device only: a gateway picks its own model, so there is nothing
+        // to pair a language with.
+        FavouriteLanguagesSection(
+            manager: coordinator.localModels,
+            onChange: { coordinator.refreshSetupStatus() }
+        )
+
         Section {
             Picker("Accuracy", selection: $transcriptionQualityRawValue) {
                 ForEach(TranscriptionQuality.allCases) { quality in

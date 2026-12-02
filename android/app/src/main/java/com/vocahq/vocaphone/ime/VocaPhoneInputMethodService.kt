@@ -36,6 +36,7 @@ import com.vocahq.vocaphone.core.ImeInputPolicy
 import com.vocahq.vocaphone.core.InsertionFit
 import com.vocahq.vocaphone.core.ModelLanguageSupport
 import com.vocahq.vocaphone.core.TranscriptionLanguage
+import com.vocahq.vocaphone.local.FavouriteLanguages
 import com.vocahq.vocaphone.core.TextInsertion
 import com.vocahq.vocaphone.core.TranscriptSanitizer
 import com.vocahq.vocaphone.core.WritingStyle
@@ -426,6 +427,7 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
                 inlineSuggestions = inline,
                 replacesSelection = overSelection,
                 viewShown = shown,
+                onFavouriteLanguage = ::switchFavouriteLanguage,
             )
         }
     }
@@ -1808,6 +1810,29 @@ class VocaPhoneInputMethodService : LifecycleInputMethodService(), TranscriptIns
             return
         }
         persistPreference { container.settings.setLanguage(language) }
+    }
+
+    /**
+     * The strip's language switch: the next favourite language, with its
+     * model. A favourite whose model is not on the phone opens Voice model,
+     * where the favourites list offers that download, instead of switching
+     * to a model that cannot run.
+     */
+    private fun switchFavouriteLanguage() {
+        if (lastState.phase.isBusy) return
+        val settings = visibleSettings.value
+        if (!settings.localTranscriptionEnabled) return
+        val step = FavouriteLanguages.next(
+            favourites = settings.favouriteLanguages,
+            language = settings.effectiveLanguage.wireValue,
+            modelId = settings.localModelId,
+            downloaded = container.localModels.state.value.downloaded,
+        ) ?: return
+        when (step) {
+            is FavouriteLanguages.Step.Use ->
+                persistPreference { container.settings.useFavouriteLanguage(step.favourite) }
+            is FavouriteLanguages.Step.Download -> openCompanion(page = "models")
+        }
     }
 
     private fun setStyle(style: WritingStyle) {

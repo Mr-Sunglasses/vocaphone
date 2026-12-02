@@ -94,6 +94,7 @@ import com.vocahq.vocaphone.settings.SplitKeyboard
 import com.vocahq.vocaphone.settings.ClipboardRetention
 import com.vocahq.vocaphone.settings.OneHandedMode
 import com.vocahq.vocaphone.settings.VocaPhoneSettings
+import com.vocahq.vocaphone.local.FavouriteLanguage
 import com.vocahq.vocaphone.telemetry.TelemetryInspectPayload
 import kotlin.math.abs
 import kotlin.math.sin
@@ -211,6 +212,7 @@ fun SettingsScreen(
     onDownloadAndUseLocalModel: (LocalModelDescriptor) -> Unit,
     onCancelLocalModelDownload: () -> Unit,
     onDeleteLocalModel: (LocalModelDescriptor) -> Unit,
+    onFavouriteLanguages: (List<FavouriteLanguage>) -> Unit = {},
     onOpenGateway: () -> Unit,
     diagnosticEvents: () -> String,
     onClearDiagnosticEvents: () -> Unit,
@@ -442,6 +444,17 @@ fun SettingsScreen(
                     languages = deviceLanguages,
                     onGuidanceLanguage = { onLanguage(TranscriptionLanguage.fromWire(it)) },
                 )
+                // A gateway picks its own model, so favourites pair with
+                // on-device models only.
+                if (settings.localTranscriptionEnabled) {
+                    FavouriteLanguagesGroup(
+                        favourites = settings.favouriteLanguages,
+                        localModels = localModels,
+                        deviceLanguages = deviceLanguages,
+                        onChange = onFavouriteLanguages,
+                        onDownload = onDownloadLocalModel,
+                    )
+                }
                 // Only where it changes anything: a Whisper model on this
                 // phone. Sherpa models run one decoding mode, and a gateway
                 // picks its own.

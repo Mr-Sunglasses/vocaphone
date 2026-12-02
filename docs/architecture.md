@@ -83,6 +83,18 @@ not repeat it. An empty transcript, on device or `empty_transcript` /
 `transcriptionFailedPermanent` with code `no_speech` and its audio is deleted:
 retrying the same audio cannot change the answer.
 
+The keyboard's language switch (`FavouriteLanguages`, both platforms) uses
+the same split. Voice model's "Keyboard languages" stores two or three
+`language:model` pairs (`favouriteDictationLanguages` in the App Group;
+`favourite_languages` in Android's DataStore). Once there are two, the idle
+strip shows the current language code beside the mic, and a tap writes the
+next pair's language and model together. On iOS the app also writes
+`downloadedLocalModelIDs` whenever it re-reads setup, because the keyboard
+cannot see model files; a favourite whose model is not on the phone opens
+Voice model (`vocaphone://voice-model`) instead of switching. The keyboard
+never loads a model: the app reads the new language and model when it next
+records. Nothing here is sent anywhere.
+
 The Live Activity's Cancel is a `LiveActivityIntent` that writes `canceled`
 to the shared record, the same way Finish writes `finalizing`; the app tears
 down through the shared-state signal exactly as for the keyboard's Cancel.

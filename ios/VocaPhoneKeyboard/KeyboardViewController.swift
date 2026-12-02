@@ -3018,6 +3018,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         dictationSurfaceState.onOpenSettings = { [weak self] in
             self?.openContainingAppAction("settings")
         }
+        dictationSurfaceState.onFavouriteLanguage = { [weak self] in
+            self?.switchFavouriteLanguage()
+        }
         dictationSurfaceState.onPanelVisibilityChanged = { [weak self] presented in
             guard let self else { return }
             // The keys are coming back. A "Whole message" walk still moving
@@ -3121,6 +3124,39 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // only part of that delay this code owns.
         hostView.setNeedsLayout()
         hostView.layoutIfNeeded()
+    }
+
+    /// The language switch beside the microphone: the next favourite language
+    /// and its model, written to the App Group for the app to read when it
+    /// next records. No model runs here. A favourite whose model is not on
+    /// this iPhone opens Voice model, where that download is offered, rather
+    /// than switching to a model the app cannot load.
+    private func switchFavouriteLanguage() {
+        guard activeSessionID == nil else { return }
+        // Without Full Access the App Group is read-only to the keyboard, so
+        // the switch would look like it worked and change nothing.
+        guard hasFullAccess else {
+            flash("Allow Full Access to switch languages from the keyboard.")
+            return
+        }
+        guard let step = FavouriteLanguages.next(
+            FavouriteLanguages.stored,
+            language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue,
+            modelID: LocalTranscriptionPreferences.modelIdentifier,
+            downloaded: FavouriteLanguages.downloadedModelIDs
+        ) else { return }
+        KeyboardHaptics.shared.action()
+        switch step {
+        case let .use(favourite):
+            FavouriteLanguages.use(favourite)
+            if let language = TranscriptionLanguage(rawValue: favourite.language) {
+                KeyboardPreferences.noteTranscriptionLanguageUse(language)
+            }
+            dictationSurfaceState.refreshPreferences()
+            refresh()
+        case .download:
+            openContainingAppAction("voice-model")
+        }
     }
 
     /// Opens a user-requested destination in the containing app. These actions

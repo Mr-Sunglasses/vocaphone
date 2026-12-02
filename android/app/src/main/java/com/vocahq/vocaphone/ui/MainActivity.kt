@@ -549,6 +549,7 @@ fun VocaPhoneApp(
                 onDownloadAndUseLocalModel = viewModel::downloadAndUseLocalModel,
                 onCancelLocalModelDownload = viewModel::cancelLocalModelDownload,
                 onDeleteLocalModel = viewModel::deleteLocalModel,
+                onFavouriteLanguages = viewModel::setFavouriteLanguages,
                 onOpenGateway = { showingGateway = true },
                 diagnosticEvents = viewModel::diagnosticEvents,
                 onClearDiagnosticEvents = viewModel::clearDiagnosticEvents,

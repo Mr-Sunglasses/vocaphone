@@ -142,6 +142,10 @@ final class RecordingCoordinator {
         if gatewayClient == nil { loadGatewaySettings() }
         return gatewayClient
     }
+
+    /// Voice model, pushed on Home: the keyboard's language switch landed on
+    /// a favourite whose model is not on this iPhone, and that page offers it.
+    var voiceModelRequested = false
     /// "Check grammar while typing": answers the keyboard's questions with the
     /// same model, while this app is running to hear them.
     private let typedGrammar: TypedGrammarResponder
@@ -225,6 +229,9 @@ final class RecordingCoordinator {
         // has to follow the model on disk even when nothing on screen changes.
         LocalTranscriptionPreferences.selectedModelUnavailable =
             localModelUnavailableMessage() != nil
+        // The keyboard's language switch offers only models on this iPhone,
+        // and the keyboard cannot look in the app's container for them.
+        FavouriteLanguages.downloadedModelIDs = localModels.downloadedModelIDs
         let keyboardStatus = try? store.loadKeyboardStatus()
         let lackedFullAccessAt = KeyboardPreferences.keyboardLackedFullAccessAt
         // Either report means the extension has run, which is better evidence

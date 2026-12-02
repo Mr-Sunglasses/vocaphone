@@ -217,6 +217,9 @@ struct ContentView: View {
             .navigationDestination(isPresented: $isShowingTranscriptionSettingsFromAttention) {
                 TranscriptionSettingsView()
             }
+            .navigationDestination(isPresented: Bindable(coordinator).voiceModelRequested) {
+                TranscriptionSettingsView()
+            }
             .sheet(isPresented: $isShowingSettings, onDismiss: {
                 Task { await reloadRecent() }
             }) {
