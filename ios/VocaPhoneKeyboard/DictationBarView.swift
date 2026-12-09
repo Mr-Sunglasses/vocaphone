@@ -326,7 +326,7 @@ final class DictationBarView: UIView, TypingStripViewDelegate {
             waveform.mode = nil
         }
         if case let .candidates(candidates) = body {
-            typingStrip.apply(candidates, animated: animated)
+            typingStrip.apply(candidates)
         }
 
         let target: UIView = switch body {

@@ -132,20 +132,12 @@ final class TypingStripView: UIScrollView {
     /// Diffs before it rebuilds. The strip is asked to render on every
     /// keystroke, and rebuilding three button configurations per letter is the
     /// kind of churn that shows up as dropped frames on the oldest device.
-    func apply(_ candidates: [TypingCandidate], animated: Bool) {
+    func apply(_ candidates: [TypingCandidate]) {
         guard candidates != self.candidates else { return }
-        let wasEmpty = self.candidates.isEmpty
+        // Swapped, never cross-faded: the chips are information that changes
+        // with every letter, and a fade put them a beat behind the keys.
         self.candidates = candidates
         rebuild()
-        guard animated, !wasEmpty, !UIAccessibility.isReduceMotionEnabled else { return }
-        // Reduce Motion swaps immediately; the chips are information, and the
-        // crossfade is decoration on top of it.
-        UIView.transition(
-            with: self,
-            duration: 0.16,
-            options: [.transitionCrossDissolve, .allowUserInteraction],
-            animations: {}
-        )
     }
 
     private func rebuild() {
@@ -324,7 +316,7 @@ private struct StripPreview: View {
             )
         } configure: { strip in
             strip.palette = KeyboardPreviewEnvironment.palette(dark: dark)
-            strip.apply(candidates, animated: false)
+            strip.apply(candidates)
         }
         .frame(width: 360, height: metrics.stripHeight)
         .background(Color(KeyboardPreviewEnvironment.palette(dark: dark).background))

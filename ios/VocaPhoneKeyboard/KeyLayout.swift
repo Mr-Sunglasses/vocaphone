@@ -37,29 +37,39 @@ enum KeyPlane: Equatable {
 enum KeyboardChrome {
     /// Whether iOS draws the keyboard's panel itself (iOS 26 and later).
     ///
-    /// There it also adds a band of its own, about 17 pt, above a third-party
-    /// keyboard's view in portrait: the keyboard's frame is that much taller
-    /// than the height this extension asks for, and nothing can be drawn in
-    /// it. Measured in the iPhone 17 simulator (iOS 26.5) over the same field:
-    /// Apple's keyboard is 335 pt, and this one was 369 pt while it asked for
-    /// 277. So the room above the keys is budgeted against Apple's 51 pt from
-    /// panel top to first row, not against what looks airy in isolation: the
-    /// system's 17 pt plus this keyboard's 35 pt strip and gap is Apple's 51,
-    /// and the keyboard is Apple's 335 pt.
+    /// There it can also add a band of its own, about 17 pt, above a
+    /// third-party keyboard's view in portrait: the keyboard's frame is that
+    /// much taller than the height this extension asks for, and nothing can
+    /// be drawn in it. Measured in the iPhone 17 simulator (iOS 26.5) over
+    /// the same field, Apple's keyboard is 335 pt, 51 pt from panel top to
+    /// first row.
+    ///
+    /// The band is not always there. A field whose app attaches its composer
+    /// to the keyboard (an input accessory view, which is how chat apps hold
+    /// their message box) gets none, and so can a field focused while its
+    /// app is still launching. The band comes and goes between two fields of
+    /// one app without this view being laid out again, and nothing the
+    /// extension can read differs: its view, window and scene are the same
+    /// size either way. So the room above the keys is one number that has to
+    /// stand in both cases.
     static let systemDrawsPanel: Bool = {
         if #available(iOS 26, *) { true } else { false }
     }()
 
-    /// Between the strip and the top row. Apple's is 8 pt under a 44 pt bar;
-    /// under iOS's band, 5.
-    static let gapAboveKeys: CGFloat = systemDrawsPanel ? 5 : 8
+    /// Between the strip and the top row. Apple's is 8 pt under a 44 pt bar.
+    static let gapAboveKeys: CGFloat = systemDrawsPanel ? 6 : 8
     /// The one-row strip above the keys on an iPhone: Apple's 44 pt bar where
-    /// this view is the whole panel, and 30 pt where iOS adds its band, which
-    /// is the rest of Apple's bar. Its controls are 28 pt glass circles, as
-    /// small as Apple's own bar glyphs, with their tap area widened.
-    static let phoneStripHeight: CGFloat = systemDrawsPanel ? 30 : 44
-    /// Above the strip. None: the strip's own controls carry their margin,
-    /// and on iOS 26 the system's band is already air above them.
+    /// this view is the whole panel, and 38 pt on iOS 26.
+    ///
+    /// With the gap that is 44 pt above the keys: 9 pt more than Apple's
+    /// keyboard when the system's band is there, 8 pt less when it is not.
+    /// It was 30 pt over 5, Apple's height exactly with the band, and
+    /// without it the keyboard was 17 pt short with its controls hard under
+    /// the app's composer. Its controls are 32 pt glass circles with 4 pt of
+    /// the strip above them, so they clear whatever sits on top.
+    static let phoneStripHeight: CGFloat = systemDrawsPanel ? 38 : 44
+    /// Above the strip. None: the strip's own controls carry their margin
+    /// (`SurfaceStripMetrics.topInset`).
     static let topInset: CGFloat = 0
     /// Under the last row of keys. The system draws its globe band below this
     /// view; Apple's bottom row ends 3 pt above it.

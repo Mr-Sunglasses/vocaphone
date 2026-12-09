@@ -175,10 +175,14 @@ struct KeyboardGeometryTests {
     /// a 335 pt frame with 75 pt of globe band under the keys).
     ///
     /// On iOS 26 the system adds about 17 pt above a third-party keyboard in
-    /// portrait, so the strip and its gap come to 35 pt there, and with the
-    /// band that is Apple's 51 and Apple's 335 pt keyboard. Before iOS 26
-    /// there is no band and the numbers are Apple's own, 44 pt of bar over an
-    /// 8 pt gap.
+    /// portrait, but not always: an app whose composer is attached to the
+    /// keyboard (an input accessory view, as chat apps use) gets none, and
+    /// the keyboard cannot tell which it has. So the strip and its gap are
+    /// 44 pt, between the two: 9 pt over Apple's keyboard with the band and
+    /// 8 pt under it without. At 35 pt the keyboard matched Apple's with the
+    /// band and was cut short, its controls against the composer, without.
+    /// Before iOS 26 there is no band and the numbers are Apple's own, 44 pt
+    /// of bar over an 8 pt gap.
     @Test func theRoomAboveTheKeysIsBudgetedAgainstTheSystemKeyboard() {
         let grid = KeyboardMetrics.resolved(for: Self.portrait, preference: .standard)
         let bar = DictationBarMetrics.resolved(for: Self.portrait, preference: .standard)
@@ -186,10 +190,15 @@ struct KeyboardGeometryTests {
         let total = KeyboardChrome.phoneHeight(gridHeight: grid.gridHeight, stripHeight: bar.stripHeight)
         #expect(grid.gridHeight == 205)
         if KeyboardChrome.systemDrawsPanel {
-            #expect(aboveKeys == 35)
-            #expect(total == 243)
-            // Plus the band above and the 75 pt globe band below.
-            #expect(total + 17 + 75 == 335)
+            #expect(aboveKeys == 44)
+            #expect(total == 252)
+            // Over the 75 pt globe band, against Apple's 335: 9 pt more
+            // with the system's band above, 8 pt less without it.
+            #expect(total + 17 + 75 == 344)
+            #expect(total + 75 == 327)
+            // The controls keep air above them with nothing over the strip.
+            #expect(SurfaceStripMetrics.topInset >= 4)
+            #expect(SurfaceStripMetrics.controlHeight == 32)
         } else {
             #expect(aboveKeys == 52)
             #expect(total == 260)
@@ -207,8 +216,8 @@ struct KeyboardGeometryTests {
     /// room the strip and the gap leave, and never collapses to nothing.
     @Test func theKeyPreviewRisesAsFarAsTheSystemsWhereThereIsRoom() {
         #expect(abs(KeyGridView.previewRise(keyHeight: 43, roomAbove: 200) - 66) < 0.01)
-        // Top row under a 30 pt strip and a 5 pt gap.
-        #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 35) == 34)
+        // Top row under a 38 pt strip and a 6 pt gap.
+        #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 44) == 43)
         // No room at all still leaves a head tall enough to read.
         #expect(KeyGridView.previewRise(keyHeight: 43, roomAbove: 0) == 43 * 0.6)
     }

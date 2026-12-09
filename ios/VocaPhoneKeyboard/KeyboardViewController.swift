@@ -236,6 +236,8 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             let tagger = PosTagger.bundled()
             await MainActor.run { [weak self] in
                 self?.writingChecker = rules.map { WritingCheck(rules: $0, spelling: spelling, tagger: tagger) }
+                // The same dictionary answers for a word as it is typed.
+                self?.typing.localSpelling = spelling
                 self?.refreshWritingGate()
                 self?.writingCheck.rulesLoaded()
             }
@@ -347,9 +349,6 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
 #endif
 
     override func viewWillAppear(_ animated: Bool) {
-        // No rolling words until the keyboard is on screen: see
-        // `TypingRowState.animatesChanges`.
-        dictationSurfaceState.candidatesAnimate = false
         // The instance on screen is the one a dictation's progress refreshes.
         keyboardDictation.onChange = { [weak self] in self?.refresh() }
         // The preference behind this lives in the shared defaults and is
@@ -493,11 +492,6 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     override func viewDidAppear(_ animated: Bool) {
-        // One frame after appearing, once the field's traits have landed.
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.isKeyboardVisible else { return }
-            self.dictationSurfaceState.candidatesAnimate = true
-        }
         super.viewDidAppear(animated)
         // The host often has not answered by `viewWillAppear`. It has by now,
         // and no key can have been pressed in between.

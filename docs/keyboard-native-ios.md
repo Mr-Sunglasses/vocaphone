@@ -14,23 +14,36 @@ checked on a physical phone yet.
 
 | | Apple | vocaphone before | vocaphone now |
 | --- | --- | --- | --- |
-| Keyboard frame, with the globe band under it | 335 pt | 369 pt | 335 pt |
-| Top of the keyboard to the top of the first key row | 51 pt | 86 pt | 51 pt |
+| Keyboard frame, with the globe band under it | 335 pt | 369 pt | 344 pt, or 327 pt where iOS adds no band |
+| Top of the keyboard to the top of the first key row | 51 pt | 86 pt | 61 pt, or 44 pt |
 | Key rows (43 pt keys, 11 pt apart) | same | same | same |
 | Landscape frame | 208 pt | 206 pt | 207.3 pt |
 | Landscape keys | 27.3 pt tall, 8 pt apart, 6 pt columns, x 79–795 | 30 pt, 6 pt apart, 5 pt columns, x 81–793 | Apple's, to within 0.7 pt |
 
 The keys were already on Apple's rows. All of the extra height was above them:
-a 54 pt strip, a 12 pt gap and 3 pt of padding, under a 17 pt band iOS 26 adds
-above every third-party keyboard.
+a 54 pt strip, a 12 pt gap and 3 pt of padding, under a 17 pt band iOS 26 can
+add above a third-party keyboard.
 
-- On iOS 26 the strip is 30 pt and the gap under it 5 pt: with the system's
-  17 pt band that is Apple's 51 pt to the first row, and Apple's 335 pt
-  keyboard. Before iOS 26 there is no band and the strip is 44 pt over an 8 pt
-  gap, Apple's own numbers then (`KeyboardChrome` in `KeyLayout.swift` is the
-  one place these live).
-- The glass buttons in the strip are 28 pt. Their tap area is 40 pt wide and
-  the strip's full height; the gap under the strip still belongs to the keys.
+That band is not always there. An ordinary text field gets it. A field whose
+app attaches its composer to the keyboard with an input accessory view, which
+is how chat apps such as Signal hold their message box, gets none, and neither
+does a field that takes focus while its app is still launching. The keyboard
+cannot tell which it has: its view, window and scene are the same size either
+way, the band comes and goes between two fields of one app without a layout
+pass, and an extension is sent no keyboard notifications.
+
+- On iOS 26 the strip is 38 pt and the gap under it 6 pt, in both cases. With
+  the band the keyboard is 9 pt taller than Apple's; without it, 8 pt shorter.
+- It was 30 pt over 5 pt for one release, which is Apple's 335 pt exactly
+  with the band. Without the band that left a keyboard 17 pt short, with its
+  buttons 1 pt under the app's composer. One number has to stand in both
+  cases, so it sits between them.
+- Before iOS 26 there is no band and the strip is 44 pt over an 8 pt gap,
+  Apple's own numbers then (`KeyboardChrome` in `KeyLayout.swift` is the one
+  place these live).
+- The glass buttons in the strip are 32 pt, with 4 pt of the strip above them
+  so they clear whatever sits on top. Their tap area is 40 pt wide and the
+  strip's full height; the gap under the strip still belongs to the keys.
 - The strip no longer grows with the "keyboard height" preference. That
   preference sizes keys; the room above them is fixed, as Apple's is.
 - Landscape has no band. The strip stays 44 pt there with a 6 pt gap, which is
@@ -66,6 +79,34 @@ keyboard grew by up to 49 pt and the keys jumped down.
 - The strip had a hard tinted band behind it: the container clipped the glass
   buttons' shadow. It no longer clips.
 - Tapping a suggestion or a strip button gives the same haptic as a key.
+
+## Suggestions
+
+Measured from a 60 fps recording of the simulator, typing one letter a second:
+
+| | Before | Now |
+| --- | --- | --- |
+| Words change after a letter | 33–50 ms, then a 120 ms fade | the same frame, no fade |
+| Second change when the system checker answers | 300–450 ms later, reordering the row | fills empty cells only |
+| A typo's correction ("hsnd") | 350 ms, with an empty row until then | 30–50 ms |
+| After a word the next-word table does not know | empty row | "and", "to", "the" |
+
+- The shipped spelling dictionary (`WritingSpelling`, the one Writing check
+  uses) answers each keystroke off the main thread, a few milliseconds later.
+  The system's `UITextChecker` is still asked after a 250 ms pause, because it
+  can only run on the main thread and takes 50–135 ms.
+- A space corrects a typo from the dictionary's answer alone only when the
+  guess is one it is sure of and the letters are not the start of a longer
+  word. Anything less certain is offered in the row and waits for the checker.
+- A word the dictionary knows is never corrected away by the checker.
+- The word list's completions keep their cells; the checker's fill what is
+  left. Before, the checker's went in front and moved words under the thumb.
+- A contact's name is offered from the third letter, one name at a time.
+  Before, names from the address book took all three cells from the first.
+- The emoji for a word stays in the last cell after the space that finishes
+  it ("pizza " still offers the pizza), and adds to the text rather than
+  replacing the word.
+- Nothing in the row cross-fades.
 
 ## Keys
 
@@ -112,6 +153,9 @@ pins the numbers that came out of it: the room above the keys, the landscape
 keys, the card's overhang, the popup's size, the equal suggestion cells.
 
 A physical phone is still needed for the parts a simulator cannot show:
-haptics, rollover at real typing speed, the edge delay, how the 30 pt strip
-looks under a real iOS 26 band, and whether the card over the top row reads as
-the keyboard's own.
+haptics, rollover at real typing speed, the edge delay, how the strip looks
+in real apps with and without the iOS 26 band, and whether the card over the
+top row reads as the keyboard's own.
+
+To see the keyboard without the band, give the scratch app's field an
+`inputAccessoryView`.

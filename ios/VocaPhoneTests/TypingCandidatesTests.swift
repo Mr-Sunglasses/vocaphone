@@ -552,6 +552,58 @@ struct TypingCandidatesTests {
         #expect(strip.autocorrection == nil)
     }
 
+    /// The next-word table knows a few hundred words. After any other the
+    /// strip was empty; now the words that follow almost anything stand in.
+    @Test func commonWordsFollowAWordTheTableDoesNotKnow() {
+        let none = TypingCandidates.strip(Self.context(composition: "", preceding: "salad"))
+        #expect(none.candidates.map(\.text) == ["and", "to", "the"])
+        let allPredictions = none.candidates.allSatisfy { $0.kind == .prediction }
+        #expect(allPredictions)
+        // What the table does know leads, and nothing is offered twice or
+        // repeats the word just typed.
+        let some = TypingCandidates.strip(
+            Self.context(composition: "", predictions: ["you", "the"], preceding: "to")
+        )
+        #expect(some.candidates.map(\.text) == ["you", "the", "and"])
+        // Nothing before the first word: there is nothing to follow.
+        #expect(TypingCandidates.strip(Self.context(composition: "")).isEmpty)
+    }
+
+    @Test func theFinishedWordsEmojiTakesTheLastSlot() {
+        var ctx = Self.context(composition: "", predictions: ["with", "and", "for"], preceding: "pizza")
+        ctx.precedingEmoji = "🍕"
+        let strip = TypingCandidates.strip(ctx)
+        #expect(strip.candidates.map(\.text) == ["with", "and", "🍕"])
+        #expect(strip.candidates.last?.kind == .emoji)
+        ctx.emojiEnabled = false
+        #expect(TypingCandidates.strip(ctx).candidates.map(\.text) == ["with", "and", "for"])
+    }
+
+    /// The list answers on the keystroke, in frequency order; the checker
+    /// answers a pause later. Its words used to go in front and replace the
+    /// ones already under the thumb.
+    @Test func theCheckersCompletionsDoNotDisplaceTheLists() {
+        let early = Self.context(composition: "hel", listCompletions: ["hello", "help", "held"])
+        let late = Self.context(
+            composition: "hel", completions: ["helium", "helix", "hello"],
+            listCompletions: ["hello", "help", "held"]
+        )
+        #expect(TypingCandidates.strip(early).candidates == TypingCandidates.strip(late).candidates)
+        // Where the list runs out, the checker's fill the rest.
+        let sparse = Self.context(composition: "heli", completions: ["helium", "helix"], listCompletions: ["helicopter"])
+        #expect(TypingCandidates.rankedSuggestions(sparse) == ["helicopter", "helium", "helix"])
+    }
+
+    /// A guess the shipped dictionaries are not sure of is offered, and a
+    /// space leaves the word alone until the checker has answered.
+    @Test func aTentativeGuessIsOfferedButNotApplied() {
+        var ctx = Self.context(composition: "wierd", guesses: ["weird"], hasCheckerAnswer: false)
+        #expect(TypingCandidates.autocorrection(ctx) == "weird")
+        ctx.guessesAreTentative = true
+        #expect(TypingCandidates.autocorrectDecision(ctx) == .refused("waiting for the checker"))
+        #expect(TypingCandidates.strip(ctx).candidates.map(\.text) == ["weird"])
+    }
+
     @Test func predictionRespectsItsSwitch() {
         #expect(
             TypingCandidates.strip(
