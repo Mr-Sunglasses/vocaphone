@@ -89,7 +89,7 @@ Measured from a 60 fps recording of the simulator, typing one letter a second:
 | Words change after a letter | 33–50 ms, then a 120 ms fade | the same frame, no fade |
 | Second change when the system checker answers | 300–450 ms later, reordering the row | fills empty cells only |
 | A typo's correction ("hsnd") | 350 ms, with an empty row until then | 30–50 ms |
-| After a word the next-word table does not know | empty row | "and", "to", "the" |
+| After a word the next-word table does not know | empty row | "and", "to", "the" (English only) |
 
 - The shipped spelling dictionary (`WritingSpelling`, the one Writing check
   uses) answers each keystroke off the main thread, a few milliseconds later.
@@ -98,14 +98,15 @@ Measured from a 60 fps recording of the simulator, typing one letter a second:
 - A space corrects a typo from the dictionary's answer alone only when the
   guess is one it is sure of and the letters are not the start of a longer
   word. Anything less certain is offered in the row and waits for the checker.
-- A word the dictionary knows is never corrected away by the checker.
+- A word the dictionary knows is never corrected away by the checker. The
+  dictionary reads ASCII only; an accented word is the checker's to judge.
 - The word list's completions keep their cells; the checker's fill what is
   left. Before, the checker's went in front and moved words under the thumb.
 - A contact's name is offered from the third letter, one name at a time.
   Before, names from the address book took all three cells from the first.
 - The emoji for a word stays in the last cell after the space that finishes
   it ("pizza " still offers the pizza), and adds to the text rather than
-  replacing the word.
+  replacing the word. It follows the emoji switch, not next-word prediction's.
 - Nothing in the row cross-fades.
 
 ## Keys

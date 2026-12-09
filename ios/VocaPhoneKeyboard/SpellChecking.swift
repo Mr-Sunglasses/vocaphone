@@ -137,9 +137,14 @@ struct LocalSpellingAnswer: Sendable, Equatable {
         spelling: WritingSpelling,
         wordList: TypingWordList
     ) -> LocalSpellingAnswer {
-        if wordList.contains(composition) || spelling.isKnown(composition) {
+        // The dictionary reads ASCII only, and calls anything else right
+        // because it cannot say otherwise. That is not knowing the word: an
+        // accented one is the system checker's to judge.
+        let readable = WritingSpelling.ascii(composition) != nil
+        if wordList.contains(composition) || (readable && spelling.isKnown(composition)) {
             return LocalSpellingAnswer(isKnown: true, guesses: [], isSure: false)
         }
+        guard readable else { return LocalSpellingAnswer(isKnown: false, guesses: [], isSure: false) }
         let lowered = composition.lowercased()
         let guess = spelling.suggest(lowered)
         var guesses = guess.map { [$0.word] } ?? []

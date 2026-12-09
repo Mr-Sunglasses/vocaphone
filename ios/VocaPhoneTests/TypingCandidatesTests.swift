@@ -555,18 +555,23 @@ struct TypingCandidatesTests {
     /// The next-word table knows a few hundred words. After any other the
     /// strip was empty; now the words that follow almost anything stand in.
     @Test func commonWordsFollowAWordTheTableDoesNotKnow() {
-        let none = TypingCandidates.strip(Self.context(composition: "", preceding: "salad"))
+        var unknown = Self.context(composition: "", preceding: "salad")
+        // A keyboard in another language is handed no English to fall back on.
+        #expect(TypingCandidates.strip(unknown).isEmpty)
+        unknown.fallbackPredictions = TypingCandidates.commonFollowers
+        let none = TypingCandidates.strip(unknown)
         #expect(none.candidates.map(\.text) == ["and", "to", "the"])
         let allPredictions = none.candidates.allSatisfy { $0.kind == .prediction }
         #expect(allPredictions)
         // What the table does know leads, and nothing is offered twice or
         // repeats the word just typed.
-        let some = TypingCandidates.strip(
-            Self.context(composition: "", predictions: ["you", "the"], preceding: "to")
-        )
-        #expect(some.candidates.map(\.text) == ["you", "the", "and"])
+        var known = Self.context(composition: "", predictions: ["you", "the"], preceding: "to")
+        known.fallbackPredictions = TypingCandidates.commonFollowers
+        #expect(TypingCandidates.strip(known).candidates.map(\.text) == ["you", "the", "and"])
         // Nothing before the first word: there is nothing to follow.
-        #expect(TypingCandidates.strip(Self.context(composition: "")).isEmpty)
+        var first = Self.context(composition: "")
+        first.fallbackPredictions = TypingCandidates.commonFollowers
+        #expect(TypingCandidates.strip(first).isEmpty)
     }
 
     @Test func theFinishedWordsEmojiTakesTheLastSlot() {
@@ -575,6 +580,10 @@ struct TypingCandidatesTests {
         let strip = TypingCandidates.strip(ctx)
         #expect(strip.candidates.map(\.text) == ["with", "and", "🍕"])
         #expect(strip.candidates.last?.kind == .emoji)
+        // The emoji answers to its own switch, not to next-word prediction's.
+        ctx.predictionEnabled = false
+        #expect(TypingCandidates.strip(ctx).candidates == [TypingCandidate(text: "🍕", kind: .emoji)])
+        ctx.predictionEnabled = true
         ctx.emojiEnabled = false
         #expect(TypingCandidates.strip(ctx).candidates.map(\.text) == ["with", "and", "for"])
     }

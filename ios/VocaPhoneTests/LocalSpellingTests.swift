@@ -80,7 +80,43 @@ struct LocalSpellingTests {
         #expect(dictionaryOnly.guesses.isEmpty)
     }
 
+    /// The dictionary reads ASCII and waves everything else through. That
+    /// is not a word it knows, and the system checker must still be free to
+    /// correct it.
+    @Test func anAccentedWordIsLeftToTheSystemChecker() {
+        let answer = LocalSpellingAnswer.make(for: "caffé", spelling: Self.spelling, wordList: Self.list)
+        #expect(!answer.isKnown)
+        #expect(answer.guesses.isEmpty)
+        #expect(!answer.isSure)
+    }
+
     // MARK: - On the strip
+
+    /// The dictionary loads off the main thread and can arrive after the
+    /// first word is under way. That word is asked about then, not at the
+    /// next key.
+    @Test func aWordBegunBeforeTheDictionaryLoadedIsStillCorrected() async {
+        await withEngine { engine in
+            engine.localSpelling = nil
+            engine.insert("teh", document: DocumentSnapshot(before: "teh"))
+            #expect(engine.strip.autocorrection == nil)
+            engine.localSpelling = Self.spelling
+            await settle(engine) { $0.autocorrection != nil }
+            #expect(engine.strip.autocorrection == "the")
+        }
+    }
+
+    /// "and", "to", "the" are English. A list in another language brings none.
+    @Test func anotherLanguagesListGetsNoEnglishFallback() async {
+        await withEngine { engine in
+            engine.installResources(
+                wordList: TypingWordList(words: ["le", "la"], bigrams: [:], language: "fr"),
+                emojiTriggers: [:]
+            )
+            engine.resetComposition(document: DocumentSnapshot(before: "bonjour "))
+            #expect(engine.strip.isEmpty)
+        }
+    }
 
     /// The space after a typo used to find no correction unless the hand had
     /// rested a quarter of a second first.

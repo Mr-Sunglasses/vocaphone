@@ -410,6 +410,9 @@ final class TypingEngine {
             checked: cache.value(for: key),
             local: localAnswers[key]
         ))
+        // The dictionaries may have loaded after this word was begun; a
+        // redraw is then the first chance to ask them about it.
+        askLocalSpellingIfNeeded(about: composer.text, key: key)
     }
 
     var isPersistentLearningAvailable: Bool { learned.isPersistent }
@@ -953,6 +956,7 @@ final class TypingEngine {
                     local: localAnswers[key]
                 )
             )
+            askLocalSpellingIfNeeded(about: composition, key: key)
             return
         }
 
@@ -1033,6 +1037,11 @@ final class TypingEngine {
             && !isMemoryConstrained
             && composition.count >= LocalSpellingAnswer.minimumLength
             && wordList.serves(layout)
+    }
+
+    private func askLocalSpellingIfNeeded(about composition: String, key: SuggestionCache.Key) {
+        guard localAnswers[key] == nil, canAskLocalSpelling(about: composition) else { return }
+        askLocalSpelling(about: composition, key: key, generation: generation)
     }
 
     /// Asks the shipped dictionaries about `composition` on another thread
@@ -1232,6 +1241,9 @@ final class TypingEngine {
         // This snapshot arrives from the background loader, so the keystroke
         // never waits on a lazy static initializer.
         context.emojiSuggestion = emojiTriggers[composition.lowercased()]
+        if wordList.serves(layout), wordList.language == TypingWordList.shippedLanguage {
+            context.fallbackPredictions = TypingCandidates.commonFollowers
+        }
         if composition.isEmpty, precedingWordIsAdjacent, let preceding {
             context.precedingEmoji = emojiTriggers[preceding.lowercased()]
         }

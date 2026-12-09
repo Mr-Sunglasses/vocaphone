@@ -194,6 +194,10 @@ enum TypingCandidates {
         /// after it. Offered beside the predictions and added after the word,
         /// as the system keyboard does: "pizza " then 🍕.
         var precedingEmoji: String?
+        /// Words to offer after one the next-word table does not know:
+        /// ``TypingCandidates/commonFollowers`` on an English keyboard, and
+        /// nothing on any other, where they would be the wrong language.
+        var fallbackPredictions: [String] = []
 
         var suggestionsEnabled = true
         /// Where each system guess sits in the shipped frequency list, if the list
@@ -226,16 +230,18 @@ enum TypingCandidates {
             // A sum ending in "=" is the one thing worth saying before the
             // next word: it leads, and predictions fill what is left.
             let calculation = context.calculation.map { [TypingCandidate(text: $0, kind: .calculation)] } ?? []
+            // The emoji for the word just finished is the emoji chip's, not
+            // a prediction: it answers to its own switch.
+            let emoji = context.emojiEnabled
+                ? context.precedingEmoji.map { [TypingCandidate(text: $0, kind: .emoji)] } ?? []
+                : []
             guard context.predictionEnabled else {
-                return TypingStrip(candidates: calculation, autocorrection: nil)
+                return TypingStrip(candidates: calculation + emoji, autocorrection: nil)
             }
             // What usually follows the word, then the words that follow
             // almost anything: the table knows a few hundred words, and after
             // every other one the strip was simply empty.
-            let fallback = context.precedingWord == nil ? [] : commonFollowers
-            let emoji = context.emojiEnabled
-                ? context.precedingEmoji.map { [TypingCandidate(text: $0, kind: .emoji)] } ?? []
-                : []
+            let fallback = context.precedingWord == nil ? [] : context.fallbackPredictions
             let predictions = deduplicated(context.predictions + fallback)
                 .filter { !isBlocked($0, context) && $0.caseInsensitiveCompare(context.precedingWord ?? "") != .orderedSame }
                 .prefix(slotCount - calculation.count - emoji.count)
