@@ -11,6 +11,10 @@ import UIKit
 struct ContentView: View {
     @Environment(RecordingCoordinator.self) private var coordinator
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(
+        KeyboardPreferences.transcriptionLanguageKey,
+        store: KeyboardPreferences.defaults
+    ) private var dictationLanguage = TranscriptionLanguage.automatic.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(
         KeyboardPreferences.setupCompletedKey,
@@ -220,6 +224,10 @@ struct ContentView: View {
             // The readiness card follows Apple's model as it downloads.
             .onChange(of: AppleSpeechModels.shared.status) { _, _ in
                 coordinator.refreshSetupStatus()
+            }
+            // A new dictation language needs its own Apple model.
+            .onChange(of: dictationLanguage) { _, _ in
+                AppleSpeechModels.shared.prepare()
             }
             .navigationDestination(isPresented: $isShowingTranscriptionSettingsFromAttention) {
                 TranscriptionSettingsView()

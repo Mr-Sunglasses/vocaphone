@@ -1417,11 +1417,15 @@ enum KeyboardPreferences {
     }
 
     static var activeModelLanguages: Set<String> {
-        activeLocalModel?.selectableLanguageCodes ?? modelLanguages
+        // Apple's own list, never the gateway's last answer.
+        if AppleSpeechRoute.isActive { return AppleSpeechRoute.languages }
+        return activeLocalModel?.selectableLanguageCodes ?? modelLanguages
     }
 
     static var activeModelDetectsLanguage: Bool {
-        activeLocalModel?.detectsLanguageAutomatically ?? modelDetectsLanguage
+        // Apple's Automatic is the iPhone's own languages, not detection.
+        if AppleSpeechRoute.isActive { return false }
+        return activeLocalModel?.detectsLanguageAutomatically ?? modelDetectsLanguage
     }
 
     /// The language to actually dictate in, after discarding a stored choice the

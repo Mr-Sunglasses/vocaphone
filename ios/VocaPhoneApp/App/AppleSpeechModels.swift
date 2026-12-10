@@ -2,8 +2,9 @@ import Foundation
 import Observation
 
 /// Gets Apple's speech model onto the iPhone when Apple is the speech-to-text
-/// route (``AppleSpeechRoute``). The keyboard only checks whether the model
-/// is there; downloading is done here, by the system, when vocaphone is open.
+/// route (``AppleSpeechRoute``). Downloading is done here, by the system,
+/// when vocaphone is open; the keyboard dictates in a language only once this
+/// has marked it ready, and then only registers the model already here.
 @MainActor
 @Observable
 final class AppleSpeechModels {
@@ -65,13 +66,16 @@ final class AppleSpeechModels {
     @available(iOS 26, *)
     private func run(language: String) async {
         defer { if preparedFor == language { preparing = nil } }
+        // The language list Settings and the keyboard offer under Apple.
+        let supported = await AppleSpeechLanguage.supportedLanguages()
+        if !supported.isEmpty { AppleSpeechRoute.languages = supported }
         guard let resolved = await AppleSpeechLanguage.resolve(language) else {
-            if !Task.isCancelled { status = .unavailable }
+            if !Task.isCancelled { settle(.unavailable, language: language) }
             return
         }
         let name = Locale.current.localizedString(forIdentifier: resolved.identifier) ?? resolved.identifier
         if await resolved.isInstalled() {
-            if !Task.isCancelled { status = .ready(language: name) }
+            if !Task.isCancelled { settle(.ready(language: name), language: language) }
             return
         }
         guard !Task.isCancelled else { return }
@@ -79,12 +83,19 @@ final class AppleSpeechModels {
         do {
             try await resolved.install()
             guard !Task.isCancelled else { return }
-            status = await resolved.isInstalled() ? .ready(language: name) : .failed
+            settle(await resolved.isInstalled() ? .ready(language: name) : .failed, language: language)
         } catch AppleSpeechError.unsupported {
-            if !Task.isCancelled { status = .unavailable }
+            if !Task.isCancelled { settle(.unavailable, language: language) }
         } catch {
-            if !Task.isCancelled { status = .failed }
+            if !Task.isCancelled { settle(.failed, language: language) }
         }
+    }
+
+    /// Shows `status` and tells the keyboard whether it may dictate in
+    /// `language` (``AppleSpeechRoute/isReady(_:)``).
+    private func settle(_ status: Status, language: String) {
+        self.status = status
+        AppleSpeechRoute.setReady(language, self.isReady)
     }
 }
 
