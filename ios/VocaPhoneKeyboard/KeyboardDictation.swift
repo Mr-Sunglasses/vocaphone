@@ -124,9 +124,6 @@ final class KeyboardDictation {
     private var sending: Task<Void, Never>?
     private var heartbeat: Task<Void, Never>?
     private var releaseWhenIdle = false
-    /// Languages Apple has no model for on this iPhone
-    /// (``refreshAppleSpeech(language:)``). Those go through vocaphone.
-    private var appleModelMissing: Set<String> = []
     private var appleSpeechCheck: Task<Void, Never>?
 
     /// Called after every change this object makes to the record, on a later
@@ -157,20 +154,24 @@ final class KeyboardDictation {
         guard appleSpeechRefusal(quickDictationReady: quickDictationReady, language: language) == nil,
               #available(iOS 26, *)
         else { return nil }
-        // Resolved again at Finish rather than trusted from the check: the
-        // check may not have answered yet, and a tap that came first used to
-        // open vocaphone for nothing.
         return AppleSpeech(language: language) { file, vocabulary in
             guard let resolved = await AppleSpeechLanguage.resolve(language) else {
                 throw AppleSpeechError.unsupported
             }
-            // Apple keeps a model per reservation, and the app's is not the
-            // keyboard's: asked from here, a model the app downloaded reads as
-            // missing until the keyboard reserves it too. Installing finds it
-            // on the iPhone and returns at once.
-            if !(await resolved.isInstalled()) { try await resolved.install() }
+            try await Self.register(resolved, language: language)
             return try await resolved.transcribe(file, vocabulary: vocabulary)
         }
+    }
+
+    /// Apple keeps a model per reservation, and the app's is not the
+    /// keyboard's: asked from here, a model the app downloaded reads as
+    /// missing until the keyboard reserves it too. Done only for a language
+    /// the app has the model for (``AppleSpeechRoute/isReady(_:)``), where
+    /// the system finds it on the iPhone: the keyboard never fetches one.
+    @available(iOS 26, *)
+    private static func register(_ resolved: AppleSpeechLanguage, language: String) async throws {
+        guard AppleSpeechRoute.isReady(language) else { throw AppleSpeechError.notInstalled }
+        if !(await resolved.isInstalled()) { try await resolved.install() }
     }
 
     /// Why the keyboard will not dictate with Apple's speech recognition for
@@ -181,15 +182,18 @@ final class KeyboardDictation {
         guard KeyboardMicrophoneCapture.isPermitted else {
             return "Opening vocaphone to allow the microphone…"
         }
-        // Apple has no model for the language at all: vocaphone says so.
-        if appleModelMissing.contains(language) {
-            return "Opening vocaphone: Apple has no speech model for this language."
+        // Read from the App Group at the tap, so it never waits on a check.
+        // Covers a model not downloaded yet and a language Apple lacks: the
+        // app downloads the one and explains the other.
+        guard AppleSpeechRoute.isReady(language) else {
+            return "Opening vocaphone to get Apple's speech model…"
         }
         guard Self.hasRoomForAppleSpeech() else {
             return "Not enough memory in the keyboard. Opening vocaphone…"
         }
         return nil
     }
+
     /// What the keyboard can transcribe a new dictation with by itself, or
     /// nil when it should go through vocaphone. The gateway first.
     func engine(quickDictationReady: Bool, language: String) -> Engine? {
@@ -198,7 +202,7 @@ final class KeyboardDictation {
     }
 
     /// What a dictation adds to this process: the recording read back and
-    /// converted for the analyzer, a few megabytes a minute. Apple's model
+    /// converted for the analyzer a second at a time, well under a megabyte. Apple's model
     /// runs in its own process and WebKit records in its own, so this is far
     /// below the 32 MB Hex asks for, which this keyboard, holding its word
     /// lists in memory, can be short of while still having plenty for this.
@@ -208,33 +212,18 @@ final class KeyboardDictation {
         os_proc_available_memory() >= appleSpeechMemoryFloor
     }
 
-    /// Makes Apple's model for `language` available to the keyboard, off the
-    /// keystroke path, so a tap on Dictate does not wait for it. The app
-    /// downloads it first (``AppleSpeechModels``); from here it is reserved,
-    /// and only fetched by iOS if the app never did.
+    /// Registers Apple's model for `language` with the keyboard, off the
+    /// keystroke path, so a tap on Dictate does not wait for it. Only once
+    /// the app has the model (see ``register(_:language:)``).
     func refreshAppleSpeech(language: String) {
-        guard AppleSpeechRoute.isActive, #available(iOS 26, *) else {
-            appleModelMissing = []
-            return
-        }
+        guard AppleSpeechRoute.isActive, AppleSpeechRoute.isReady(language),
+              #available(iOS 26, *)
+        else { return }
         appleSpeechCheck?.cancel()
-        appleSpeechCheck = Task { [weak self] in
-            // Speech answering nothing in a keyboard (it can) is not a
-            // missing model: only Apple refusing the language is.
+        appleSpeechCheck = Task {
+            // Speech can answer nothing in a keyboard; Finish tries again.
             guard let resolved = await AppleSpeechLanguage.resolve(language) else { return }
-            // The keyboard's own reservation (see `appleSpeech`), made now so
-            // the first dictation does not wait for it. A model the app
-            // already downloaded is found, not fetched again.
-            var unsupported = false
-            if !(await resolved.isInstalled()) {
-                do { try await resolved.install() } catch AppleSpeechError.unsupported { unsupported = true } catch {}
-            }
-            guard !Task.isCancelled, let self else { return }
-            if unsupported {
-                self.appleModelMissing.insert(language)
-            } else {
-                self.appleModelMissing.remove(language)
-            }
+            try? await Self.register(resolved, language: language)
         }
     }
 

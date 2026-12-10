@@ -35,6 +35,44 @@ enum AppleSpeechRoute {
     static var isSupported: Bool {
         if #available(iOS 26, *) { true } else { false }
     }
+
+    static let readyLanguagesKey = "appleSpeechReadyLanguages"
+    static let languagesKey = "appleSpeechLanguages"
+
+    /// Whether the app has Apple's model for `language` (a
+    /// ``TranscriptionLanguage`` raw value) on this iPhone. Only the app
+    /// downloads it (``AppleSpeechModels``): the keyboard dictates in a
+    /// language only once this says so, and otherwise opens vocaphone.
+    static func isReady(_ language: String) -> Bool {
+        readyLocales[language] != nil
+    }
+
+    /// Marks `language` ready with the Apple locale (BCP 47) whose model
+    /// serves it, or not ready when `locale` is nil.
+    static func setReady(_ language: String, locale: String?) {
+        var ready = readyLocales
+        ready[language] = locale
+        readyLocales = ready
+    }
+
+    /// The languages served by `locale` are no longer ready: its
+    /// reservation was released. Others keep theirs.
+    static func forgetReady(locale: String) {
+        readyLocales = readyLocales.filter { $0.value != locale }
+    }
+
+    /// Dictation language → the Apple locale whose model the app has.
+    private static var readyLocales: [String: String] {
+        get { defaults?.dictionary(forKey: readyLanguagesKey) as? [String: String] ?? [:] }
+        set { defaults?.set(newValue, forKey: readyLanguagesKey) }
+    }
+
+    /// The dictation languages Apple has a model for on this iPhone, as the
+    /// app last read them. Empty until then, which restricts nothing.
+    static var languages: Set<String> {
+        get { Set(defaults?.stringArray(forKey: languagesKey) ?? []) }
+        set { defaults?.set(newValue.sorted(), forKey: languagesKey) }
+    }
 }
 
 /// The language Apple's speech recognition will transcribe a dictation in,
@@ -80,6 +118,14 @@ struct AppleSpeechLanguage: Sendable, Equatable {
         }
     }
 
+    /// The dictation languages either of Apple's modules can transcribe.
+    static func supportedLanguages() async -> Set<String> {
+        var locales = await DictationTranscriber.supportedLocales
+        if SpeechTranscriber.isAvailable { locales += await SpeechTranscriber.supportedLocales }
+        let codes = Set(locales.compactMap { $0.language.languageCode?.identifier })
+        return Set(TranscriptionLanguage.allCases.map(\.rawValue).filter { codes.contains($0) })
+    }
+
     /// Whether the model for this language is on the iPhone.
     func isInstalled() async -> Bool {
         await AssetInventory.status(forModules: [makeModule().module]) == .installed
@@ -109,6 +155,10 @@ struct AppleSpeechLanguage: Sendable, Equatable {
         while reserved.count >= max(1, AssetInventory.maximumReservedLocales), let oldest = reserved.first {
             reserved.removeFirst()
             _ = await AssetInventory.release(reservedLocale: oldest)
+            // iOS may now remove that model: languages it served are no
+            // longer ready until the app checks again, so the keyboard opens
+            // the app rather than fetching one itself.
+            AppleSpeechRoute.forgetReady(locale: oldest.identifier(.bcp47))
         }
         _ = try? await AssetInventory.reserve(locale: locale)
     }
@@ -128,18 +178,15 @@ struct AppleSpeechLanguage: Sendable, Equatable {
             let format = await SpeechAnalyzer.bestAvailableAudioFormat(
                 compatibleWith: [transcriber.module], considering: file.processingFormat
             ) ?? file.processingFormat
-            let audio = try Self.read(file, as: format)
+            let chunks = AudioChunks(reader: try AudioChunkReader(file: file, format: format))
             if !vocabulary.isEmpty {
                 let context = AnalysisContext()
                 context.contextualStrings[.general] = vocabulary
                 // Best effort: a model that takes no hints still transcribes.
                 try? await analyzer.setContext(context)
             }
-            let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
-            feed.yield(AnalyzerInput(buffer: audio))
-            feed.finish()
             async let text = transcriber.finalText()
-            try await analyzer.start(inputSequence: input)
+            try await analyzer.start(inputSequence: chunks)
             try await analyzer.finalizeAndFinishThroughEndOfInput()
             return try await text
         } onCancel: {
@@ -147,36 +194,99 @@ struct AppleSpeechLanguage: Sendable, Equatable {
         }
     }
 
-    /// The whole recording in `format`. A dictation is at most minutes of
-    /// mono audio: a few megabytes.
-    private static func read(_ file: AVAudioFile, as format: AVAudioFormat) throws -> AVAudioPCMBuffer {
+}
+
+/// The recording at `url`, one second at a time, in the analyzer's format.
+/// Read and converted only as the analyzer asks for the next piece, so a
+/// ten-minute dictation never sits in the keyboard's memory whole.
+private final class AudioChunkReader: @unchecked Sendable {
+    private let file: AVAudioFile
+    private let format: AVAudioFormat
+    private let converter: AVAudioConverter?
+    private let chunk: AVAudioFrameCount
+    private var inputEnded = false
+    private var finished = false
+
+    init(file: AVAudioFile, format: AVAudioFormat) throws {
+        self.file = file
+        self.format = format
         let source = file.processingFormat
-        let frames = AVAudioFrameCount(file.length)
-        guard let whole = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: max(frames, 1)) else {
+        chunk = AVAudioFrameCount(max(source.sampleRate, 1_000))
+        if source == format {
+            converter = nil
+        } else {
+            guard let converter = AVAudioConverter(from: source, to: format) else { throw AppleSpeechError.audio }
+            self.converter = converter
+        }
+    }
+
+    /// The next piece of the recording read from the file, or nil at its end.
+    private func readSource(upTo frames: AVAudioFrameCount) throws -> AVAudioPCMBuffer? {
+        let left = file.length - file.framePosition
+        guard left > 0 else { return nil }
+        let count = AVAudioFrameCount(min(Int64(frames), left))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: count) else {
             throw AppleSpeechError.audio
         }
-        try file.read(into: whole)
-        if source == format { return whole }
-        guard let converter = AVAudioConverter(from: source, to: format) else { throw AppleSpeechError.audio }
-        let ratio = format.sampleRate / source.sampleRate
-        let capacity = AVAudioFrameCount((Double(whole.frameLength) * ratio).rounded(.up)) + 1024
+        try file.read(into: buffer, frameCount: count)
+        return buffer.frameLength > 0 ? buffer : nil
+    }
+
+    func next() throws -> AVAudioPCMBuffer? {
+        guard !finished else { return nil }
+        guard let converter else {
+            let buffer = try readSource(upTo: chunk)
+            if buffer == nil { finished = true }
+            return buffer
+        }
+        let ratio = format.sampleRate / file.processingFormat.sampleRate
+        let capacity = AVAudioFrameCount((Double(chunk) * ratio).rounded(.up)) + 1024
         guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
             throw AppleSpeechError.audio
         }
-        nonisolated(unsafe) var handed = false
+        var readFailure: Error?
         var failure: NSError?
-        let status = converter.convert(to: out, error: &failure) { _, state in
-            if handed {
+        let status = converter.convert(to: out, error: &failure) { [self] wanted, state in
+            if inputEnded {
                 state.pointee = .endOfStream
                 return nil
             }
-            handed = true
-            state.pointee = .haveData
-            return whole
+            do {
+                if let buffer = try readSource(upTo: min(AVAudioFrameCount(wanted), chunk)) {
+                    state.pointee = .haveData
+                    return buffer
+                }
+            } catch {
+                readFailure = error
+            }
+            inputEnded = true
+            state.pointee = .endOfStream
+            return nil
         }
-        if status == .error { throw failure ?? AppleSpeechError.audio }
-        return out
+        if let readFailure { throw readFailure }
+        switch status {
+        case .error: throw failure ?? AppleSpeechError.audio
+        case .endOfStream: finished = true
+        default: break
+        }
+        return out.frameLength > 0 ? out : nil
     }
+}
+
+/// ``AudioChunkReader`` as the analyzer's input: pulled, so never ahead of it.
+@available(iOS 26, *)
+private struct AudioChunks: AsyncSequence, Sendable {
+    typealias Element = AnalyzerInput
+    let reader: AudioChunkReader
+
+    struct AsyncIterator: AsyncIteratorProtocol {
+        let reader: AudioChunkReader
+        mutating func next() async throws -> AnalyzerInput? {
+            try reader.next().map { AnalyzerInput(buffer: $0) }
+        }
+    }
+
+    func makeAsyncIterator() -> AsyncIterator { AsyncIterator(reader: reader) }
 }
 
 /// Which locales to ask Apple's models about for a transcription language.
