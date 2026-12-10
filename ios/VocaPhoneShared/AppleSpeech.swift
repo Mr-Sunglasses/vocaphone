@@ -242,6 +242,8 @@ enum AppleSpeechError: LocalizedError {
     case unsupported
     /// The recording could not be read or converted.
     case audio
+    /// The model is not downloaded yet; vocaphone downloads it.
+    case notInstalled
 
     var errorDescription: String? {
         switch self {
@@ -250,6 +252,8 @@ enum AppleSpeechError: LocalizedError {
                 + "Choose another language or another speech-to-text source."
         case .audio:
             "The recording couldn't be read for Apple's speech recognition."
+        case .notInstalled:
+            "Apple's speech model isn't on this iPhone yet. Open vocaphone to download it, then retry."
         }
     }
 }

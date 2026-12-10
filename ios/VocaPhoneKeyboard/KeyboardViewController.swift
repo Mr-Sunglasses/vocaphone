@@ -2072,6 +2072,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             startInKeyboard(record, engine: engine, snapshot: snapshot, availability: availability)
             return
         }
+        // On the Apple route, say why the keyboard is not dictating by itself.
+        if let reason = keyboardDictation.appleSpeechRefusal(
+            quickDictationReady: availability?.isReady() == true, language: record.language
+        ), !reason.isEmpty {
+            flash(reason)
+        }
         launchThroughApp(record, snapshot: snapshot, availability: availability)
     }
 

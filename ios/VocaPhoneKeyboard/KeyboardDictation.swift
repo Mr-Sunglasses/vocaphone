@@ -124,9 +124,10 @@ final class KeyboardDictation {
     private var sending: Task<Void, Never>?
     private var heartbeat: Task<Void, Never>?
     private var releaseWhenIdle = false
-    /// Apple's speech recognition for the language last checked, once its
-    /// model is known to be on the iPhone (``refreshAppleSpeech(language:)``).
-    private var appleSpeech: AppleSpeech?
+    /// Languages whose Apple model the last check found missing
+    /// (``refreshAppleSpeech(language:)``). Those go through vocaphone, which
+    /// downloads it.
+    private var appleModelMissing: Set<String> = []
     private var appleSpeechCheck: Task<Void, Never>?
 
     /// Called after every change this object makes to the record, on a later
@@ -154,15 +155,38 @@ final class KeyboardDictation {
     /// Apple too), nor when the model for `language` is not on the iPhone or
     /// the keyboard is short of memory: vocaphone takes those.
     func appleSpeech(quickDictationReady: Bool, language: String) -> AppleSpeech? {
-        guard AppleSpeechRoute.isActive,
-              !quickDictationReady,
-              KeyboardMicrophoneCapture.isPermitted,
-              let appleSpeech, appleSpeech.language == language,
-              Self.hasRoomForAppleSpeech()
+        guard appleSpeechRefusal(quickDictationReady: quickDictationReady, language: language) == nil,
+              #available(iOS 26, *)
         else { return nil }
-        return appleSpeech
+        // Resolved again at Finish rather than trusted from the check: the
+        // check may not have answered yet, and a tap that came first used to
+        // open vocaphone for nothing.
+        return AppleSpeech(language: language) { file, vocabulary in
+            guard let resolved = await AppleSpeechLanguage.resolve(language) else {
+                throw AppleSpeechError.unsupported
+            }
+            guard await resolved.isInstalled() else { throw AppleSpeechError.notInstalled }
+            return try await resolved.transcribe(file, vocabulary: vocabulary)
+        }
     }
 
+    /// Why the keyboard will not dictate with Apple's speech recognition for
+    /// a tap now, in words for the user; nil when it will. Only on the Apple
+    /// route: elsewhere the question does not arise.
+    func appleSpeechRefusal(quickDictationReady: Bool, language: String) -> String? {
+        guard AppleSpeechRoute.isActive, !quickDictationReady else { return "" }
+        guard KeyboardMicrophoneCapture.isPermitted else {
+            return "Opening vocaphone to allow the microphone…"
+        }
+        // Known missing, not merely unknown: an unanswered check records.
+        if appleModelMissing.contains(language) {
+            return "Opening vocaphone to download Apple's speech model…"
+        }
+        guard Self.hasRoomForAppleSpeech() else {
+            return "Not enough memory in the keyboard. Opening vocaphone…"
+        }
+        return nil
+    }
     /// What the keyboard can transcribe a new dictation with by itself, or
     /// nil when it should go through vocaphone. The gateway first.
     func engine(quickDictationReady: Bool, language: String) -> Engine? {
@@ -170,9 +194,12 @@ final class KeyboardDictation {
         return appleSpeech(quickDictationReady: quickDictationReady, language: language).map(Engine.appleSpeech)
     }
 
-    /// The recording page and the analyzer's share of this process together.
-    /// Below it, a dictation that iOS would end halfway is not started.
-    private static let appleSpeechMemoryFloor = 32 * 1024 * 1024
+    /// What a dictation adds to this process: the recording read back and
+    /// converted for the analyzer, a few megabytes a minute. Apple's model
+    /// runs in its own process and WebKit records in its own, so this is far
+    /// below the 32 MB Hex asks for, which this keyboard, holding its word
+    /// lists in memory, can be short of while still having plenty for this.
+    private static let appleSpeechMemoryFloor = 12 * 1024 * 1024
 
     private static func hasRoomForAppleSpeech() -> Bool {
         os_proc_available_memory() >= appleSpeechMemoryFloor
@@ -182,22 +209,21 @@ final class KeyboardDictation {
     /// iPhone for `language`, so a tap on Dictate knows at once. The download
     /// itself is the app's (``AppleSpeechModels``): the keyboard only looks.
     func refreshAppleSpeech(language: String) {
-        guard AppleSpeechRoute.isActive else {
-            appleSpeech = nil
+        guard AppleSpeechRoute.isActive, #available(iOS 26, *) else {
+            appleModelMissing = []
             return
         }
-        guard #available(iOS 26, *) else { return }
         appleSpeechCheck?.cancel()
         appleSpeechCheck = Task { [weak self] in
-            let resolved = await AppleSpeechLanguage.resolve(language)
-            let installed = await resolved?.isInstalled() ?? false
+            // Only a model Apple says is not here counts as missing. Speech
+            // answering nothing in a keyboard (it can) is not that.
+            guard let resolved = await AppleSpeechLanguage.resolve(language) else { return }
+            let installed = await resolved.isInstalled()
             guard !Task.isCancelled, let self else { return }
-            guard let resolved, installed else {
-                if self.appleSpeech?.language == language { self.appleSpeech = nil }
-                return
-            }
-            self.appleSpeech = AppleSpeech(language: language) { file, vocabulary in
-                try await resolved.transcribe(file, vocabulary: vocabulary)
+            if installed {
+                self.appleModelMissing.remove(language)
+            } else {
+                self.appleModelMissing.insert(language)
             }
         }
     }
@@ -674,7 +700,8 @@ final class KeyboardDictation {
             } catch {
                 guard !Task.isCancelled, !(error is CancellationError), let self else { return }
                 self.fail(id, state: .transcriptionFailedRecoverable, code: "apple_speech_failed",
-                          message: "Apple's speech recognition couldn't transcribe this. "
+                          message: (error as? AppleSpeechError)?.errorDescription
+                              ?? "Apple's speech recognition couldn't transcribe this. "
                               + "Retry, or open vocaphone to transcribe it there.",
                           recoverable: true)
             }
