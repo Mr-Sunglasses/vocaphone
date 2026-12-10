@@ -45,7 +45,10 @@ struct TypingFieldTraitTests {
                 isSecureTextEntry: false, contentType: contentType, keyboardType: .default
             )
             #expect(!policy.allowsSwipeTyping, "\(contentType.rawValue)")
-            #expect(!policy.allowsDictation, "\(contentType.rawValue)")
+            #expect(policy.isSecret, "\(contentType.rawValue)")
+            // A code may be said aloud, and apps mark chat boxes as code
+            // fields; passwords and card numbers may not.
+            #expect(policy.allowsDictation == (contentType == .oneTimeCode), "\(contentType.rawValue)")
         }
     }
 

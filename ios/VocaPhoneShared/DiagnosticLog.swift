@@ -100,6 +100,10 @@ enum DiagnosticEvent: String, Codable, Sendable {
     /// heartbeat behind it — left by a crash or a kill — and ignored it, so
     /// the dictation still gets its swipe-back screen.
     case handoffForegroundFlagStale
+    /// The keyboard turned Dictate off in a field because of what the field
+    /// says it is (its `reason`). Logged once per field, so a greyed mic in
+    /// some app can be traced to the trait that app set.
+    case dictationOffInField
     /// vocaphone claimed a keyboard request marked as dictation into its own
     /// field, so no swipe-back screen was shown. Logged so a missing screen can
     /// be told apart from one that was never asked for.
@@ -120,6 +124,11 @@ enum DiagnosticReason: String, Codable, Sendable {
     /// A Live Activity outlived the process that created it — a jetsam kill or
     /// a crash mid-recording — and was cleared on the next launch.
     case orphanRecovered
+    /// Field traits behind ``DiagnosticEvent/dictationOffInField``.
+    case fieldSecureEntry
+    case fieldPassword
+    case fieldNewPassword
+    case fieldCreditCardNumber
     case resumeAllowed
     case resumeNotAllowed
     /// The field the cursor is in is not the field the transcript was dictated

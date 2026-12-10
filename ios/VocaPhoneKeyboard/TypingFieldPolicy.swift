@@ -47,9 +47,23 @@ struct TypingFieldPolicy: Equatable {
     /// the Android keyboard already refuses. Speaking a secret aloud is the
     /// wrong way to type it, and a transcript of it would sit in the history.
     /// A number pad is fine — saying a phone number is a reasonable thing to do.
+    ///
+    /// So is a one-time-code field. Apps put that content type on chat boxes
+    /// to get code AutoFill (Dot's "Message Dot" does), which greyed the mic
+    /// in a box meant for talking; and a code said aloud is used once. It
+    /// stays secret for everything else (``isSecret``).
     var allowsDictation: Bool {
-        reason != .secureEntry && reason != .sensitiveContentType
+        reason != .secureEntry && (reason != .sensitiveContentType || isOneTimeCode)
     }
+
+    /// A password, one-time-code or card field: nothing typed there is read,
+    /// learned or kept, and the clipboard is not recorded while it is open.
+    var isSecret: Bool {
+        reason == .secureEntry || reason == .sensitiveContentType
+    }
+
+    /// The sensitive content type was a one-time code.
+    var isOneTimeCode = false
 
     enum Reason: Equatable {
         case secureEntry
@@ -84,7 +98,8 @@ struct TypingFieldPolicy: Equatable {
         if let contentType, sensitiveContentTypes.contains(contentType) {
             return TypingFieldPolicy(
                 allowsTypingIntelligence: false,
-                reason: .sensitiveContentType
+                reason: .sensitiveContentType,
+                isOneTimeCode: contentType == .oneTimeCode
             )
         }
         if numericKeyboardTypes.contains(keyboardType) {

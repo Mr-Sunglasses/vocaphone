@@ -3547,7 +3547,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // the clipboard holds is marked seen, so clipboard history never
         // keeps a copy that was on the clipboard while one had the keyboard.
         // Only `changeCount` is read. See ``ClipboardCapture/noteSecretField``.
-        let isSecret = !policy.allowsDictation
+        let isSecret = policy.isSecret
         if isSecret || fieldIsSecret { ClipboardCapture.noteSecretField(UIPasteboard.general) }
         fieldIsSecret = isSecret
         fieldAllowsGrammarCheck = TypingFieldPolicy.allowsGrammarCheck(for: proxy)
@@ -3568,6 +3568,17 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // changes, so Dictate never stays live over a field it may not use.
         if fieldAllowsDictation != policy.allowsDictation {
             fieldAllowsDictation = policy.allowsDictation
+            if !policy.allowsDictation {
+                // Which trait, never what is typed: a greyed mic in some app
+                // is otherwise a guess.
+                let reason: DiagnosticReason = switch proxy.textContentType {
+                case .password?: .fieldPassword
+                case .newPassword?: .fieldNewPassword
+                case .creditCardNumber?: .fieldCreditCardNumber
+                default: .fieldSecureEntry
+                }
+                DiagnosticLog.record(.dictationOffInField, metadata: .reason(reason))
+            }
             if hasRendered { render(lastRecord) }
         }
         keyGrid.showsGlobeKey = needsInputModeSwitchKey

@@ -1075,8 +1075,11 @@ Field traits and smaller typing tools on iOS:
   field that sets `.no` gets no strip, no autocorrect and no learning, as with
   Apple's keyboard, while swipe and the Writing check button still work.
   Swipe typing follows the secret-field rule (passwords, one-time codes, card
-  numbers, number pads), and Dictate is shown disabled in secure, password,
-  one-time-code and card-number fields; starting a session there is refused.
+  numbers, number pads), and Dictate is shown disabled in secure, password
+  and card-number fields; starting a session there is refused. A
+  one-time-code field keeps Dictate (apps put that type on chat boxes for
+  code AutoFill) but stays secret otherwise. Each refusal logs
+  `dictationOffInField` with the field trait, never its text.
 - **Swipe language.** `TypingWordList.language` is `en`, the only shipped
   list, and `KeyGridView` swipes only when the list serves the layout. Other
   layouts type nothing on a slide rather than an English word.
