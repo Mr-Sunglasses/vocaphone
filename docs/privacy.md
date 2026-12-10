@@ -63,9 +63,9 @@ by, in the keyboard: a Dictate tap records in the keyboard the same way as the
 gateway route and the keyboard transcribes the WAV without opening vocaphone.
 The audio never leaves the iPhone and nothing is sent over the network. iOS 26
 needs no Speech Recognition permission for this. Apple's speech model is
-downloaded by iOS when vocaphone opens, never by the keyboard; until it is on
-the iPhone, the keyboard's Dictate opens vocaphone. The recording is deleted
-once the transcript is ready, as on the other routes.
+downloaded by iOS when vocaphone opens; the keyboard then reserves the same
+model for itself, which iOS serves from the copy already on the iPhone. The
+recording is deleted once the transcript is ready, as on the other routes.
 
 When Quick Dictation is enabled, the containing app may keep microphone input
 active so later keyboard actions do not need another app handoff. The window is

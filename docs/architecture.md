@@ -422,11 +422,14 @@ all of these hold:
   keeps the choice between the other two; off by default);
 - Quick Dictation is not standing by (the app records then, and transcribes
   with Apple too), and vocaphone has microphone permission;
-- Apple's model for the dictation language is on the iPhone. The keyboard
-  checks `AssetInventory.status` as it appears and keeps the answer
-  (`KeyboardDictation.refreshAppleSpeech`); it never downloads. The app
-  downloads the model (`AppleSpeechModels`) whenever it becomes active;
-- at least 32 MB of the keyboard's memory is free (`os_proc_available_memory`).
+- Apple has a model for the dictation language. The app downloads it
+  (`AppleSpeechModels`) whenever it becomes active. Apple tracks reservations
+  per process, so to the keyboard that model reads as missing
+  (`AssetInventory.status`) until the keyboard reserves it too: it does so as
+  it appears (`KeyboardDictation.refreshAppleSpeech`) and again at Finish if
+  needed, and iOS serves it from the copy on the iPhone. Only a language Apple
+  refuses sends the tap to vocaphone; an unanswered check still records;
+- at least 12 MB of the keyboard's memory is free (`os_proc_available_memory`).
 
 Anything else opens vocaphone through the hand-off below, unchanged.
 `AppleSpeechLanguage.resolve` picks the locale: vocaphone's language in the

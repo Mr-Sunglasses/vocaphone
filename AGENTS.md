@@ -211,9 +211,12 @@ as the speech-to-text source (Settings › Voice model; never the default): the
 keyboard may record the same way and transcribe with Apple's on-device speech
 recognition (`SpeechAnalyzer`, which runs in a system process), under the same
 rules: explicit Dictate tap, visible only, audio stays in `pending-audio` and is
-deleted on success. No network at all on this path; Apple's model is downloaded
-by the app, never the keyboard. Too little memory, or no model for the
-language, falls back to opening the app.
+deleted on success. The keyboard makes no network request of its own on this
+path. Apple's model is downloaded by the app; the keyboard only reserves it
+through `AssetInventory` (Apple keeps one reservation per process, so a model
+the app downloaded reads as missing to the keyboard until it does), which iOS
+serves from the copy already on the iPhone. Too little memory, or no model for
+the language, falls back to opening the app.
 
 Full Access is for coordination with the app and these paths, never for
 keylogging. Do not add telemetry to the keyboard target.

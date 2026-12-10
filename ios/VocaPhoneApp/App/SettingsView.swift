@@ -147,6 +147,7 @@ struct SettingsView: View {
     /// The model's plain name, or where speech goes instead. Read beside
     /// `setupStatus`, which changes whenever the model or source does.
     private var voiceModelDetail: String {
+        if coordinator.setupStatus.source.usesAppleSpeech { return "Apple" }
         guard coordinator.setupStatus.source.selected == .onDevice else { return "Your gateway" }
         return LocalModelCatalog.descriptor(for: LocalTranscriptionPreferences.modelIdentifier)?
             .plain.title ?? "Not chosen"
