@@ -43,3 +43,30 @@ struct AppleSpeechTests {
         #expect(KeyboardDictation.Engine.appleSpeech(apple).location == .onDevice)
     }
 }
+
+/// Apple as the third speech-to-text source, as the readiness card says it.
+struct AppleSpeechSourceStatusTests {
+    @Test func appleIsReadyOnlyWithItsModel() {
+        var status = TranscriptionSourceStatus(
+            selected: .onDevice, isOnDeviceReady: false,
+            usesAppleSpeech: true, isAppleSpeechReady: true, appleSpeechLanguage: "English (India)"
+        )
+        // vocaphone's own model is irrelevant to it.
+        #expect(status.isReady)
+        #expect(status.title == "Apple speech recognition")
+        #expect(status.readinessDetail == "Apple's English (India) model is on this iPhone.")
+        #expect(status.attentionHeadline == nil)
+
+        status.isAppleSpeechReady = false
+        status.appleSpeechMessage = "Downloading Apple's English (India) speech model…"
+        #expect(!status.isReady)
+        #expect(status.readinessDetail == "Downloading Apple's English (India) speech model…")
+        #expect(status.attentionHeadline == "Apple's speech model is not ready")
+    }
+
+    @Test func theOtherSourcesAreUnchanged() {
+        let gateway = TranscriptionSourceStatus(selected: .gateway, isGatewayReady: true)
+        #expect(gateway.isReady)
+        #expect(gateway.title == "Your gateway")
+    }
+}

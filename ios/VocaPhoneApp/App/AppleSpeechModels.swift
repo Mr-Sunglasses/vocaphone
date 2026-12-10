@@ -1,16 +1,16 @@
 import Foundation
 import Observation
 
-/// Gets Apple's speech model onto the iPhone for the keyboard
-/// (``KeyboardAppleSpeech``). The keyboard only checks whether the model is
-/// there; downloading is done here, by the system, when vocaphone is open.
+/// Gets Apple's speech model onto the iPhone when Apple is the speech-to-text
+/// route (``AppleSpeechRoute``). The keyboard only checks whether the model
+/// is there; downloading is done here, by the system, when vocaphone is open.
 @MainActor
 @Observable
 final class AppleSpeechModels {
     enum Status: Equatable {
         /// Before iOS 26.
         case notSupported
-        /// Turned off, or not needed: the keyboard records for the gateway.
+        /// Apple is not the route.
         case idle
         case checking
         case downloading(language: String)
@@ -22,15 +22,22 @@ final class AppleSpeechModels {
 
     static let shared = AppleSpeechModels()
 
-    private(set) var status: Status = KeyboardAppleSpeech.isSupported ? .idle : .notSupported
+    private(set) var status: Status = AppleSpeechRoute.isSupported ? .idle : .notSupported
     private var preparing: Task<Void, Never>?
     private var preparedFor: String?
 
-    /// Whether the keyboard would use Apple's model: on, and no gateway the
-    /// keyboard can record for. Mirrors `KeyboardDictation.appleSpeech`.
-    static var isNeeded: Bool {
-        KeyboardAppleSpeech.enabled
-            && (LocalTranscriptionPreferences.enabled || KeyboardGatewayAccess.baseURL == nil)
+    static var isNeeded: Bool { AppleSpeechRoute.isActive }
+
+    var isReady: Bool {
+        if case .ready = status { true } else { false }
+    }
+
+    /// The language name once known, for the readiness line.
+    var languageName: String? {
+        switch status {
+        case let .ready(language), let .downloading(language): language
+        default: nil
+        }
     }
 
     /// Checks the model for the current dictation language and downloads it

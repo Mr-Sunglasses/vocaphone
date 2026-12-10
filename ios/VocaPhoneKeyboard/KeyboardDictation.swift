@@ -3,9 +3,9 @@ import os
 import UIKit
 
 /// A dictation the keyboard records and transcribes by itself, so the user
-/// never leaves the app they are typing in: through their gateway, or, with
-/// no gateway to record for, with Apple's on-device speech recognition
-/// (``KeyboardAppleSpeech``, iOS 26 and later).
+/// never leaves the app they are typing in: through their gateway, or with
+/// Apple's on-device speech recognition when that is the chosen route
+/// (``AppleSpeechRoute``, iOS 26 and later).
 ///
 /// It drives the same shared `SessionRecord` the app would — `recording`,
 /// `finalizing`, `uploading`, `transcribing`, `readyToInsert` — so the
@@ -142,20 +142,20 @@ final class KeyboardDictation {
     static func gateway(quickDictationReady: Bool) -> Gateway? {
         guard KeyboardGatewayAccess.enabled,
               !LocalTranscriptionPreferences.enabled,
+              !AppleSpeechRoute.isActive,
               !quickDictationReady,
               KeyboardMicrophoneCapture.isPermitted
         else { return nil }
         return credentials()
     }
 
-    /// Apple's speech recognition, when there is no gateway to record for:
-    /// vocaphone transcribes on this iPhone, or has no gateway paired. Never
-    /// when the user turned it off, Quick Dictation is ready, the model for
-    /// `language` is not on the iPhone, or the keyboard is short of memory.
+    /// Apple's speech recognition, when it is the chosen route. Not while
+    /// Quick Dictation is ready (the app records then, and transcribes with
+    /// Apple too), nor when the model for `language` is not on the iPhone or
+    /// the keyboard is short of memory: vocaphone takes those.
     func appleSpeech(quickDictationReady: Bool, language: String) -> AppleSpeech? {
-        guard KeyboardAppleSpeech.enabled,
+        guard AppleSpeechRoute.isActive,
               !quickDictationReady,
-              LocalTranscriptionPreferences.enabled || Self.credentials() == nil,
               KeyboardMicrophoneCapture.isPermitted,
               let appleSpeech, appleSpeech.language == language,
               Self.hasRoomForAppleSpeech()
@@ -182,7 +182,7 @@ final class KeyboardDictation {
     /// iPhone for `language`, so a tap on Dictate knows at once. The download
     /// itself is the app's (``AppleSpeechModels``): the keyboard only looks.
     func refreshAppleSpeech(language: String) {
-        guard KeyboardAppleSpeech.enabled else {
+        guard AppleSpeechRoute.isActive else {
             appleSpeech = nil
             return
         }

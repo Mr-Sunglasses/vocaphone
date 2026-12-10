@@ -1411,7 +1411,7 @@ enum KeyboardPreferences {
     /// irrelevant and often wrong in both directions: it can hide languages the
     /// local model supports, or offer ones it does not.
     private static var activeLocalModel: LocalModelDescriptor? {
-        guard LocalTranscriptionPreferences.enabled else { return nil }
+        guard LocalTranscriptionPreferences.enabled, !AppleSpeechRoute.isActive else { return nil }
         return LocalModelCatalog.descriptor(for: LocalTranscriptionPreferences.modelIdentifier)
     }
 

@@ -20,6 +20,18 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
     /// Nothing may claim offline readiness before that.
     var isOnDeviceReady = false
 
+    /// Apple's speech recognition is the route (``AppleSpeechRoute``). It
+    /// runs on this iPhone, so `selected` says `onDevice`; this says whose
+    /// model it is.
+    var usesAppleSpeech = false
+    /// Apple's model for the dictation language is on the iPhone.
+    var isAppleSpeechReady = false
+    /// The language Apple's model is for, once known ("English (India)").
+    var appleSpeechLanguage: String?
+    /// Apple's own answer when it is not ready: downloading, no model for the
+    /// language, or a failed download.
+    var appleSpeechMessage = ""
+
     var gatewayAddress = ""
     /// The gateway answered, the token was accepted, and it reported a loaded
     /// speech-to-text model. Anything less is not ready.
@@ -30,7 +42,8 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
     /// Whether dictation can happen at all. Only the selected route counts: an
     /// unconfigured gateway is not a fault on a phone set to transcribe locally.
     var isReady: Bool {
-        switch selected {
+        if usesAppleSpeech { return isAppleSpeechReady }
+        return switch selected {
         case .onDevice: isOnDeviceReady
         case .gateway: isGatewayReady
         }
@@ -39,14 +52,16 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
     /// The route's name in user-facing copy. Never "local" — that word covers
     /// both routes and distinguishes neither — and never "your Mac".
     var title: String {
-        switch selected {
+        if usesAppleSpeech { return "Apple speech recognition" }
+        return switch selected {
         case .onDevice: "On this iPhone"
         case .gateway: "Your gateway"
         }
     }
 
     var symbolName: String {
-        switch selected {
+        if usesAppleSpeech { return "apple.logo" }
+        return switch selected {
         case .onDevice: "iphone"
         case .gateway: "server.rack"
         }
@@ -54,6 +69,13 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
 
     /// One line naming what is loaded and whether it is usable.
     var readinessDetail: String {
+        if usesAppleSpeech {
+            if isAppleSpeechReady {
+                return appleSpeechLanguage.map { "Apple's \($0) model is on this iPhone." }
+                    ?? "Apple's speech model is on this iPhone."
+            }
+            return appleSpeechMessage.isEmpty ? "Open vocaphone to download Apple's speech model." : appleSpeechMessage
+        }
         switch selected {
         case .onDevice:
             guard let onDeviceModelName else {
@@ -78,7 +100,11 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
     /// Where the audio goes. Said on every surface that offers the choice,
     /// because it is the difference between the two routes that matters.
     var boundaryDetail: String {
-        switch selected {
+        if usesAppleSpeech {
+            return "Audio stays on this iPhone and is transcribed by Apple's speech recognition. "
+                + "The keyboard can dictate with it without opening vocaphone."
+        }
+        return switch selected {
         case .onDevice:
             "Audio and the speech-to-text model stay on this iPhone. No network is used."
         case .gateway:
@@ -90,7 +116,12 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
     /// What the *other* route offers, so the unselected one never reads as
     /// broken — it is simply not the one in use.
     var alternativeSummary: String {
-        switch selected {
+        if usesAppleSpeech {
+            return isGatewayReady
+                ? "Your gateway is also configured and ready to switch back to."
+                : "vocaphone's own on-device models and a self-hosted gateway are also available."
+        }
+        return switch selected {
         case .onDevice:
             isGatewayReady
                 ? "Your gateway is also configured and ready to switch back to."
@@ -106,6 +137,7 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
     /// do its job.
     var attentionHeadline: String? {
         guard !isReady else { return nil }
+        if usesAppleSpeech { return "Apple's speech model is not ready" }
         switch selected {
         case .onDevice:
             return onDeviceModelName == nil
@@ -120,7 +152,8 @@ struct TranscriptionSourceStatus: Equatable, Sendable {
 
     /// The verb on the button that fixes it.
     var recoveryActionTitle: String {
-        switch selected {
+        if usesAppleSpeech { return "Check Apple speech recognition" }
+        return switch selected {
         case .onDevice: "Manage on-device models"
         case .gateway: gatewayAddress.isEmpty ? "Set up a gateway" : "Test the gateway"
         }

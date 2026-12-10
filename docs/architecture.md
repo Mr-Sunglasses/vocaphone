@@ -414,13 +414,14 @@ when all of these hold:
   group (`KeychainStore.loadSharedToken`). Older builds kept the token in the
   app's own access group; the app moves it on its next read.
 
-Otherwise it takes it for Apple's speech recognition (`KeyboardAppleSpeech`,
-iOS 26 and later) when all of these hold:
+Otherwise it takes it for Apple's speech recognition (iOS 26 and later) when
+all of these hold:
 
-- **Apple dictation in the keyboard** is on (`KeyboardAppleSpeech.enabled`);
-- there is no gateway to record for: on-device transcription is selected, or
-  the app has shared no gateway;
-- Quick Dictation is not standing by, and vocaphone has microphone permission;
+- **Apple** is the speech-to-text source (`AppleSpeechRoute.isActive`, a
+  third route stored beside `LocalTranscriptionPreferences.enabled`, which
+  keeps the choice between the other two; off by default);
+- Quick Dictation is not standing by (the app records then, and transcribes
+  with Apple too), and vocaphone has microphone permission;
 - Apple's model for the dictation language is on the iPhone. The keyboard
   checks `AssetInventory.status` as it appears and keeps the answer
   (`KeyboardDictation.refreshAppleSpeech`); it never downloads. The app
@@ -439,6 +440,13 @@ context, and the joined final results run through the same
 `DictatedTranscript.finished` as the app's on-device route. Retry transcribes
 the saved WAV again. Apple's models run in a system process, so the keyboard
 holds only the audio; the simulator has none, so this is checked on a phone.
+
+On the app side the Apple route reports `processingLocation = onDevice` and
+runs through `finalizeLocally`, with `RecordingCoordinator.transcribeWithAppleSpeech`
+in place of `LocalModelManager` (downloading Apple's model first if it is
+missing); no vocaphone model is loaded or warmed, no gateway stream is opened,
+and shared audio files take the same path. `TranscriptionSourceStatus.usesAppleSpeech`
+makes the readiness card follow `AppleSpeechModels`.
 
 The session record is saved only once audio flows, straight from `idle` to
 `recording`, with `capturedInKeyboard`, `processingLocation` (`gateway`, or

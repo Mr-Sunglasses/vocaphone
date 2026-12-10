@@ -206,15 +206,14 @@ Group and the shared keychain group (`KeyboardDictation.swift`,
 - Any failure to start falls back to opening the app, as before. The user can
   turn this off in Settings ("Record in the keyboard").
 
-A second exception, on **iOS 26 and later**, when there is no gateway the
-keyboard can record for (on-device route, or no gateway paired): the keyboard
-may record the same way and transcribe with **Apple's** on-device speech
+A second exception, on **iOS 26 and later**, when the user has chosen **Apple**
+as the speech-to-text source (Settings › Voice model; never the default): the
+keyboard may record the same way and transcribe with Apple's on-device speech
 recognition (`SpeechAnalyzer`, which runs in a system process), under the same
 rules: explicit Dictate tap, visible only, audio stays in `pending-audio` and is
 deleted on success. No network at all on this path; Apple's model is downloaded
 by the app, never the keyboard. Too little memory, or no model for the
-language, falls back to opening the app. The user can turn it off in Settings
-("Apple dictation in the keyboard").
+language, falls back to opening the app.
 
 Full Access is for coordination with the app and these paths, never for
 keylogging. Do not add telemetry to the keyboard target.

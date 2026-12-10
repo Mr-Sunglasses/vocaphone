@@ -53,18 +53,19 @@ are never sent. The keyboard makes no other network request and reports no
 telemetry. vocaphone's own on-device models never run in the keyboard; that
 route records in the app, except as below.
 
-### Apple dictation in the keyboard (iOS 26 and later)
+### Apple speech recognition (iOS 26 and later)
 
-With no gateway the keyboard can record for (on-device transcription is
-selected, or no gateway is paired) and **Apple dictation in the keyboard** on
-(Settings › Dictation; on by default), a Dictate tap while Quick Dictation is
-not standing by records in the keyboard the same way, and Apple's on-device
-speech recognition (`SpeechAnalyzer`) transcribes the WAV on the iPhone. The
-audio never leaves the iPhone and the keyboard makes no network request. iOS
-26 needs no Speech Recognition permission for this. Apple's speech model is
+A third speech-to-text source beside the on-device models and the gateway:
+**Apple** in Settings › Voice model. Never selected by default. With it chosen,
+Apple's on-device speech recognition (`SpeechAnalyzer`) transcribes every
+dictation on the iPhone, in the app and, while Quick Dictation is not standing
+by, in the keyboard: a Dictate tap records in the keyboard the same way as the
+gateway route and the keyboard transcribes the WAV without opening vocaphone.
+The audio never leaves the iPhone and nothing is sent over the network. iOS 26
+needs no Speech Recognition permission for this. Apple's speech model is
 downloaded by iOS when vocaphone opens, never by the keyboard; until it is on
-the iPhone, Dictate opens vocaphone as before. The recording is deleted once
-the transcript is ready, exactly as on the gateway route.
+the iPhone, the keyboard's Dictate opens vocaphone. The recording is deleted
+once the transcript is ready, as on the other routes.
 
 When Quick Dictation is enabled, the containing app may keep microphone input
 active so later keyboard actions do not need another app handoff. The window is

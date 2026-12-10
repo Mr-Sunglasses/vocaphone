@@ -353,7 +353,8 @@ final class RecordingCoordinator {
     }
 
     private func captureClaimedTranscriptionSettings() {
-        claimedModel = LocalModelCatalog.descriptor(
+        // Apple's model is none of vocaphone's: none is claimed for it.
+        claimedModel = AppleSpeechRoute.isActive ? nil : LocalModelCatalog.descriptor(
             for: LocalTranscriptionPreferences.modelIdentifier
         )
         claimedQuality = LocalTranscriptionPreferences.quality
@@ -399,12 +400,17 @@ final class RecordingCoordinator {
 #endif
         let modelID = LocalTranscriptionPreferences.modelIdentifier
         let descriptor = modelID.flatMap(LocalModelCatalog.descriptor(for:))
+        let apple = AppleSpeechModels.shared
         return TranscriptionSourceStatus(
             selected: Self.selectedProcessingLocation(),
             onDeviceModelName: descriptor?.displayName,
             // Downloaded means every pinned file, tokenizer included, passed its
             // SHA-256 check. Nothing short of that may claim offline readiness.
             isOnDeviceReady: modelID.map(localModels.isDownloaded) ?? false,
+            usesAppleSpeech: AppleSpeechRoute.isActive,
+            isAppleSpeechReady: apple.isReady,
+            appleSpeechLanguage: apple.languageName,
+            appleSpeechMessage: apple.status.summary ?? "",
             gatewayAddress: UserDefaults.standard.string(forKey: "gatewayURL") ?? "",
             isGatewayReady: UserDefaults.standard.bool(
                 forKey: GatewayStatusPreferences.engineReadyKey
@@ -422,7 +428,8 @@ final class RecordingCoordinator {
     /// stored per preference change, because a route switched between two
     /// dictations must not rewrite the one already in flight.
     static func selectedProcessingLocation() -> SessionProcessingLocation {
-        LocalTranscriptionPreferences.enabled ? .onDevice : .gateway
+        // Apple's speech recognition is on this iPhone too.
+        LocalTranscriptionPreferences.enabled || AppleSpeechRoute.isActive ? .onDevice : .gateway
     }
 
     /// The cap for a recording starting now: the user's maximum recording
@@ -1128,7 +1135,9 @@ final class RecordingCoordinator {
     /// as present: it is on disk, and failing a dictation over a check that has
     /// not finished would be the false alarm this is meant to prevent.
     private func localModelUnavailableMessage() -> String? {
-        guard LocalTranscriptionPreferences.enabled else { return nil }
+        // Apple's model is downloaded by iOS; a missing one is said at the
+        // dictation, which downloads it if it can.
+        guard LocalTranscriptionPreferences.enabled, !AppleSpeechRoute.isActive else { return nil }
         let id = LocalTranscriptionPreferences.modelIdentifier
         if let id, LocalModelCatalog.descriptor(for: id) != nil,
            localModels.isDownloaded(id) || localModels.verifyingModelIDs.contains(id)
@@ -1263,7 +1272,7 @@ final class RecordingCoordinator {
                 return
             }
             record = latestRecord
-            let localEngine = LocalTranscriptionPreferences.enabled
+            let localEngine = LocalTranscriptionPreferences.enabled && !AppleSpeechRoute.isActive
                 ? LocalTranscriptionPreferences.modelIdentifier.flatMap {
                     LocalModelCatalog.descriptor(for: $0)?.engine
                 }
@@ -1318,7 +1327,7 @@ final class RecordingCoordinator {
                     self?.publishLiveTranscript(text, for: sessionID)
                 }
             }
-            if !LocalTranscriptionPreferences.enabled,
+            if Self.selectedProcessingLocation() == .gateway,
                let client = gatewayClient, let chunks = recorder.pcmChunks {
                 let sessionID = record.sessionID
                 let language = record.language
@@ -1505,7 +1514,7 @@ final class RecordingCoordinator {
     /// in `armQuickDictation`.
     private func warmModelForStandby() {
         guard let id = EngineWarmPolicy.standbyTarget(
-            onDeviceRoute: LocalTranscriptionPreferences.enabled,
+            onDeviceRoute: LocalTranscriptionPreferences.enabled && !AppleSpeechRoute.isActive,
             selectedModelID: LocalTranscriptionPreferences.modelIdentifier,
             isDownloaded: localModels.isDownloaded,
             dictationInProgress: recorder.isRecording || startingSessionID != nil || pipelineTask != nil
@@ -1693,7 +1702,7 @@ final class RecordingCoordinator {
         // Local inference deliberately happens before the gateway guard. A
         // device configured for on-device transcription must still work with no
         // gateway URL, token, network, or server health result at all.
-        if LocalTranscriptionPreferences.enabled {
+        if Self.selectedProcessingLocation() == .onDevice {
             await streamingBridge.cancel()
             await finalizeLocally(&record, audioURL: output, fileIncomplete: fileIncomplete)
             return
@@ -1990,7 +1999,15 @@ final class RecordingCoordinator {
             // session cannot know it is short. Only the recorder can say.
             let droppedLocalChunks = recorder.didDropLocalChunks
             let transcribed: LocalModelManager.LocalTranscription
-            if let incremental {
+            if #available(iOS 26, *), AppleSpeechRoute.isActive {
+                // Apple's model reads the finished file; nothing ran early.
+                if fileIncomplete { throw IncompleteRecording() }
+                transcribed = try await Self.transcribeWithAppleSpeech(
+                    audioURL: audioURL,
+                    language: record.language,
+                    contextTerms: contextTerms(for: record.sessionID)
+                )
+            } else if let incremental {
                 let incrementalResult = await incremental.finish()
                 let partial = LocalModelManager.LocalTranscription(
                     text: incrementalResult.transcript.text,
@@ -2162,11 +2179,23 @@ final class RecordingCoordinator {
                 )
                 return
             }
+            if let apple = error as? AppleSpeechError {
+                await fail(
+                    &record,
+                    state: .transcriptionFailedRecoverable,
+                    code: "apple_speech_failed",
+                    message: (apple.errorDescription ?? "Apple's speech recognition failed.")
+                        + " The recording is preserved."
+                )
+                return
+            }
             await fail(
                 &record,
                 state: .transcriptionFailedRecoverable,
                 code: "local_transcription_failed",
-                message: "On-device transcription failed. The recording is preserved; retry after checking the selected model."
+                message: AppleSpeechRoute.isActive
+                    ? "Apple's speech recognition couldn't transcribe this. The recording is preserved; retry."
+                    : "On-device transcription failed. The recording is preserved; retry after checking the selected model."
             )
         }
     }
@@ -2265,6 +2294,26 @@ final class RecordingCoordinator {
             : record.isFromShortcut
             ? "Transcript ready. Open a text field and tap Insert on the vocaphone keyboard."
             : "Transcript ready. Return to the keyboard to insert it."
+    }
+
+    /// The recording read by Apple's speech recognition, its model downloaded
+    /// first if it is missing. Empty text is "no speech", as for vocaphone's
+    /// own models.
+    @available(iOS 26, *)
+    static func transcribeWithAppleSpeech(
+        audioURL: URL,
+        language: String,
+        contextTerms: [String]
+    ) async throws -> LocalModelManager.LocalTranscription {
+        guard let apple = await AppleSpeechLanguage.resolve(language) else { throw AppleSpeechError.unsupported }
+        if !(await apple.isInstalled()) { try await apple.install() }
+        let vocabulary = CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary) + contextTerms
+        let text = try await apple.transcribe(audioURL, vocabulary: vocabulary)
+        guard !text.isEmpty else { throw LocalModelManagerError.emptyTranscript }
+        return LocalModelManager.LocalTranscription(
+            text: text,
+            language: apple.locale.language.languageCode?.identifier ?? language
+        )
     }
 
     /// Drops the incremental engine whether it finished building or not.

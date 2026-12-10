@@ -2,25 +2,34 @@ import AVFAudio
 import Foundation
 import Speech
 
-/// Whether the keyboard may dictate with Apple's on-device speech recognition
-/// when there is no other way to dictate without opening vocaphone: no
-/// gateway it can record for, and Quick Dictation not standing by.
+/// The third speech-to-text route beside "On this iPhone" and "Your gateway":
+/// Apple's on-device speech recognition (`SpeechAnalyzer`, iOS 26 and later).
 ///
-/// Apple's models run in a system process, not in the keyboard's, so unlike
-/// vocaphone's own models they fit; and they are on this iPhone, so the audio
-/// stays here. iOS 26 and later (`SpeechAnalyzer`).
-enum KeyboardAppleSpeech {
-    static let enabledKey = "keyboardAppleSpeech"
+/// Chosen in Settings, never by default. When it is the route, the app
+/// transcribes with it, and the keyboard records and transcribes by itself
+/// whenever Quick Dictation is not standing by: Apple's models run in a
+/// system process, not in the keyboard's, so unlike vocaphone's own models
+/// they fit. Either way the audio stays on this iPhone.
+///
+/// Stored apart from `LocalTranscriptionPreferences.enabled`, which keeps the
+/// choice between the other two, so switching away from Apple returns to
+/// whichever of them was in use.
+enum AppleSpeechRoute {
+    static let selectedKey = "appleSpeechRoute"
 
     nonisolated(unsafe) private static let defaults = UserDefaults(
         suiteName: AppConfiguration.appGroupIdentifier
     )
 
-    /// On unless turned off in Settings.
-    static var enabled: Bool {
-        get { defaults?.object(forKey: enabledKey) as? Bool ?? true }
-        set { defaults?.set(newValue, forKey: enabledKey) }
+    /// Off unless chosen in Settings.
+    static var selected: Bool {
+        get { defaults?.bool(forKey: selectedKey) ?? false }
+        set { defaults?.set(newValue, forKey: selectedKey) }
     }
+
+    /// Chosen, and this iPhone can run it. A choice restored onto an older
+    /// iOS falls back to the other route rather than to nothing.
+    static var isActive: Bool { selected && isSupported }
 
     /// Whether this iPhone's iOS has `SpeechAnalyzer` at all.
     static var isSupported: Bool {
@@ -228,11 +237,21 @@ private enum AppleSpeechTranscriber {
     }
 }
 
-enum AppleSpeechError: Error {
+enum AppleSpeechError: LocalizedError {
     /// Apple has no model for this language on this iPhone.
     case unsupported
     /// The recording could not be read or converted.
     case audio
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupported:
+            "Apple's speech recognition has no model for this language on this iPhone. "
+                + "Choose another language or another speech-to-text source."
+        case .audio:
+            "The recording couldn't be read for Apple's speech recognition."
+        }
+    }
 }
 
 /// How one dictation's final results become one transcript.
