@@ -64,11 +64,19 @@ final class AppleSpeechModels {
     }
 
     @available(iOS 26, *)
-    private func run(language: String) async {
+    private func run(language requested: String) async {
+        var language = requested
         defer { if preparedFor == language { preparing = nil } }
         // The language list Settings and the keyboard offer under Apple.
         let supported = await AppleSpeechLanguage.supportedLanguages()
         if !supported.isEmpty { AppleSpeechRoute.languages = supported }
+        // Apple's list can rule out the stored language, which then falls
+        // back to Automatic: prepare the one dictation will actually use.
+        let effective = KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
+        if effective != language, !Task.isCancelled {
+            language = effective
+            preparedFor = effective
+        }
         guard let resolved = await AppleSpeechLanguage.resolve(language) else {
             if !Task.isCancelled { settle(.unavailable, language: language) }
             return

@@ -47,6 +47,10 @@ enum AppleSpeechRoute {
         (defaults?.stringArray(forKey: readyLanguagesKey) ?? []).contains(language)
     }
 
+    static func clearReady() {
+        defaults?.removeObject(forKey: readyLanguagesKey)
+    }
+
     static func setReady(_ language: String, _ ready: Bool) {
         var languages = Set(defaults?.stringArray(forKey: readyLanguagesKey) ?? [])
         if ready { languages.insert(language) } else { languages.remove(language) }
@@ -141,6 +145,10 @@ struct AppleSpeechLanguage: Sendable, Equatable {
         while reserved.count >= max(1, AssetInventory.maximumReservedLocales), let oldest = reserved.first {
             reserved.removeFirst()
             _ = await AssetInventory.release(reservedLocale: oldest)
+            // iOS may now remove that model: no language counts as ready
+            // until the app has checked it again, so the keyboard opens the
+            // app rather than fetching one itself.
+            AppleSpeechRoute.clearReady()
         }
         _ = try? await AssetInventory.reserve(locale: locale)
     }
