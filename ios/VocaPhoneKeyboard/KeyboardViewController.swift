@@ -3566,19 +3566,26 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         )
         // No microphone in a password field. Redrawn at once when that
         // changes, so Dictate never stays live over a field it may not use.
+        // Which trait refused it, never what is typed: a greyed mic in some
+        // app is otherwise a guess. Logged per refusing field, not per redraw.
+        let refusal: DiagnosticReason?
+        if policy.allowsDictation {
+            refusal = nil
+        } else {
+            refusal = switch proxy.textContentType {
+            case .password?: .fieldPassword
+            case .newPassword?: .fieldNewPassword
+            case .creditCardNumber?: .fieldCreditCardNumber
+            default: .fieldSecureEntry
+            }
+        }
+        if let refusal, refusal != dictationRefusal || currentDocumentID != dictationRefusalDocument {
+            DiagnosticLog.record(.dictationOffInField, metadata: .reason(refusal))
+        }
+        dictationRefusal = refusal
+        dictationRefusalDocument = currentDocumentID
         if fieldAllowsDictation != policy.allowsDictation {
             fieldAllowsDictation = policy.allowsDictation
-            if !policy.allowsDictation {
-                // Which trait, never what is typed: a greyed mic in some app
-                // is otherwise a guess.
-                let reason: DiagnosticReason = switch proxy.textContentType {
-                case .password?: .fieldPassword
-                case .newPassword?: .fieldNewPassword
-                case .creditCardNumber?: .fieldCreditCardNumber
-                default: .fieldSecureEntry
-                }
-                DiagnosticLog.record(.dictationOffInField, metadata: .reason(reason))
-            }
             if hasRendered { render(lastRecord) }
         }
         keyGrid.showsGlobeKey = needsInputModeSwitchKey
@@ -3799,6 +3806,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var caseCycle: CaseCycleSession?
     /// Whether this field may offer dictation (``TypingFieldPolicy/allowsDictation``).
     private var fieldAllowsDictation = true
+    /// The trait that last refused Dictate, and in which document, so each
+    /// refusing field is logged once (``DiagnosticEvent/dictationOffInField``).
+    private var dictationRefusal: DiagnosticReason?
+    private var dictationRefusalDocument: String?
 }
 
 extension KeyboardViewController: KeyGridViewDelegate {
