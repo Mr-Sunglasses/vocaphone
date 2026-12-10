@@ -1269,7 +1269,7 @@ struct DictationSurfaceView: View {
     /// the keyboard no height. No Select All: a keyboard has no way to select.
     private var editToolbar: some View {
         let edit = state.editAvailability
-        return HStack(spacing: 6) {
+        return HStack(spacing: 0) {
             if edit.showsClipboard {
                 editButton("doc.on.clipboard", label: "Clipboard history", action: .clipboard)
             }
@@ -1279,15 +1279,22 @@ struct DictationSurfaceView: View {
             if edit.hasFullAccess {
                 // The system's own control, as on the strip: the clipboard is
                 // handed over on this tap only, so iOS asks nothing.
+                // iOS draws this control itself and lets only its tint and
+                // shape change: tinted the pill's colour, it sits inside a
+                // pill like its neighbours' and reads as one of them.
                 PasteButton(payloadType: String.self) { strings in
                     guard let text = strings.first, !text.isEmpty else { return }
                     DispatchQueue.main.async { state.onPaste?(text) }
                 }
                 .labelStyle(.iconOnly)
                 .buttonBorderShape(.capsule)
-                .tint(Color(keyPalette.raisedKey))
+                .controlSize(.regular)
+                .tint(Color(keyPalette.standardKey))
                 .foregroundStyle(controlForeground)
+                .frame(width: Self.editButtonSize, height: Self.editButtonSize)
+                .background { editCircle }
                 .frame(maxWidth: .infinity)
+                .accessibilityLabel("Paste")
             }
             if edit.offersOneHanded {
                 editButton(
@@ -1313,19 +1320,29 @@ struct DictationSurfaceView: View {
             state.onEditAction?(action)
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(controlForeground)
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .background {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(keyPalette.standardKey))
-                }
-                .contentShape(.rect)
+                .frame(width: Self.editButtonSize, height: Self.editButtonSize)
+                .background { editCircle }
+                .contentShape(Circle())
         }
-        .buttonStyle(PickerTileButtonStyle(scales: false))
+        .buttonStyle(PickerTileButtonStyle())
+        // Each circle centred in an equal share of the row, so the gaps
+        // between them are even however many the field allows.
+        .frame(maxWidth: .infinity)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.35)
         .accessibilityLabel(label)
+    }
+
+    private static let editButtonSize: CGFloat = 44
+
+    /// The edit row's shape: a circle in the key colour, with the keys' own
+    /// shadow so it reads as something to press, not a box.
+    private var editCircle: some View {
+        Circle()
+            .fill(Color(keyPalette.standardKey))
+            .shadow(color: .black.opacity(state.isDark ? 0.35 : 0.18), radius: 0, x: 0, y: 1)
     }
 
     private func dashboardPage(_ page: CompactDashboardPage) -> some View {
