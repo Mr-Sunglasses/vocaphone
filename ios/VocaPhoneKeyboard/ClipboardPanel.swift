@@ -74,11 +74,17 @@ struct ClipboardPanelView: View {
             if model.hasUnpinned {
                 HStack {
                     Spacer()
-                    Button("Clear") { model.onClearUnpinned?() }
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(foreground)
-                        .frame(minHeight: 32)
-                        .accessibilityHint("Removes every clip that is not pinned")
+                    Button { model.onClearUnpinned?() } label: {
+                        Label("Clear", systemImage: "trash")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(foreground)
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 36)
+                            .background(Capsule().fill(Color(KeyboardPalette(isDark: isDark).standardKey)))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Removes every clip that is not pinned")
                 }
                 .padding(.horizontal, 8)
             }
