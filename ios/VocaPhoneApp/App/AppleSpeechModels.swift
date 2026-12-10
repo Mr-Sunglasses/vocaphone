@@ -54,7 +54,10 @@ final class AppleSpeechModels {
             return
         }
         let language = KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
-        if preparedFor == language, preparing != nil || status.isSettled { return }
+        // A ready answer stands only while the keyboard still sees it: a
+        // released reservation clears it there, and this checks again.
+        let stillShared = !isReady || AppleSpeechRoute.isReady(language)
+        if preparedFor == language, preparing != nil || (status.isSettled && stillShared) { return }
         preparing?.cancel()
         preparedFor = language
         status = .checking
@@ -78,12 +81,12 @@ final class AppleSpeechModels {
             preparedFor = effective
         }
         guard let resolved = await AppleSpeechLanguage.resolve(language) else {
-            if !Task.isCancelled { settle(.unavailable, language: language) }
+            if !Task.isCancelled { settle(.unavailable, language: language, locale: nil) }
             return
         }
         let name = Locale.current.localizedString(forIdentifier: resolved.identifier) ?? resolved.identifier
         if await resolved.isInstalled() {
-            if !Task.isCancelled { settle(.ready(language: name), language: language) }
+            if !Task.isCancelled { settle(.ready(language: name), language: language, locale: resolved.identifier) }
             return
         }
         guard !Task.isCancelled else { return }
@@ -91,19 +94,19 @@ final class AppleSpeechModels {
         do {
             try await resolved.install()
             guard !Task.isCancelled else { return }
-            settle(await resolved.isInstalled() ? .ready(language: name) : .failed, language: language)
+            settle(await resolved.isInstalled() ? .ready(language: name) : .failed, language: language, locale: resolved.identifier)
         } catch AppleSpeechError.unsupported {
-            if !Task.isCancelled { settle(.unavailable, language: language) }
+            if !Task.isCancelled { settle(.unavailable, language: language, locale: nil) }
         } catch {
-            if !Task.isCancelled { settle(.failed, language: language) }
+            if !Task.isCancelled { settle(.failed, language: language, locale: nil) }
         }
     }
 
     /// Shows `status` and tells the keyboard whether it may dictate in
     /// `language` (``AppleSpeechRoute/isReady(_:)``).
-    private func settle(_ status: Status, language: String) {
+    private func settle(_ status: Status, language: String, locale: String?) {
         self.status = status
-        AppleSpeechRoute.setReady(language, self.isReady)
+        AppleSpeechRoute.setReady(language, locale: self.isReady ? locale : nil)
     }
 }
 

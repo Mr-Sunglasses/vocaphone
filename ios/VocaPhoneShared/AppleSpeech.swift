@@ -44,17 +44,27 @@ enum AppleSpeechRoute {
     /// downloads it (``AppleSpeechModels``): the keyboard dictates in a
     /// language only once this says so, and otherwise opens vocaphone.
     static func isReady(_ language: String) -> Bool {
-        (defaults?.stringArray(forKey: readyLanguagesKey) ?? []).contains(language)
+        readyLocales[language] != nil
     }
 
-    static func clearReady() {
-        defaults?.removeObject(forKey: readyLanguagesKey)
+    /// Marks `language` ready with the Apple locale (BCP 47) whose model
+    /// serves it, or not ready when `locale` is nil.
+    static func setReady(_ language: String, locale: String?) {
+        var ready = readyLocales
+        ready[language] = locale
+        readyLocales = ready
     }
 
-    static func setReady(_ language: String, _ ready: Bool) {
-        var languages = Set(defaults?.stringArray(forKey: readyLanguagesKey) ?? [])
-        if ready { languages.insert(language) } else { languages.remove(language) }
-        defaults?.set(languages.sorted(), forKey: readyLanguagesKey)
+    /// The languages served by `locale` are no longer ready: its
+    /// reservation was released. Others keep theirs.
+    static func forgetReady(locale: String) {
+        readyLocales = readyLocales.filter { $0.value != locale }
+    }
+
+    /// Dictation language → the Apple locale whose model the app has.
+    private static var readyLocales: [String: String] {
+        get { defaults?.dictionary(forKey: readyLanguagesKey) as? [String: String] ?? [:] }
+        set { defaults?.set(newValue, forKey: readyLanguagesKey) }
     }
 
     /// The dictation languages Apple has a model for on this iPhone, as the
@@ -145,10 +155,10 @@ struct AppleSpeechLanguage: Sendable, Equatable {
         while reserved.count >= max(1, AssetInventory.maximumReservedLocales), let oldest = reserved.first {
             reserved.removeFirst()
             _ = await AssetInventory.release(reservedLocale: oldest)
-            // iOS may now remove that model: no language counts as ready
-            // until the app has checked it again, so the keyboard opens the
-            // app rather than fetching one itself.
-            AppleSpeechRoute.clearReady()
+            // iOS may now remove that model: languages it served are no
+            // longer ready until the app checks again, so the keyboard opens
+            // the app rather than fetching one itself.
+            AppleSpeechRoute.forgetReady(locale: oldest.identifier(.bcp47))
         }
         _ = try? await AssetInventory.reserve(locale: locale)
     }
