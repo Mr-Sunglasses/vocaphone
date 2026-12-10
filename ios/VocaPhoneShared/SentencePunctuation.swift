@@ -93,7 +93,9 @@ struct SentencePunctuation: Sendable, Equatable {
         case "ja", "zh", "yue": base = cjk
         case "ar", "fa", "ps": base = arabic
         case "ur", "sd", "ks": base = urdu
-        case "hi", "mr", "ne", "bn", "as", "pa": base = danda
+        // Hindi written in Latin letters (Hinglish) ends sentences with a period.
+        case "hi", "mr", "ne", "bn", "as", "pa":
+            base = text.contains("।") || containsDandaScript(text) || !text.contains(where: \.isLetter) ? danda : latin
         case "ta", "te", "kn", "ml", "gu", "si": base = indicLatin
         case "th", "lo": base = unterminated
         case "my": base = burmese

@@ -147,6 +147,7 @@ struct SettingsView: View {
     /// The model's plain name, or where speech goes instead. Read beside
     /// `setupStatus`, which changes whenever the model or source does.
     private var voiceModelDetail: String {
+        if coordinator.setupStatus.source.usesAppleSpeech { return "Apple" }
         guard coordinator.setupStatus.source.selected == .onDevice else { return "Your gateway" }
         return LocalModelCatalog.descriptor(for: LocalTranscriptionPreferences.modelIdentifier)?
             .plain.title ?? "Not chosen"
@@ -678,6 +679,10 @@ struct DictationSettingsView: View {
         store: KeyboardPreferences.defaults
     ) private var chineseScriptRawValue = ChineseScript.unchanged.rawValue
     @AppStorage(
+        KeyboardPreferences.hinglishKey,
+        store: KeyboardPreferences.defaults
+    ) private var hinglish = false
+    @AppStorage(
         KeyboardPreferences.microphonePreferenceKey,
         store: KeyboardPreferences.defaults
     ) private var microphonePreferenceRawValue = MicrophonePreference.default.rawValue
@@ -701,6 +706,10 @@ struct DictationSettingsView: View {
         KeyboardGatewayAccess.enabledKey,
         store: UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
     ) private var keyboardRecordsForGateway = true
+    @AppStorage(
+        AppleSpeechRoute.selectedKey,
+        store: UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
+    ) private var appleSpeechRoute = false
     @AppStorage("gatewayURL") private var gatewayURL = ""
     @AppStorage(GatewayStatusPreferences.maximumDurationKey)
     private var gatewayMaximumDuration = 0
@@ -867,8 +876,9 @@ struct DictationSettingsView: View {
                     coordinator.setQuickDictationDuration(duration)
                 }
             }
-            // Only the gateway route: on-device models do not fit in a keyboard.
-            if !localTranscriptionEnabled {
+            // Only the gateway route: on-device models do not fit in a keyboard,
+            // and Apple's route always records in the keyboard.
+            if !localTranscriptionEnabled, !appleSpeechRoute {
                 Toggle(isOn: $keyboardRecordsForGateway) {
                     SettingLabel(
                         "Record in the keyboard",
@@ -973,6 +983,14 @@ struct DictationSettingsView: View {
                     if ChineseScript(rawValue: rawValue) != .unchanged {
                         TraditionalChinese.warm()
                     }
+                }
+            }
+            if selectedLanguage == .hindi {
+                Toggle(isOn: $hinglish) {
+                    SettingLabel(
+                        "Hinglish",
+                        detail: "Hindi in Latin letters, as people text it: \"kal 5 baje milte hain\". English words stay English."
+                    )
                 }
             }
         } header: {
@@ -1150,6 +1168,10 @@ struct TranscriptionSettingsView: View {
         LocalTranscriptionPreferences.qualityKey,
         store: UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
     ) private var transcriptionQualityRawValue = TranscriptionQuality.default.rawValue
+    @AppStorage(
+        AppleSpeechRoute.selectedKey,
+        store: UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
+    ) private var appleSpeechRoute = false
     @State private var engineReloadTask: Task<Void, Never>?
     @State private var engineReloadError: String?
 
@@ -1175,7 +1197,9 @@ struct TranscriptionSettingsView: View {
     var body: some View {
         List {
             routeSection
-            if localTranscriptionEnabled {
+            if route == .apple {
+                appleSpeechSection
+            } else if localTranscriptionEnabled {
                 onDeviceSections
             } else {
                 gatewaySection
@@ -1190,6 +1214,49 @@ struct TranscriptionSettingsView: View {
         .onChange(of: localTranscriptionEnabled) { _, _ in
             coordinator.refreshSetupStatus()
         }
+        .onChange(of: appleSpeechRoute) { _, _ in
+            AppleSpeechModels.shared.prepare()
+            coordinator.refreshSetupStatus()
+        }
+        .onChange(of: AppleSpeechModels.shared.status) { _, _ in
+            coordinator.refreshSetupStatus()
+        }
+    }
+
+    /// The three sources. Apple's is stored apart from the other two, so
+    /// leaving it returns to whichever of them was chosen before.
+    private enum Route: Hashable { case onDevice, gateway, apple }
+
+    private var route: Route {
+        if appleSpeechRoute, AppleSpeechRoute.isSupported { return .apple }
+        return localTranscriptionEnabled ? .onDevice : .gateway
+    }
+
+    private func choose(_ route: Route) {
+        switch route {
+        case .apple:
+            appleSpeechRoute = true
+        case .onDevice:
+            appleSpeechRoute = false
+            localTranscriptionEnabled = true
+        case .gateway:
+            appleSpeechRoute = false
+            localTranscriptionEnabled = false
+        }
+    }
+
+    /// Apple's model has no choices of its own: only whether it is here.
+    private var appleSpeechSection: some View {
+        Section {
+            Text("Apple's on-device speech recognition transcribes your dictations, in the app and in the "
+                + "keyboard. The keyboard dictates with it without opening vocaphone whenever Quick Dictation "
+                + "isn't ready. It follows your dictation language; Apple downloads its model when vocaphone "
+                + "opens.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Apple speech recognition")
+        }
     }
 
     /// Switching routes never discards the other one's configuration: the
@@ -1199,13 +1266,14 @@ struct TranscriptionSettingsView: View {
         Section {
             Picker(
                 "Speech to text",
-                selection: Binding(
-                    get: { localTranscriptionEnabled },
-                    set: { localTranscriptionEnabled = $0 }
-                )
+                selection: Binding(get: { route }, set: { choose($0) })
             ) {
-                Text("On this iPhone").tag(true)
-                Text("Your gateway").tag(false)
+                Text("On this iPhone").tag(Route.onDevice)
+                Text("Your gateway").tag(Route.gateway)
+                // iOS 26 and later: `SpeechAnalyzer`.
+                if AppleSpeechRoute.isSupported {
+                    Text("Apple").tag(Route.apple)
+                }
             }
             .pickerStyle(.segmented)
 

@@ -50,8 +50,26 @@ deleted once the transcript is ready; a failed upload keeps it for Retry, and
 the app's orphaned-audio sweep removes it an hour after its session ends. Words
 from the text around the cursor are used for spelling in the keyboard only and
 are never sent. The keyboard makes no other network request and reports no
-telemetry. On-device transcription never runs in the keyboard; that route
-always records in the app.
+telemetry. vocaphone's own on-device models never run in the keyboard; that
+route records in the app, except as below.
+
+### Apple speech recognition (iOS 26 and later)
+
+A third speech-to-text source beside the on-device models and the gateway:
+**Apple** in Settings › Voice model. Never selected by default. With it chosen,
+Apple's on-device speech recognition (`SpeechAnalyzer`) transcribes every
+dictation on the iPhone, in the app and, while Quick Dictation is not standing
+by, in the keyboard: a Dictate tap records in the keyboard the same way as the
+gateway route and the keyboard transcribes the WAV without opening vocaphone.
+The audio never leaves the iPhone and nothing is sent over the network. iOS 26
+needs no Speech Recognition permission for this. Apple's speech model is
+downloaded by iOS when vocaphone opens; the keyboard then reserves the same
+model for itself, which iOS serves from the copy already on the iPhone. The
+recording is deleted once the transcript is ready, as on the other routes.
+
+With **Hinglish** on (Dictation › Language, Hindi only; off by default), Hindi
+dictation from any route is rewritten in Latin letters on the iPhone
+(`HinglishRomanizer`, rules and a small word table, no model, no network).
 
 When Quick Dictation is enabled, the containing app may keep microphone input
 active so later keyboard actions do not need another app handoff. The window is

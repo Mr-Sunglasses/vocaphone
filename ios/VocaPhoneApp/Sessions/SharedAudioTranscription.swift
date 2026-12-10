@@ -127,6 +127,7 @@ final class SharedAudioTranscription {
     }
 
     private static func route(_ coordinator: RecordingCoordinator) throws -> Route {
+        if AppleSpeechRoute.isActive { return Route(gateway: nil) }
         if LocalTranscriptionPreferences.enabled {
             guard let id = LocalTranscriptionPreferences.modelIdentifier,
                   LocalModelCatalog.descriptor(for: id) != nil,
@@ -167,10 +168,17 @@ final class SharedAudioTranscription {
         // A model hashed after a cold launch (the usual case for a file opened
         // from another app) is on disk but not yet usable; the engine refuses
         // it until the check passes. The decode has usually outlasted it.
-        if let id = LocalTranscriptionPreferences.modelIdentifier {
-            try await SharedAudioFile.waitForModel { Self.modelState(coordinator, id: id) }
+        let transcribed: LocalModelManager.LocalTranscription
+        if #available(iOS 26, *), AppleSpeechRoute.isActive {
+            transcribed = try await RecordingCoordinator.transcribeWithAppleSpeech(
+                audioURL: wav, language: self.language, contextTerms: []
+            )
+        } else {
+            if let id = LocalTranscriptionPreferences.modelIdentifier {
+                try await SharedAudioFile.waitForModel { Self.modelState(coordinator, id: id) }
+            }
+            transcribed = try await coordinator.localModels.transcribe(audioURL: wav, language: self.language)
         }
-        let transcribed = try await coordinator.localModels.transcribe(audioURL: wav, language: self.language)
         try Task.checkCancellation()
         let style = WritingStyle(rawValue: self.style) ?? .casual
         let language = ModelLanguageSupport.outputLanguage(

@@ -1,8 +1,11 @@
 import Foundation
+import os
 import UIKit
 
-/// A dictation the keyboard records and sends to the gateway by itself, so a
-/// gateway user never leaves the app they are typing in.
+/// A dictation the keyboard records and transcribes by itself, so the user
+/// never leaves the app they are typing in: through their gateway, or with
+/// Apple's on-device speech recognition when that is the chosen route
+/// (``AppleSpeechRoute``, iOS 26 and later).
 ///
 /// It drives the same shared `SessionRecord` the app would — `recording`,
 /// `finalizing`, `uploading`, `transcribing`, `readyToInsert` — so the
@@ -20,8 +23,9 @@ import UIKit
 /// Used only when the gateway is the route, Quick Dictation is not standing
 /// by, the app has shared the gateway and its token, and vocaphone already has
 /// microphone permission. Anything else, or a microphone that does not start,
-/// falls back to opening vocaphone exactly as before. On-device transcription
-/// never runs here: the models do not fit in a keyboard's memory.
+/// falls back to opening vocaphone exactly as before. vocaphone's own
+/// on-device models never run here: they do not fit in a keyboard's memory.
+/// Apple's do, because they run in a system process (`SpeechAnalyzer`).
 @MainActor
 final class KeyboardDictation {
     struct Gateway: Sendable {
@@ -29,6 +33,28 @@ final class KeyboardDictation {
         let token: String
 
         var client: GatewayClient { GatewayClient(baseURL: baseURL, token: token) }
+    }
+
+    /// Apple's speech recognition, ready for one transcription language: its
+    /// model is on the iPhone. Erased to a closure so nothing outside needs
+    /// iOS 26 to hold one.
+    struct AppleSpeech: Sendable {
+        /// vocaphone's transcription language this was resolved for.
+        let language: String
+        let transcribe: @Sendable (_ file: URL, _ vocabulary: [String]) async throws -> String
+    }
+
+    /// What transcribes a dictation the keyboard records.
+    enum Engine: Sendable {
+        case gateway(Gateway)
+        case appleSpeech(AppleSpeech)
+
+        var location: SessionProcessingLocation {
+            switch self {
+            case .gateway: .gateway
+            case .appleSpeech: .onDevice
+            }
+        }
     }
 
     private enum Phase {
@@ -47,7 +73,7 @@ final class KeyboardDictation {
     /// One dictation's state, dropped as a whole when it ends.
     private struct Dictation {
         let sessionID: UUID
-        let gateway: Gateway
+        let engine: Engine
         let language: String
         let style: String
         let contextTerms: [String]
@@ -98,6 +124,10 @@ final class KeyboardDictation {
     private var sending: Task<Void, Never>?
     private var heartbeat: Task<Void, Never>?
     private var releaseWhenIdle = false
+    /// Languages Apple has no model for on this iPhone
+    /// (``refreshAppleSpeech(language:)``). Those go through vocaphone.
+    private var appleModelMissing: Set<String> = []
+    private var appleSpeechCheck: Task<Void, Never>?
 
     /// Called after every change this object makes to the record, on a later
     /// turn of the run loop.
@@ -112,10 +142,100 @@ final class KeyboardDictation {
     static func gateway(quickDictationReady: Bool) -> Gateway? {
         guard KeyboardGatewayAccess.enabled,
               !LocalTranscriptionPreferences.enabled,
+              !AppleSpeechRoute.isActive,
               !quickDictationReady,
               KeyboardMicrophoneCapture.isPermitted
         else { return nil }
         return credentials()
+    }
+
+    /// Apple's speech recognition, when it is the chosen route. Not while
+    /// Quick Dictation is ready (the app records then, and transcribes with
+    /// Apple too), nor when the model for `language` is not on the iPhone or
+    /// the keyboard is short of memory: vocaphone takes those.
+    func appleSpeech(quickDictationReady: Bool, language: String) -> AppleSpeech? {
+        guard appleSpeechRefusal(quickDictationReady: quickDictationReady, language: language) == nil,
+              #available(iOS 26, *)
+        else { return nil }
+        // Resolved again at Finish rather than trusted from the check: the
+        // check may not have answered yet, and a tap that came first used to
+        // open vocaphone for nothing.
+        return AppleSpeech(language: language) { file, vocabulary in
+            guard let resolved = await AppleSpeechLanguage.resolve(language) else {
+                throw AppleSpeechError.unsupported
+            }
+            // Apple keeps a model per reservation, and the app's is not the
+            // keyboard's: asked from here, a model the app downloaded reads as
+            // missing until the keyboard reserves it too. Installing finds it
+            // on the iPhone and returns at once.
+            if !(await resolved.isInstalled()) { try await resolved.install() }
+            return try await resolved.transcribe(file, vocabulary: vocabulary)
+        }
+    }
+
+    /// Why the keyboard will not dictate with Apple's speech recognition for
+    /// a tap now, in words for the user; nil when it will. Only on the Apple
+    /// route: elsewhere the question does not arise.
+    func appleSpeechRefusal(quickDictationReady: Bool, language: String) -> String? {
+        guard AppleSpeechRoute.isActive, !quickDictationReady else { return "" }
+        guard KeyboardMicrophoneCapture.isPermitted else {
+            return "Opening vocaphone to allow the microphone…"
+        }
+        // Apple has no model for the language at all: vocaphone says so.
+        if appleModelMissing.contains(language) {
+            return "Opening vocaphone: Apple has no speech model for this language."
+        }
+        guard Self.hasRoomForAppleSpeech() else {
+            return "Not enough memory in the keyboard. Opening vocaphone…"
+        }
+        return nil
+    }
+    /// What the keyboard can transcribe a new dictation with by itself, or
+    /// nil when it should go through vocaphone. The gateway first.
+    func engine(quickDictationReady: Bool, language: String) -> Engine? {
+        if let gateway = Self.gateway(quickDictationReady: quickDictationReady) { return .gateway(gateway) }
+        return appleSpeech(quickDictationReady: quickDictationReady, language: language).map(Engine.appleSpeech)
+    }
+
+    /// What a dictation adds to this process: the recording read back and
+    /// converted for the analyzer, a few megabytes a minute. Apple's model
+    /// runs in its own process and WebKit records in its own, so this is far
+    /// below the 32 MB Hex asks for, which this keyboard, holding its word
+    /// lists in memory, can be short of while still having plenty for this.
+    private static let appleSpeechMemoryFloor = 12 * 1024 * 1024
+
+    private static func hasRoomForAppleSpeech() -> Bool {
+        os_proc_available_memory() >= appleSpeechMemoryFloor
+    }
+
+    /// Makes Apple's model for `language` available to the keyboard, off the
+    /// keystroke path, so a tap on Dictate does not wait for it. The app
+    /// downloads it first (``AppleSpeechModels``); from here it is reserved,
+    /// and only fetched by iOS if the app never did.
+    func refreshAppleSpeech(language: String) {
+        guard AppleSpeechRoute.isActive, #available(iOS 26, *) else {
+            appleModelMissing = []
+            return
+        }
+        appleSpeechCheck?.cancel()
+        appleSpeechCheck = Task { [weak self] in
+            // Speech answering nothing in a keyboard (it can) is not a
+            // missing model: only Apple refusing the language is.
+            guard let resolved = await AppleSpeechLanguage.resolve(language) else { return }
+            // The keyboard's own reservation (see `appleSpeech`), made now so
+            // the first dictation does not wait for it. A model the app
+            // already downloaded is found, not fetched again.
+            var unsupported = false
+            if !(await resolved.isInstalled()) {
+                do { try await resolved.install() } catch AppleSpeechError.unsupported { unsupported = true } catch {}
+            }
+            guard !Task.isCancelled, let self else { return }
+            if unsupported {
+                self.appleModelMissing.insert(language)
+            } else {
+                self.appleModelMissing.remove(language)
+            }
+        }
     }
 
     /// The gateway and token the app shared. Enough to resend a saved
@@ -204,7 +324,7 @@ final class KeyboardDictation {
     /// does not start leaves nothing behind and `fallback` opens vocaphone.
     func start(
         _ template: SessionRecord,
-        gateway: Gateway,
+        engine: Engine,
         contextTerms: [String],
         host: UIView,
         started: @escaping (SessionRecord) -> Void,
@@ -215,7 +335,7 @@ final class KeyboardDictation {
         phase = .starting
         dictation = Dictation(
             sessionID: template.sessionID,
-            gateway: gateway,
+            engine: engine,
             language: template.language,
             style: template.style,
             contextTerms: contextTerms,
@@ -268,14 +388,15 @@ final class KeyboardDictation {
     /// reused by vocaphone (same session ID) or swept up with its other
     /// abandoned sessions.
     private func openTransport(for template: SessionRecord) {
-        guard var current = dictation else { return }
+        // Apple's model reads the finished file: nothing to open early.
+        guard var current = dictation, case let .gateway(gateway) = current.engine else { return }
         let (chunks, continuation) = AsyncStream.makeStream(
             of: Data.self, bufferingPolicy: .bufferingOldest(Self.streamBacklogChunks)
         )
         current.chunks = continuation
         dictation = current
         let id = template.sessionID
-        let client = current.gateway.client
+        let client = gateway.client
         let language = template.language
         let style = template.style
         let bridge = current.bridge
@@ -317,7 +438,7 @@ final class KeyboardDictation {
             let file = try KeyboardRecordingFile(sessionID: record.sessionID, inputSampleRate: sampleRate)
             current.file = file
             record.capturedInKeyboard = true
-            record.processingLocation = .gateway
+            record.processingLocation = current.engine.location
             record.localAudioReference = file.url.lastPathComponent
             try record.transition(to: .recording)
             _ = try store.save(record)
@@ -341,7 +462,7 @@ final class KeyboardDictation {
 
         let cap = RecordingLengthLimit.effectiveSeconds(
             choice: KeyboardPreferences.maximumRecordingLength,
-            location: .gateway,
+            location: current.engine.location,
             gatewayReportedSeconds: KeyboardGatewayAccess.reportedMaximumDurationSeconds
         )
         lengthCap = Task { [weak self] in
@@ -465,14 +586,14 @@ final class KeyboardDictation {
 
     /// Retry of a keyboard recording whose upload failed, from its saved file.
     /// False when the file is gone, so the caller can say so.
-    func retry(_ record: SessionRecord, gateway: Gateway) -> Bool {
+    func retry(_ record: SessionRecord, engine: Engine) -> Bool {
         guard phase == .idle,
               let reference = record.localAudioReference,
               let url = KeyboardRecordingFile.url(for: reference),
               FileManager.default.fileExists(atPath: url.path)
         else { return false }
         dictation = Dictation(
-            sessionID: record.sessionID, gateway: gateway, language: record.language,
+            sessionID: record.sessionID, engine: engine, language: record.language,
             style: record.style, contextTerms: [], tappedAt: .now, savedAudioURL: url, finishedAt: .now
         )
         phase = .sending
@@ -483,6 +604,14 @@ final class KeyboardDictation {
 
     private func send(fileURL: URL, fileComplete: Bool, useStream: Bool) {
         guard let current = dictation else { return }
+        let gateway: Gateway
+        switch current.engine {
+        case let .gateway(paired):
+            gateway = paired
+        case let .appleSpeech(apple):
+            transcribeOnIPhone(fileURL: fileURL, fileComplete: fileComplete, with: apple)
+            return
+        }
         let id = current.sessionID
         mutate(id) { record in
             record.error = nil
@@ -491,7 +620,7 @@ final class KeyboardDictation {
         let bridge = current.bridge
         let bridgeStarted = bridgeStarted
         let dropped = current.droppedChunks
-        let client = current.gateway.client
+        let client = gateway.client
         let language = current.language
         let style = current.style
         sending = Task { [weak self] in
@@ -545,9 +674,55 @@ final class KeyboardDictation {
         }
     }
 
+    /// Apple's model reads the recording, in a system process; the audio
+    /// never leaves the iPhone. Nothing goes over the network.
+    private func transcribeOnIPhone(fileURL: URL, fileComplete: Bool, with apple: AppleSpeech) {
+        guard let current = dictation else { return }
+        let id = current.sessionID
+        // Through `uploading`, as the app's on-device route goes: the states
+        // say where the work is, and `processingLocation` says it is here.
+        mutate(id) { record in
+            record.error = nil
+            if record.state == .finalizing { try record.transition(to: .uploading) }
+            if record.state != .transcribing { try record.transition(to: .transcribing) }
+        }
+        guard fileComplete else {
+            fail(id, state: .transcriptionFailedRecoverable, code: "audio_missing",
+                 message: "Only part of this recording could be saved — this iPhone may be out of storage. "
+                     + "Retry to transcribe the part that was saved.",
+                 recoverable: true)
+            return
+        }
+        let vocabulary = CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary)
+            + current.contextTerms
+        sending = Task { [weak self] in
+            do {
+                let text = try await apple.transcribe(fileURL, vocabulary)
+                try Task.checkCancellation()
+                guard let self else { return }
+                guard !text.isEmpty else {
+                    try? FileManager.default.removeItem(at: fileURL)
+                    self.fail(id, state: .transcriptionFailedPermanent, code: DictationFailure.noSpeechCode,
+                              message: DictationFailure.noSpeechMessage, recoverable: false)
+                    return
+                }
+                self.delivered(text, streamed: false, fileURL: fileURL)
+            } catch {
+                guard !Task.isCancelled, !(error is CancellationError), let self else { return }
+                self.fail(id, state: .transcriptionFailedRecoverable, code: "apple_speech_failed",
+                          message: (error as? AppleSpeechError)?.errorDescription
+                              ?? "Apple's speech recognition couldn't transcribe this. "
+                              + "Retry, or open vocaphone to transcribe it there.",
+                          recoverable: true)
+            }
+        }
+    }
+
     private func delivered(_ raw: String, streamed: Bool, fileURL: URL) {
         guard phase == .sending, let current = dictation else { return }
-        if let finishedAt = current.finishedAt {
+        let fromGateway: Bool
+        if case .gateway = current.engine { fromGateway = true } else { fromGateway = false }
+        if fromGateway, let finishedAt = current.finishedAt {
             DiagnosticLog.record(
                 .gatewayTranscriptionTimed,
                 metadata: .gatewayTranscriptionTimed(
@@ -559,7 +734,8 @@ final class KeyboardDictation {
             raw,
             style: WritingStyle(rawValue: current.style) ?? .casual,
             language: current.language,
-            styledUpstream: true,
+            // The gateway styles what it returns; Apple's text is raw.
+            styledUpstream: fromGateway,
             repairSpeech: KeyboardPreferences.repairSpeech,
             spokenPunctuation: KeyboardPreferences.spokenPunctuation,
             spokenLists: KeyboardPreferences.spokenLists,

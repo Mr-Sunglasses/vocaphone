@@ -202,12 +202,23 @@ Group and the shared keychain group (`KeyboardDictation.swift`,
   telemetry.
 - Audio stays in the App Group's `pending-audio` and is deleted on success,
   exactly as in the app.
-- Never run on-device models in the keyboard (memory limit); the on-device
-  route always records in the app.
+- Never run vocaphone's own on-device models in the keyboard (memory limit).
 - Any failure to start falls back to opening the app, as before. The user can
   turn this off in Settings ("Record in the keyboard").
 
-Full Access is for coordination with the app and this gateway path, never for
+A second exception, on **iOS 26 and later**, when the user has chosen **Apple**
+as the speech-to-text source (Settings › Voice model; never the default): the
+keyboard may record the same way and transcribe with Apple's on-device speech
+recognition (`SpeechAnalyzer`, which runs in a system process), under the same
+rules: explicit Dictate tap, visible only, audio stays in `pending-audio` and is
+deleted on success. The keyboard makes no network request of its own on this
+path. Apple's model is downloaded by the app; the keyboard only reserves it
+through `AssetInventory` (Apple keeps one reservation per process, so a model
+the app downloaded reads as missing to the keyboard until it does), which iOS
+serves from the copy already on the iPhone. Too little memory, or no model for
+the language, falls back to opening the app.
+
+Full Access is for coordination with the app and these paths, never for
 keylogging. Do not add telemetry to the keyboard target.
 
 ## Web and shared assets

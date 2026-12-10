@@ -706,6 +706,7 @@ enum KeyboardPreferences {
     static let spokenEmojiKey = "spokenEmojiEnabled"
     static let repairSpeechKey = "speechRepairEnabled"
     static let pauseStopRepairKey = "dictationPauseStopRepair"
+    static let hinglishKey = "dictationHinglish"
     static let spokenPunctuationKey = "spokenPunctuationEnabled"
     static let spokenListsKey = "spokenListsEnabled"
     static let fixGrammarKey = "fixGrammarEnabled"
@@ -1411,7 +1412,7 @@ enum KeyboardPreferences {
     /// irrelevant and often wrong in both directions: it can hide languages the
     /// local model supports, or offer ones it does not.
     private static var activeLocalModel: LocalModelDescriptor? {
-        guard LocalTranscriptionPreferences.enabled else { return nil }
+        guard LocalTranscriptionPreferences.enabled, !AppleSpeechRoute.isActive else { return nil }
         return LocalModelCatalog.descriptor(for: LocalTranscriptionPreferences.modelIdentifier)
     }
 
@@ -1461,6 +1462,13 @@ enum KeyboardPreferences {
         set {
             defaults?.set(newValue.rawValue, forKey: translateToKey)
         }
+    }
+
+    /// Hindi dictation written in Latin letters, as people text it
+    /// (``HinglishRomanizer``). Off by default; only for Hindi.
+    static var hinglish: Bool {
+        get { boolean(hinglishKey, default: false) }
+        set { defaults?.set(newValue, forKey: hinglishKey) }
     }
 
     /// Which characters Chinese dictation is written in. See ``ChineseScript``.
