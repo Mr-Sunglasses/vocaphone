@@ -212,6 +212,9 @@ struct ContentView: View {
             .task(id: recentReloadKey) { await reloadRecent() }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
+                // The keyboard's Apple dictation needs Apple's model, which
+                // only the app downloads.
+                AppleSpeechModels.shared.prepare()
                 await reloadRecent()
             }
             .navigationDestination(isPresented: $isShowingTranscriptionSettingsFromAttention) {

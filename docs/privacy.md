@@ -50,8 +50,21 @@ deleted once the transcript is ready; a failed upload keeps it for Retry, and
 the app's orphaned-audio sweep removes it an hour after its session ends. Words
 from the text around the cursor are used for spelling in the keyboard only and
 are never sent. The keyboard makes no other network request and reports no
-telemetry. On-device transcription never runs in the keyboard; that route
-always records in the app.
+telemetry. vocaphone's own on-device models never run in the keyboard; that
+route records in the app, except as below.
+
+### Apple dictation in the keyboard (iOS 26 and later)
+
+With no gateway the keyboard can record for (on-device transcription is
+selected, or no gateway is paired) and **Apple dictation in the keyboard** on
+(Settings › Dictation; on by default), a Dictate tap while Quick Dictation is
+not standing by records in the keyboard the same way, and Apple's on-device
+speech recognition (`SpeechAnalyzer`) transcribes the WAV on the iPhone. The
+audio never leaves the iPhone and the keyboard makes no network request. iOS
+26 needs no Speech Recognition permission for this. Apple's speech model is
+downloaded by iOS when vocaphone opens, never by the keyboard; until it is on
+the iPhone, Dictate opens vocaphone as before. The recording is deleted once
+the transcript is ready, exactly as on the gateway route.
 
 When Quick Dictation is enabled, the containing app may keep microphone input
 active so later keyboard actions do not need another app handoff. The window is

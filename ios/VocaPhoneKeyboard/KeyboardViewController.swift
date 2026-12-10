@@ -351,6 +351,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     override func viewWillAppear(_ animated: Bool) {
         // The instance on screen is the one a dictation's progress refreshes.
         keyboardDictation.onChange = { [weak self] in self?.refresh() }
+        // Whether Apple has a model for the dictation language, asked now so
+        // a tap on Dictate can know at once. The app may have downloaded one
+        // while the keyboard was away.
+        keyboardDictation.refreshAppleSpeech(
+            language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
+        )
         // The preference behind this lives in the shared defaults and is
         // changed in the app, which the user reaches by leaving the keyboard.
         // Coming back is the moment it can have changed under us.
@@ -1198,7 +1204,12 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func beginPushToTalk() -> Bool {
         guard activeSessionID == nil, hasFullAccess, fieldAllowsDictation else { return false }
         let quickReady = (try? store.loadQuickDictationAvailability())?.isReady() == true
-        guard quickReady || KeyboardDictation.gateway(quickDictationReady: false) != nil else { return false }
+        guard quickReady
+            || keyboardDictation.engine(
+                quickDictationReady: false,
+                language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
+            ) != nil
+        else { return false }
         KeyboardHaptics.shared.action()
         startSession()
         pushToTalkPending = true
@@ -1332,20 +1343,31 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     /// A keyboard recording is retried from the keyboard: the file is in the
-    /// App Group and the gateway is reachable from here, so there is no reason
-    /// to leave the app the user is in.
+    /// App Group and the gateway, or Apple's model, is reachable from here, so
+    /// there is no reason to leave the app the user is in.
     private func retryKeyboardRecording(_ record: SessionRecord) {
         guard !keyboardDictation.isBusy else {
             flash("Still sending the last dictation.")
             return
         }
-        // Resending a saved file needs only the gateway: not the microphone,
-        // and not the setting that governs recording here.
-        guard let gateway = KeyboardDictation.credentials() else {
-            flash("Open vocaphone and check the gateway, then retry.")
-            return
+        let engine: KeyboardDictation.Engine
+        if record.processingLocation == .onDevice {
+            // Transcribed here before: again here, by the same model.
+            guard let apple = keyboardDictation.appleSpeech(quickDictationReady: false, language: record.language) else {
+                flash("Open vocaphone to transcribe this recording.")
+                return
+            }
+            engine = .appleSpeech(apple)
+        } else {
+            // Resending a saved file needs only the gateway: not the
+            // microphone, and not the setting that governs recording here.
+            guard let gateway = KeyboardDictation.credentials() else {
+                flash("Open vocaphone and check the gateway, then retry.")
+                return
+            }
+            engine = .gateway(gateway)
         }
-        guard keyboardDictation.retry(record, gateway: gateway) else {
+        guard keyboardDictation.retry(record, engine: engine) else {
             var gone = record
             transition(&gone, to: .canceled)
             flash("The recording is no longer on this iPhone.")
@@ -2043,18 +2065,22 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             after: snapshot.after
         )
         let availability = try? store.loadQuickDictationAvailability()
-        if let gateway = KeyboardDictation.gateway(quickDictationReady: availability?.isReady() == true) {
-            startInKeyboard(record, gateway: gateway, snapshot: snapshot, availability: availability)
+        if let engine = keyboardDictation.engine(
+            quickDictationReady: availability?.isReady() == true,
+            language: record.language
+        ) {
+            startInKeyboard(record, engine: engine, snapshot: snapshot, availability: availability)
             return
         }
         launchThroughApp(record, snapshot: snapshot, availability: availability)
     }
 
-    /// Records here and sends the audio to the gateway, without opening
-    /// vocaphone. A microphone that does not start falls back to the app.
+    /// Records here and transcribes on the gateway or with Apple's model,
+    /// without opening vocaphone. A microphone that does not start falls back
+    /// to the app.
     private func startInKeyboard(
         _ record: SessionRecord,
-        gateway: KeyboardDictation.Gateway,
+        engine: KeyboardDictation.Engine,
         snapshot: DocumentSnapshot,
         availability: QuickDictationAvailability?
     ) {
@@ -2063,7 +2089,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             : "Your words will replace the selected text.")
         keyboardDictation.start(
             record,
-            gateway: gateway,
+            engine: engine,
             contextTerms: cursorContextTerms(from: snapshot),
             host: view,
             started: { [weak self] started in

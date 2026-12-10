@@ -701,6 +701,11 @@ struct DictationSettingsView: View {
         KeyboardGatewayAccess.enabledKey,
         store: UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
     ) private var keyboardRecordsForGateway = true
+    @AppStorage(
+        KeyboardAppleSpeech.enabledKey,
+        store: UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
+    ) private var keyboardAppleSpeech = true
+    private var appleSpeechModels = AppleSpeechModels.shared
     @AppStorage("gatewayURL") private var gatewayURL = ""
     @AppStorage(GatewayStatusPreferences.maximumDurationKey)
     private var gatewayMaximumDuration = 0
@@ -876,6 +881,21 @@ struct DictationSettingsView: View {
                             + "your dictation to your gateway without opening vocaphone."
                     )
                 }
+            }
+            // With no gateway to record for: on-device transcription, or no
+            // gateway paired yet.
+            if KeyboardAppleSpeech.isSupported,
+               localTranscriptionEnabled || KeyboardGatewayAccess.baseURL == nil {
+                Toggle(isOn: $keyboardAppleSpeech) {
+                    SettingLabel(
+                        "Apple dictation in the keyboard",
+                        detail: "When Quick Dictation isn't ready, the keyboard transcribes with Apple's "
+                            + "speech recognition on this iPhone instead of opening vocaphone."
+                            + (keyboardAppleSpeech ? appleSpeechModels.status.summary.map { " " + $0 } ?? "" : "")
+                    )
+                }
+                .onChange(of: keyboardAppleSpeech) { _, _ in appleSpeechModels.prepare() }
+                .task(id: transcriptionLanguageRawValue) { appleSpeechModels.prepare() }
             }
             Picker("Microphone", selection: $microphonePreferenceRawValue) {
                 ForEach(MicrophonePreference.allCases) { preference in

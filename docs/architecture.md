@@ -18,7 +18,7 @@ FastAPI gateway (VocaHQ/vocagateway submodule at gateway/)
 ```
 
 On the gateway route the keyboard can also record a dictation itself and talk
-to the gateway directly; see [Keyboard recording](#keyboard-recording-ios-gateway-route).
+to the gateway directly; see [Keyboard recording](#keyboard-recording-ios).
 
 The gateway implementation and its ops docs live in
 [vocagateway](https://github.com/VocaHQ/vocagateway); this repository vendors a
@@ -390,7 +390,7 @@ the warning takes precedence over "Insert here". `inserting` also expires after 
 counts as having an active writer within that window, so delete, Delete all and
 storage pruning can reclaim a record no keyboard came back for.
 
-## Keyboard recording (iOS, gateway route)
+## Keyboard recording (iOS)
 
 A keyboard extension may not open the microphone (`audiomxd` refuses a bundle
 without the record-audio entitlement), but WebKit's media capture runs in its
@@ -400,8 +400,9 @@ echo cancellation, noise suppression and gain control off, and posts 16-bit
 PCM chunks to Swift. `KeyboardRecordingFile` resamples them to mono 16 kHz and
 writes a WAV to the App Group's `pending-audio`, named after the session.
 
-`KeyboardDictation` takes a Dictate tap when all of these hold, and otherwise
-the hand-off below runs unchanged:
+`KeyboardDictation` transcribes what it records on the gateway, or with
+Apple's speech recognition (below). It takes a Dictate tap for the gateway
+when all of these hold:
 
 - the gateway is the route (`LocalTranscriptionPreferences.enabled` is off);
 - Quick Dictation is not standing by (its streaming path is faster);
@@ -413,8 +414,35 @@ the hand-off below runs unchanged:
   group (`KeychainStore.loadSharedToken`). Older builds kept the token in the
   app's own access group; the app moves it on its next read.
 
+Otherwise it takes it for Apple's speech recognition (`KeyboardAppleSpeech`,
+iOS 26 and later) when all of these hold:
+
+- **Apple dictation in the keyboard** is on (`KeyboardAppleSpeech.enabled`);
+- there is no gateway to record for: on-device transcription is selected, or
+  the app has shared no gateway;
+- Quick Dictation is not standing by, and vocaphone has microphone permission;
+- Apple's model for the dictation language is on the iPhone. The keyboard
+  checks `AssetInventory.status` as it appears and keeps the answer
+  (`KeyboardDictation.refreshAppleSpeech`); it never downloads. The app
+  downloads the model (`AppleSpeechModels`) whenever it becomes active;
+- at least 32 MB of the keyboard's memory is free (`os_proc_available_memory`).
+
+Anything else opens vocaphone through the hand-off below, unchanged.
+`AppleSpeechLanguage.resolve` picks the locale: vocaphone's language in the
+iPhone's own regions first (Apple's models are regional), Automatic as the
+iPhone's languages in order; `SpeechTranscriber` where Apple has it, else
+`DictationTranscriber`. Such a record has `processingLocation = onDevice`;
+after Finish it goes `finalizing` → `uploading` → `transcribing`, the WAV is
+converted to `SpeechAnalyzer.bestAvailableAudioFormat` (16-bit 16 kHz is
+refused) and read in one pass with custom vocabulary and cursor words as
+context, and the joined final results run through the same
+`DictatedTranscript.finished` as the app's on-device route. Retry transcribes
+the saved WAV again. Apple's models run in a system process, so the keyboard
+holds only the audio; the simulator has none, so this is checked on a phone.
+
 The session record is saved only once audio flows, straight from `idle` to
-`recording`, with `capturedInKeyboard`, `processingLocation = gateway` and the
+`recording`, with `capturedInKeyboard`, `processingLocation` (`gateway`, or
+`onDevice` for Apple's speech recognition) and the
 WAV as `localAudioReference`. A web view that fails or stays silent for four
 seconds leaves nothing behind and opens vocaphone instead. The page stays
 loaded between dictations while the keyboard is on screen, so only the first

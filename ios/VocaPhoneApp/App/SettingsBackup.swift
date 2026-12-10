@@ -410,6 +410,7 @@ enum BackupSettings {
         bool("ios.shiftChangesSelectionCase", Keys.shiftChangesSelectionCaseKey, Fallback.shiftChangesSelectionCase),
         choice("ios.keepTranscripts", Local.transcriptRetentionKey, TranscriptRetention.default),
         bool("ios.recordInKeyboard", KeyboardGatewayAccess.enabledKey, true),
+        bool("ios.appleDictationInKeyboard", KeyboardAppleSpeech.enabledKey, true),
     ]
 
     private static let all = shared + iOSOnly
