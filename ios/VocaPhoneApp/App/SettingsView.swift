@@ -679,6 +679,10 @@ struct DictationSettingsView: View {
         store: KeyboardPreferences.defaults
     ) private var chineseScriptRawValue = ChineseScript.unchanged.rawValue
     @AppStorage(
+        KeyboardPreferences.hinglishKey,
+        store: KeyboardPreferences.defaults
+    ) private var hinglish = false
+    @AppStorage(
         KeyboardPreferences.microphonePreferenceKey,
         store: KeyboardPreferences.defaults
     ) private var microphonePreferenceRawValue = MicrophonePreference.default.rawValue
@@ -979,6 +983,14 @@ struct DictationSettingsView: View {
                     if ChineseScript(rawValue: rawValue) != .unchanged {
                         TraditionalChinese.warm()
                     }
+                }
+            }
+            if selectedLanguage == .hindi {
+                Toggle(isOn: $hinglish) {
+                    SettingLabel(
+                        "Hinglish",
+                        detail: "Hindi in Latin letters, as people text it: \"kal 5 baje milte hain\". English words stay English."
+                    )
                 }
             }
         } header: {

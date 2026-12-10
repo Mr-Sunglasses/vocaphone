@@ -113,12 +113,18 @@ enum DictatedTranscript {
         learnedWords: [String] = [],
         contextTerms: [String] = [],
         pauseStopRepair: Bool = KeyboardPreferences.pauseStopRepair,
+        hinglish: Bool = KeyboardPreferences.hinglish,
         tagger: @escaping () -> PosTagger? = { PosTagger.bundled() }
     ) -> String {
-        let cleaned = TraditionalChinese.apply(
+        var cleaned = TraditionalChinese.apply(
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
             script: chineseScript, language: language
         )
+        // Before styling, so the style applies to the Latin words. Hindi in
+        // Latin letters then takes Latin punctuation (``SentencePunctuation``).
+        if hinglish, HinglishRomanizer.applies(to: language) {
+            cleaned = HinglishRomanizer.romanize(cleaned)
+        }
         let pauseStops: FalseStopRepair.Lexicon?
         if pauseStopRepair {
             // Repair runs once per dictated line; the tagger still loads once.

@@ -67,6 +67,10 @@ downloaded by iOS when vocaphone opens; the keyboard then reserves the same
 model for itself, which iOS serves from the copy already on the iPhone. The
 recording is deleted once the transcript is ready, as on the other routes.
 
+With **Hinglish** on (Dictation › Language, Hindi only; off by default), Hindi
+dictation from any route is rewritten in Latin letters on the iPhone
+(`HinglishRomanizer`, rules and a small word table, no model, no network).
+
 When Quick Dictation is enabled, the containing app may keep microphone input
 active so later keyboard actions do not need another app handoff. The window is
 the user's choice — 10 minutes by default, 20 minutes, or until vocaphone is

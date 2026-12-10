@@ -706,6 +706,7 @@ enum KeyboardPreferences {
     static let spokenEmojiKey = "spokenEmojiEnabled"
     static let repairSpeechKey = "speechRepairEnabled"
     static let pauseStopRepairKey = "dictationPauseStopRepair"
+    static let hinglishKey = "dictationHinglish"
     static let spokenPunctuationKey = "spokenPunctuationEnabled"
     static let spokenListsKey = "spokenListsEnabled"
     static let fixGrammarKey = "fixGrammarEnabled"
@@ -1461,6 +1462,13 @@ enum KeyboardPreferences {
         set {
             defaults?.set(newValue.rawValue, forKey: translateToKey)
         }
+    }
+
+    /// Hindi dictation written in Latin letters, as people text it
+    /// (``HinglishRomanizer``). Off by default; only for Hindi.
+    static var hinglish: Bool {
+        get { boolean(hinglishKey, default: false) }
+        set { defaults?.set(newValue, forKey: hinglishKey) }
     }
 
     /// Which characters Chinese dictation is written in. See ``ChineseScript``.
