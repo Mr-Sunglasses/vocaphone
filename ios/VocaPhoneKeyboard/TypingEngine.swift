@@ -183,6 +183,22 @@ final class TypingEngine {
     private var pendingCheck: Task<Void, Never>?
     private let learned: LearnedWordStore
     private var cache = SuggestionCache()
+    /// Writing check's dictionary, handed over once it has loaded. With the
+    /// word list it answers for a word on the keystroke, off the main thread
+    /// (``LocalSpellingAnswer``); the system checker still has the last word
+    /// when the hand pauses.
+    var localSpelling: WritingSpelling? {
+        didSet {
+            guard localSpelling != nil, oldValue == nil else { return }
+            refreshCurrentCandidates()
+        }
+    }
+    /// The local answers for the words typed lately, so deleting back through
+    /// one does not ask again. Emptied rather than trimmed: a few dozen small
+    /// values, rebuilt in milliseconds.
+    private var localAnswers: [SuggestionCache.Key: LocalSpellingAnswer] = [:]
+    private static let localAnswerLimit = 64
+    private var pendingLocal: Task<Void, Never>?
     private var generation = 0
     private var wordList = TypingWordList.empty
     /// Words never offered (`OffensiveWords`), loaded with the word list.
@@ -220,11 +236,16 @@ final class TypingEngine {
         /// measured on device that was most of the 4.2 ms a keystroke spent
         /// assembling its context.
         let lowered: String
+        /// The entry only restores capitals: a contact's name or one of the
+        /// system's proper nouns, "appleseed" to "Appleseed", rather than a
+        /// shortcut somebody wrote. Folded once, like ``lowered``.
+        let isCaseOnly: Bool
 
         init(userInput: String, documentText: String) {
             self.userInput = userInput
             self.documentText = documentText
             lowered = userInput.lowercased()
+            isCaseOnly = lowered == documentText.lowercased()
         }
     }
 
@@ -260,6 +281,7 @@ final class TypingEngine {
             // The old layout's cached checks must not cross the switch.
             hasResolvedLanguage = false
             cache.removeAll()
+            localAnswers.removeAll()
         }
     }
 
@@ -301,7 +323,7 @@ final class TypingEngine {
         guard !hasLoaded else { return }
         hasLoaded = true
         // Pure Swift, so unlike the checker this may leave the main actor.
-        Task.detached(priority: .utility) {
+        Task.detached(priority: .userInitiated) {
             let loaded = TypingWordList.load(from: Bundle(for: TypingEngine.self))
             let offensive = OffensiveWords.load(from: Bundle(for: TypingEngine.self))
             // Parse the suggestion table off the main actor too. It is small,
@@ -385,8 +407,12 @@ final class TypingEngine {
             composition: composer.text,
             origin: composer.origin,
             preceding: precedingWord,
-            checked: cache.value(for: key)
+            checked: cache.value(for: key),
+            local: localAnswers[key]
         ))
+        // The dictionaries may have loaded after this word was begun; a
+        // redraw is then the first chance to ask them about it.
+        askLocalSpellingIfNeeded(about: composer.text, key: key)
     }
 
     var isPersistentLearningAvailable: Bool { learned.isPersistent }
@@ -460,6 +486,8 @@ final class TypingEngine {
     func documentChanged(policy newPolicy: TypingFieldPolicy) {
         pendingCheck?.cancel()
         pendingCheck = nil
+        pendingLocal?.cancel()
+        pendingLocal = nil
         generation += 1
         pendingSwipe = nil
         policy = newPolicy
@@ -491,9 +519,12 @@ final class TypingEngine {
         isMemoryConstrained = true
         pendingCheck?.cancel()
         pendingCheck = nil
+        pendingLocal?.cancel()
+        pendingLocal = nil
         generation += 1
         checker.releaseMemory()
         cache = SuggestionCache()
+        localAnswers.removeAll()
         refreshCurrentCandidates()
         onMemoryPressure?()
     }
@@ -689,6 +720,8 @@ final class TypingEngine {
     func noteSwipeWord(_ word: String, alternates: [String]) {
         pendingCheck?.cancel()
         pendingCheck = nil
+        pendingLocal?.cancel()
+        pendingLocal = nil
         generation += 1
         composer.adopt(word, origin: .swipe)
         // Kept beside the composer rather than inside it. The document reads
@@ -861,6 +894,8 @@ final class TypingEngine {
         // Retire the previous composition even when this refresh exits early.
         pendingCheck?.cancel()
         pendingCheck = nil
+        pendingLocal?.cancel()
+        pendingLocal = nil
         generation += 1
         measured("nextCharacters") { publishNextCharacters() }
         guard KeyboardPreferences.typingSuggestionsEnabled, policy.allowsSuggestions
@@ -898,6 +933,7 @@ final class TypingEngine {
             PrecedingWord.lastWord(in: document.before)
         }
         precedingWord = preceding
+        precedingWordIsAdjacent = Self.endsWithOneSpace(document.before)
         hasDocumentContext = true
 
         // Nothing being composed: prediction needs no checker, so it renders on
@@ -916,9 +952,11 @@ final class TypingEngine {
                     composition: composition,
                     origin: origin,
                     preceding: preceding,
-                    checked: cached
+                    checked: cached,
+                    local: localAnswers[key]
                 )
             )
+            askLocalSpellingIfNeeded(about: composition, key: key)
             return
         }
 
@@ -929,14 +967,24 @@ final class TypingEngine {
         // millisecond. What waits is the checker, and every further keystroke
         // cancels the wait and starts it again, so a burst of typing asks it
         // nothing at all and a pause asks it once.
+        let local = localAnswers[key]
+        let asksLocal = local == nil && canAskLocalSpelling(about: composition)
+        // With nothing to show yet and an answer a few milliseconds away,
+        // the words already up stay until it lands: emptying the strip for
+        // one frame and filling it the next is a flicker on every typo.
         publishStrip(
             for: context(
                 composition: composition,
                 origin: origin,
                 preceding: preceding,
-                checked: nil
-            )
+                checked: nil,
+                local: local
+            ),
+            keepingCurrentIfEmpty: asksLocal
         )
+        if asksLocal {
+            askLocalSpelling(about: composition, key: key, generation: generation)
+        }
         pendingCheck?.cancel()
         guard !isMemoryConstrained else { return }
         pendingCheck = Task { @MainActor [weak self] in
@@ -957,7 +1005,10 @@ final class TypingEngine {
                 isKnown: self.checker.isKnown(composition, language: self.language),
                 // Computed here rather than inside `context`, which the
                 // cache-hit path also runs.
-                similar: self.wordList.similarWords(to: composition, limit: 2)
+                // The dictionaries' own guesses when they have answered:
+                // the checker adds to them, it does not take them away.
+                similar: self.localAnswers[key]?.guesses
+                    ?? self.wordList.similarWords(to: composition, limit: 2)
             )
             guard self.hasMemoryHeadroom() else {
                 self.reduceMemoryUsage()
@@ -970,24 +1021,78 @@ final class TypingEngine {
                     composition: composition,
                     origin: origin,
                     preceding: preceding,
-                    checked: value
+                    checked: value,
+                    local: self.localAnswers[key]
                 )
             )
         }
     }
 
+    /// Whether the shipped dictionaries have anything to say about
+    /// `composition`. English only, as the dictionary is. A word of one or
+    /// two letters has no guess worth making, and a keyboard short of memory
+    /// asks nothing.
+    private func canAskLocalSpelling(about composition: String) -> Bool {
+        localSpelling != nil
+            && !isMemoryConstrained
+            && composition.count >= LocalSpellingAnswer.minimumLength
+            && wordList.serves(layout)
+    }
+
+    private func askLocalSpellingIfNeeded(about composition: String, key: SuggestionCache.Key) {
+        guard localAnswers[key] == nil, canAskLocalSpelling(about: composition) else { return }
+        askLocalSpelling(about: composition, key: key, generation: generation)
+    }
+
+    /// Asks the shipped dictionaries about `composition` on another thread
+    /// and redraws the strip with the answer, usually within the frame.
+    private func askLocalSpelling(about composition: String, key: SuggestionCache.Key, generation: Int) {
+        guard let spelling = localSpelling else { return }
+        let list = wordList
+        pendingLocal = Task.detached(priority: .userInitiated) { [weak self] in
+            let answer = LocalSpellingAnswer.make(for: composition, spelling: spelling, wordList: list)
+            guard !Task.isCancelled else { return }
+            await MainActor.run { [weak self] in
+                self?.adopt(answer, for: key, generation: generation)
+            }
+        }
+    }
+
+    private func adopt(_ answer: LocalSpellingAnswer, for key: SuggestionCache.Key, generation: Int) {
+        if localAnswers.count >= Self.localAnswerLimit { localAnswers.removeAll(keepingCapacity: true) }
+        localAnswers[key] = answer
+        // Only the word it was asked about, and only while nothing better
+        // has arrived: the system checker's answer stands once it is in.
+        guard generation == self.generation, key.prefix == composer.text.lowercased() else { return }
+        refreshCurrentCandidates()
+    }
+
+    /// Whether the text before the cursor ends in a word and exactly one
+    /// space, which is where an emoji for that word may be offered.
+    static func endsWithOneSpace(_ before: String?) -> Bool {
+        guard let before, before.hasSuffix(" ") else { return false }
+        return before.dropLast().last.map { !$0.isWhitespace } ?? false
+    }
+
+    private var precedingWordIsAdjacent = false
+
+    /// How much of a contact's name has to be typed before it is suggested.
+    static let nameSuggestionLength = 3
+
     private func context(
         composition: String,
         origin: WordComposer.Origin,
         preceding: String?,
-        checked: SuggestionCache.Value?
+        checked: SuggestionCache.Value?,
+        local: LocalSpellingAnswer? = nil
     ) -> TypingCandidates.Context {
         measured("build context") {
             buildContext(
                 composition: composition,
                 origin: origin,
                 preceding: preceding,
-                checked: checked
+                checked: checked,
+                local: local
             )
         }
     }
@@ -996,7 +1101,8 @@ final class TypingEngine {
         composition: String,
         origin: WordComposer.Origin,
         preceding: String?,
-        checked: SuggestionCache.Value?
+        checked: SuggestionCache.Value?,
+        local: LocalSpellingAnswer?
     ) -> TypingCandidates.Context {
         let snapshot = learned.snapshot()
         var context = TypingCandidates.Context()
@@ -1009,12 +1115,23 @@ final class TypingEngine {
         // reach the strip, and the exact match that outranks it.
         var lexiconCompletions: [String] = []
         var lexiconExpansion: String?
+        // A contact's name that starts this way. The lexicon carries the
+        // whole address book, and offered like shortcuts those names took
+        // every slot from the first letter: "a" suggested three people and
+        // no word. One name, the nearest, and only from the third letter.
+        var name: String?
         if !composition.isEmpty {
             // Snippets first: they were written in this app, for this
             // keyboard, and are the more deliberate of the two.
-            for entries in [snippetEntries, lexiconEntries] where !entries.isEmpty {
+            for (index, entries) in [snippetEntries, lexiconEntries].enumerated() where !entries.isEmpty {
                 for entry in entries where entry.lowered.hasPrefix(lowered) {
-                    lexiconCompletions.append(entry.documentText)
+                    if index == 1, entry.isCaseOnly {
+                        if entry.lowered != lowered, entry.documentText.count < (name?.count ?? .max) {
+                            name = entry.documentText
+                        }
+                    } else {
+                        lexiconCompletions.append(entry.documentText)
+                    }
                     if lexiconExpansion == nil,
                        entry.lowered == lowered,
                        !entry.documentText.isEmpty
@@ -1024,6 +1141,7 @@ final class TypingEngine {
                 }
             }
         }
+        if let name, lowered.count >= Self.nameSuggestionLength { lexiconCompletions.append(name) }
         context.lexiconEntries = lexiconCompletions
         // An *exact* match is an instruction rather than a suggestion: the user
         // told Settings that "omw" means something, and iOS hands keyboards the
@@ -1050,7 +1168,7 @@ final class TypingEngine {
         context.systemGuesses = blocked.filter(
             TypingCandidates.merged(
                 Array((checked?.guesses ?? []).prefix(4)),
-                checked?.similar ?? []
+                checked?.similar ?? local?.guesses ?? []
             ),
             after: preceding,
             allowSwears: allowSwears
@@ -1101,7 +1219,21 @@ final class TypingEngine {
         context.strength = KeyboardPreferences.autocorrectStrength
         context.calculation = composition.isEmpty ? calculation : nil
         context.hasCheckerAnswer = checked != nil
-        context.isKnownToChecker = checked?.isKnown ?? false
+        // Before the checker answers, the shipped dictionaries stand in for
+        // it, and so does the user's own lexicon: a contact's name typed in
+        // full is a word. Their guess is acted on only when it is clearly
+        // the word meant and nothing longer starts this way; a word that is
+        // still the start of a common one is probably not finished.
+        //
+        // And a word they know stays known after the checker answers: their
+        // list of names and chat words ("thx", "omg") is this keyboard's
+        // own, and the system checker would correct those away.
+        context.isKnownToChecker = (checked?.isKnown ?? false)
+            || (local?.isKnown ?? false)
+            || (checked == nil && local != nil && lexiconExpansion != nil)
+        if checked == nil, let local {
+            context.guessesAreTentative = !local.isSure || !context.listCompletions.isEmpty
+        }
         context.isInWordList = wordList.contains(composition)
         context.assertedWords = assertedWords
         // Exact word only, so nothing appears while the user is partway into a
@@ -1109,6 +1241,12 @@ final class TypingEngine {
         // This snapshot arrives from the background loader, so the keystroke
         // never waits on a lazy static initializer.
         context.emojiSuggestion = emojiTriggers[composition.lowercased()]
+        if wordList.serves(layout), wordList.language == TypingWordList.shippedLanguage {
+            context.fallbackPredictions = TypingCandidates.commonFollowers
+        }
+        if composition.isEmpty, precedingWordIsAdjacent, let preceding {
+            context.precedingEmoji = emojiTriggers[preceding.lowercased()]
+        }
         context.emojiEnabled = KeyboardPreferences.emojiSuggestionsEnabled
         context.suggestionsEnabled = KeyboardPreferences.typingSuggestionsEnabled
             && policy.offersSuggestions
@@ -1172,12 +1310,13 @@ final class TypingEngine {
     /// The refusal is the part worth recording. A word that stands looks the
     /// same whether the rule found it already correct, found two equally good
     /// readings, or was switched off, and those are three different bugs.
-    private func publishStrip(for context: TypingCandidates.Context) {
+    private func publishStrip(for context: TypingCandidates.Context, keepingCurrentIfEmpty: Bool = false) {
         TouchTrace.note(
             "compose \"\(context.composition)\" "
                 + TypingCandidates.autocorrectDecision(context).outcomeDescription
         )
         let strip = measured("candidates.strip") { TypingCandidates.strip(context) }
+        if keepingCurrentIfEmpty, strip.isEmpty { return }
         measured("publish") { publish(strip) }
     }
 

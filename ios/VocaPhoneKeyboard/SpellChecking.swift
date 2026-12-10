@@ -109,6 +109,52 @@ final class SystemSpellChecker: SpellChecking {
     }
 }
 
+/// What the shipped dictionaries say about the word being typed, worked out
+/// off the main thread in the few milliseconds after a keystroke.
+///
+/// The system checker is only asked once the hand pauses
+/// (``TypingEngine``), so at typing speed it never answers: a typo had no
+/// suggestion until a quarter of a second after its last letter, and a space
+/// typed sooner than that was never autocorrected at all. Writing check's
+/// dictionary and the word list are plain Swift values, so they can answer on
+/// another thread while the next finger is still in the air.
+struct LocalSpellingAnswer: Sendable, Equatable {
+    /// The word is in the dictionary or the word list: it stands.
+    var isKnown: Bool
+    /// What it may have been meant to be, best first.
+    var guesses: [String]
+    /// Whether the first guess is clearly the one: one edit away and well
+    /// ahead of the next (``WritingSpelling/Guess/sure``). Only then may a
+    /// space apply it before the system checker has had its say.
+    var isSure: Bool
+
+    /// The shortest word worth asking about; `WritingSpelling.suggest` has
+    /// nothing to say below it.
+    static let minimumLength = WritingSpelling.minLength
+
+    static func make(
+        for composition: String,
+        spelling: WritingSpelling,
+        wordList: TypingWordList
+    ) -> LocalSpellingAnswer {
+        // The dictionary reads ASCII only, and calls anything else right
+        // because it cannot say otherwise. That is not knowing the word: an
+        // accented one is the system checker's to judge.
+        let readable = WritingSpelling.ascii(composition) != nil
+        if wordList.contains(composition) || (readable && spelling.isKnown(composition)) {
+            return LocalSpellingAnswer(isKnown: true, guesses: [], isSure: false)
+        }
+        guard readable else { return LocalSpellingAnswer(isKnown: false, guesses: [], isSure: false) }
+        let lowered = composition.lowercased()
+        let guess = spelling.suggest(lowered)
+        var guesses = guess.map { [$0.word] } ?? []
+        for word in wordList.similarWords(to: lowered, limit: 2) where !guesses.contains(word) {
+            guesses.append(word)
+        }
+        return LocalSpellingAnswer(isKnown: false, guesses: guesses, isSure: guess?.sure ?? false)
+    }
+}
+
 /// A bounded most-recently-used cache.
 ///
 /// This is what makes a main-actor spell checker affordable: typing "hell"

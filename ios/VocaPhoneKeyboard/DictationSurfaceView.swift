@@ -384,10 +384,6 @@ final class DictationSurfaceState: ObservableObject {
         get { typing.onPaste }
         set { typing.onPaste = newValue }
     }
-    var candidatesAnimate: Bool {
-        get { typing.animatesChanges }
-        set { typing.animatesChanges = newValue }
-    }
     /// Whatever the trailing button means right now.
     var onPrimary: (() -> Void)?
     /// Push to talk: the trailing button held still for
@@ -710,13 +706,6 @@ final class TypingRowState: ObservableObject {
     /// Set while clipboard history is on: a button beside Paste opens it.
     var onOpenClipboard: (() -> Void)?
     var hapticsEnabled = true
-    /// Whether a change of words cross-fades. Off from the moment the keyboard
-    /// starts to appear until it is on screen: iOS hands over the field's
-    /// traits as it brings the keyboard in, after the first words were chosen
-    /// without them, and "the" rolling into "The" on every switch read as the
-    /// keyboard changing its mind. Changes before then just show.
-    var animatesChanges = false
-
     /// Choosing a suggestion is the one thing on this surface that buzzes: the
     /// word simply appears in somebody else's text field, with nothing else to
     /// confirm it. Through ``KeyboardHaptics`` so the engine is prepared and
@@ -987,7 +976,9 @@ struct DictationSurfaceView: View {
         // menu must not: that spring was interpolating the menu button into
         // the close control and stretching the toggle as it arrived.
         .animation(layoutAnimationEnabled ? surfaceSpring : nil, value: isWorking)
-        .animation(layoutAnimationEnabled ? surfaceSpring : nil, value: isSuggesting)
+        // Suggestions arriving or leaving do not animate: they are there
+        // with the letter that brought them.
+        .animation(nil, value: isSuggesting)
         .onChange(of: sessionIsOpen) { _, open in
             if open { state.present(nil) }
         }
@@ -2085,14 +2076,17 @@ struct DictationSurfaceView: View {
 @MainActor
 enum SurfaceStripMetrics {
     static let isPhone = UIDevice.current.userInterfaceIdiom != .pad
-    static let topInset: CGFloat = isPhone ? (KeyboardChrome.systemDrawsPanel ? 1 : 2) : 6
-    static let bottomInset: CGFloat = isPhone ? (KeyboardChrome.systemDrawsPanel ? 1 : 2) : 4
+    /// On iOS 26 the strip may be the very top of the keyboard, right under
+    /// an app's composer (``KeyboardChrome/systemDrawsPanel``), so the
+    /// controls keep their own air above them.
+    static let topInset: CGFloat = isPhone ? (KeyboardChrome.systemDrawsPanel ? 4 : 2) : 6
+    static let bottomInset: CGFloat = isPhone ? 2 : 4
     static let controlHeight: CGFloat = isPhone
         ? KeyboardChrome.phoneStripHeight - topInset - bottomInset
         : 44
     /// How far a strip control's touch reaches past its circle on each side,
-    /// so a 28 pt control still takes a 40 pt wide thumb. Sideways only in
-    /// effect: above and below are the system's band and the keys' gap.
+    /// so a 32 pt control still takes a 40 pt wide thumb. Sideways only in
+    /// effect: above and below are the strip's edge and the keys' gap.
     static let touchOutset: CGFloat = isPhone ? -max(0, (40 - controlHeight) / 2) : 0
 }
 
@@ -2160,12 +2154,10 @@ private struct CandidateRow: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(
-            state.animatesChanges && !UIAccessibility.isReduceMotionEnabled
-                ? .easeOut(duration: 0.12)
-                : nil,
-            value: state.candidates.map(\.identity)
-        )
+        // No cross-fade between one set of words and the next. The words
+        // change on every keystroke, and a fade on each made the row lag a
+        // tenth of a second behind the keys; the system's bar just swaps.
+        .animation(nil, value: state.candidates.map(\.identity))
     }
 
     /// Whether the candidates stand in equal cells rather than scroll.

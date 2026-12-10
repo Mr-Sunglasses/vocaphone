@@ -167,6 +167,10 @@ enum TypingCandidates {
         /// evidence must wait; rules that merely rank may proceed.
         var hasCheckerAnswer = false
         var isKnownToChecker = false
+        /// The guesses came from the shipped dictionaries alone and are not
+        /// clear enough to act on (``LocalSpellingAnswer``). They are offered;
+        /// a space does not apply one until the system checker has answered.
+        var guessesAreTentative = false
         /// Whether the word list contains it.
         var isInWordList = false
         /// Words the user restored after an autocorrect, for this document.
@@ -186,6 +190,14 @@ enum TypingCandidates {
 
         /// The emoji for the word being composed, when there is an obvious one.
         var emojiSuggestion: String?
+        /// The emoji for the word just finished, with the cursor one space
+        /// after it. Offered beside the predictions and added after the word,
+        /// as the system keyboard does: "pizza " then 🍕.
+        var precedingEmoji: String?
+        /// Words to offer after one the next-word table does not know:
+        /// ``TypingCandidates/commonFollowers`` on an English keyboard, and
+        /// nothing on any other, where they would be the wrong language.
+        var fallbackPredictions: [String] = []
 
         var suggestionsEnabled = true
         /// Where each system guess sits in the shipped frequency list, if the list
@@ -218,14 +230,23 @@ enum TypingCandidates {
             // A sum ending in "=" is the one thing worth saying before the
             // next word: it leads, and predictions fill what is left.
             let calculation = context.calculation.map { [TypingCandidate(text: $0, kind: .calculation)] } ?? []
+            // The emoji for the word just finished is the emoji chip's, not
+            // a prediction: it answers to its own switch.
+            let emoji = context.emojiEnabled
+                ? context.precedingEmoji.map { [TypingCandidate(text: $0, kind: .emoji)] } ?? []
+                : []
             guard context.predictionEnabled else {
-                return TypingStrip(candidates: calculation, autocorrection: nil)
+                return TypingStrip(candidates: calculation + emoji, autocorrection: nil)
             }
-            let predictions = deduplicated(context.predictions)
-                .filter { !isBlocked($0, context) }
-                .prefix(slotCount - calculation.count)
+            // What usually follows the word, then the words that follow
+            // almost anything: the table knows a few hundred words, and after
+            // every other one the strip was simply empty.
+            let fallback = context.precedingWord == nil ? [] : context.fallbackPredictions
+            let predictions = deduplicated(context.predictions + fallback)
+                .filter { !isBlocked($0, context) && $0.caseInsensitiveCompare(context.precedingWord ?? "") != .orderedSame }
+                .prefix(slotCount - calculation.count - emoji.count)
                 .map { TypingCandidate(text: $0, kind: .prediction) }
-            return TypingStrip(candidates: calculation + Array(predictions), autocorrection: nil)
+            return TypingStrip(candidates: calculation + Array(predictions) + emoji, autocorrection: nil)
         }
 
         let correction = autocorrection(context)
@@ -263,6 +284,10 @@ enum TypingCandidates {
             autocorrectionTarget: correction == nil ? nil : context.composition
         )
     }
+
+    /// The words that most often follow any word at all, for when the
+    /// next-word table has nothing for the one just typed.
+    static let commonFollowers = ["and", "to", "the"]
 
     /// The strip shown for as long as a just-applied autocorrect can still be
     /// taken back — the extension's stand-in for the system keyboard's revert
@@ -318,8 +343,13 @@ enum TypingCandidates {
         // Exact-prefix completions before corrections, from both sources: a
         // longer version of what is already typed is nearly always closer to
         // the user's intent than a different word.
-        ordered.append(contentsOf: context.systemCompletions)
+        //
+        // The list's first: it is in frequency order and it answers on the
+        // keystroke. The checker's come a pause later in no useful order, and
+        // ahead of the list they replaced the words already on the strip
+        // under the thumb. Behind it they only fill what is still empty.
         ordered.append(contentsOf: context.listCompletions)
+        ordered.append(contentsOf: context.systemCompletions)
         ordered.append(contentsOf: context.systemGuesses)
         return deduplicated(ordered).filter {
             $0.caseInsensitiveCompare(context.composition) != .orderedSame
@@ -505,6 +535,10 @@ enum TypingCandidates {
         {
             return .apply(split)
         }
+
+        // The shipped dictionaries' own guess, when it is not clearly the
+        // word meant: shown, and left for the system checker to settle.
+        guard !context.guessesAreTentative else { return .refused("waiting for the checker") }
 
         let guesses = context.systemGuesses
             .filter { $0.caseInsensitiveCompare(typed) != .orderedSame }

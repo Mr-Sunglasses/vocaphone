@@ -91,7 +91,7 @@ struct TypingStripPresentationTests {
             metrics: metrics
         )
         strip.frame = CGRect(x: 0, y: 0, width: width, height: metrics.chipHeight)
-        strip.apply(candidates, animated: false)
+        strip.apply(candidates)
         strip.layoutIfNeeded()
         return strip
     }
@@ -123,7 +123,7 @@ struct TypingStripPresentationTests {
     @Test func identicalCandidatesDoNotRebuildChips() {
         let strip = Self.makeStrip(Self.candidates)
         let before = Self.buttons(in: strip)
-        for _ in 0..<20 { strip.apply(Self.candidates, animated: false) }
+        for _ in 0..<20 { strip.apply(Self.candidates) }
         strip.layoutIfNeeded()
         let after = Self.buttons(in: strip)
         #expect(after.count == before.count)
