@@ -88,6 +88,27 @@ struct ShortcutDictationTests {
         )
     }
 
+    /// The app clears the standby marker when it claims a request, so while
+    /// the microphone warms standby reads as gone. A press then is a change of
+    /// mind about a start in progress, not a dismissed prompt to replace.
+    @Test func claimedPendingShortcutIsCancelledEvenWithoutStandby() throws {
+        var pending = try record([.launchingApp])
+        pending.claimedAt = now
+        #expect(
+            ShortcutDictation.toggleAction(recent: [pending], standbyReady: false, now: now)
+                == .cancelPending(pending)
+        )
+    }
+
+    @Test func claimIsTheAppTakingTheRequestOn() throws {
+        var pending = try record([.launchingApp])
+        #expect(!ShortcutDictation.isClaimed(pending))
+        pending.claimedAt = now
+        #expect(ShortcutDictation.isClaimed(pending))
+        #expect(ShortcutDictation.isClaimed(try record([.launchingApp, .recording])))
+        #expect(ShortcutDictation.isClaimed(try record([.launchingApp, .canceled])))
+    }
+
     @Test func keyboardHandoffInFlightIsBusy() throws {
         let pending = try record([.launchingApp], origin: "doc-1")
         #expect(

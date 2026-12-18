@@ -66,10 +66,21 @@ enum ShortcutDictation {
             return live.capturedInKeyboard == true ? .busy(live.state) : .finish(live)
         case .launchingApp, .awaitingReturn:
             guard live.isFromShortcut else { return .busy(live.state) }
-            return standbyReady ? .cancelPending(live) : .replacePending(live)
+            // Claimed means the app is starting it: the standby marker is
+            // cleared at the claim, so standby reads as gone for exactly the
+            // seconds the microphone is warming. That is a start in progress,
+            // not a prompt someone dismissed.
+            return standbyReady || live.claimedAt != nil ? .cancelPending(live) : .replacePending(live)
         default:
             return .busy(live.state)
         }
+    }
+
+    /// Whether the containing app has taken a request on, or it has moved on
+    /// (recording, cancelled, failed). An unclaimed request is one nothing in
+    /// the background is going to start.
+    static func isClaimed(_ record: SessionRecord) -> Bool {
+        record.state != .launchingApp || record.claimedAt != nil
     }
 
     /// The session a Cancel press throws away, if any: a recording or a

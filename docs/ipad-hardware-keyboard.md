@@ -40,9 +40,16 @@ key combination ─▶ Full Keyboard Access ─▶ Shortcut ─▶ ToggleDictati
 - **The second press** moves the recording to `finalizing`, as Finish does
   from the Live Activity, and the usual pipeline runs: on device, Apple speech
   or the user's gateway.
+- **Claim check:** the intent waits up to 3 s for the app to claim the request
+  (`claimedAt`, written before the microphone warms). Standby can end between
+  the check and the claim, for example when its lease runs out or a call takes
+  the audio. An unclaimed request is then cancelled, and the press falls back
+  to the foreground path below instead of reporting success.
 - **No standby:** nothing may start recording in the background, so the intent
   throws `needsToContinueInForegroundError`. Shortcuts asks to continue in
-  vocaphone, and vocaphone opens and records through the `dictate` deep link.
+  vocaphone. The request is saved only once the user accepts, so a dismissed
+  prompt leaves nothing that a later launch of vocaphone would start. vocaphone
+  then opens and records through the `dictate` deep link.
 - The rules for each press are in `ShortcutDictation.toggleAction`, which is
   covered by `ShortcutDictationTests`. A press never takes over a session
   something else owns. A dictation that is still transcribing, a keyboard

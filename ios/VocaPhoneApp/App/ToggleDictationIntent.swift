@@ -54,25 +54,67 @@ struct ToggleDictationIntent: AppIntent, ForegroundContinuableIntent {
 
     @MainActor
     private func start(in store: SharedStore, standbyReady: Bool) async throws {
-        let record = try ShortcutDictation.makeRequest(
-            language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue,
-            style: KeyboardPreferences.writingStyle.rawValue
-        )
-        try store.save(record)
-        DiagnosticLog.record(.shortcutDictationRequested)
-        guard !standbyReady else { return }
-        // Nothing may record in the background without a standing-by session,
-        // so the request waits for vocaphone. The deep link starts it even
-        // when vocaphone was already on screen, where no activation would.
-        let id = record.sessionID
+        if standbyReady {
+            let record = try makeRequest()
+            try store.save(record)
+            DiagnosticLog.record(.shortcutDictationRequested)
+            // Standby can end between the check above and the claim: a lease
+            // running out, a call taking the audio session. Then nothing
+            // starts the request, and a press that reported success would
+            // have recorded nothing. The claim is written before anything
+            // slow, so a short wait tells the two apart.
+            if await waitForClaim(of: record.sessionID, in: store) { return }
+            // Retired, so no later activation of vocaphone starts it behind the
+            // user's back; the foreground request below replaces it.
+            if var stranded = try? store.load(record.sessionID),
+               !ShortcutDictation.isClaimed(stranded)
+            {
+                try? stranded.transition(to: .canceled)
+                try? store.save(stranded)
+            }
+        }
+        try continueInVocaPhone()
+    }
+
+    /// Nothing may record in the background without a standing-by session, so
+    /// the request is made only once the user accepts opening vocaphone. One
+    /// saved before the prompt would survive a dismissed prompt, and the next
+    /// time vocaphone opened it would start recording. The deep link starts
+    /// it even when vocaphone was already on screen, where no activation would.
+    @MainActor
+    private func continueInVocaPhone() throws -> Never {
+        let language = KeyboardPreferences.effectiveTranscriptionLanguage.rawValue
+        let style = KeyboardPreferences.writingStyle.rawValue
         throw needsToContinueInForegroundError(
             "Quick Dictation isn't ready, so vocaphone needs to open to record."
         ) {
-            guard let url = URL(
-                string: "\(AppConfiguration.urlScheme)://dictate?session=\(id.uuidString)"
-            ) else { return }
+            guard let record = try? ShortcutDictation.makeRequest(language: language, style: style),
+                  (try? SharedStore.shared.save(record)) != nil,
+                  let url = URL(
+                      string: "\(AppConfiguration.urlScheme)://dictate?session=\(record.sessionID.uuidString)"
+                  )
+            else { return }
+            DiagnosticLog.record(.shortcutDictationRequested)
             UIApplication.shared.open(url)
         }
+    }
+
+    private func makeRequest() throws -> SessionRecord {
+        try ShortcutDictation.makeRequest(
+            language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue,
+            style: KeyboardPreferences.writingStyle.rawValue
+        )
+    }
+
+    /// The app claims a request within a Darwin round trip; the watcher's
+    /// two-second poll is the fallback if that signal is dropped.
+    private func waitForClaim(of id: UUID, in store: SharedStore) async -> Bool {
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            if let record = try? store.load(id), ShortcutDictation.isClaimed(record) { return true }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
     }
 
     private func finish(_ record: SessionRecord, in store: SharedStore) throws {
