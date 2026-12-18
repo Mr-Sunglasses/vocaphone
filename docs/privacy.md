@@ -554,6 +554,13 @@ The iOS keyboard completes, corrects and predicts entirely on the device.
   where each letter's tap landed inside its key (an offset from the key's
   centre) to rank corrections. It is held in memory for the current word only
   and is never stored or logged.
+- **Shortcuts and hardware-key dictations (iOS).** A dictation started from
+  Shortcuts, Siri, the Action button or a key combination bound with Full
+  Keyboard Access (Toggle dictation) is copied to the clipboard when its
+  transcript is ready, so it can be pasted into any app. The copy is local only
+  (never Universal Clipboard) and can be turned off in Settings › Hardware
+  keyboard › Copy the transcript. vocaphone never learns which keys were
+  pressed, only that its intent ran. See [iPad hardware keyboard](ipad-hardware-keyboard.md).
 - **Clipboard.** The keyboard never reads the clipboard to decide anything. In
   an empty field it checks only whether the clipboard changed recently
   (`UIPasteboard.changeCount`) and whether it holds text, and then offers the

@@ -638,6 +638,7 @@ struct TypingLayout: Identifiable, Hashable, Sendable {
 
 enum KeyboardPreferences {
     static let autoInsertKey = "autoInsertTranscripts"
+    static let copyShortcutTranscriptsKey = "copyShortcutTranscripts"
     static let keyboardHeightKey = "keyboardHeight"
     static let typingSuggestionsKey = "typingSuggestionsEnabled"
     static let autocorrectKey = "autocorrectEnabled"
@@ -764,6 +765,20 @@ enum KeyboardPreferences {
     nonisolated(unsafe) static let defaults = UserDefaults(
         suiteName: AppConfiguration.appGroupIdentifier
     )
+
+    /// A dictation from Shortcuts, Siri, the Action button or a hardware-key
+    /// combination is copied to this device's clipboard when it is ready, so
+    /// ⌘V or Paste puts it in any app. Local only: never Universal Clipboard.
+    static var copyShortcutTranscripts: Bool {
+        get {
+            guard let defaults else { return true }
+            guard defaults.object(forKey: copyShortcutTranscriptsKey) != nil else { return true }
+            return defaults.bool(forKey: copyShortcutTranscriptsKey)
+        }
+        set {
+            defaults?.set(newValue, forKey: copyShortcutTranscriptsKey)
+        }
+    }
 
     static var autoInsertTranscripts: Bool {
         get {

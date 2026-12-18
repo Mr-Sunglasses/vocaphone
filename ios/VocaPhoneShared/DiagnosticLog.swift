@@ -72,6 +72,9 @@ enum DiagnosticEvent: String, Codable, Sendable {
     /// non-speech was left out. The number every speed change is judged by.
     case localTranscriptionTimed
     case stopQuickDictationRequested
+    /// Toggle dictation asked for a recording from Shortcuts, Siri or a
+    /// hardware-key combination, outside any text field.
+    case shortcutDictationRequested
     case audioInterruptionBegan
     case audioInterruptionEnded
     case audioMediaServicesReset

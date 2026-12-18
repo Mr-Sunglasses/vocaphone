@@ -31,14 +31,12 @@ struct StartDictationIntent: AppIntent {
         // goes nowhere, so the keyboard ignores it, no Live Activity starts and
         // the result reads "Your gateway is working end to end". A dictation
         // from the Action button is meant for the next field the user opens.
-        var record = SessionRecord(
-            sourceDocumentID: SessionOrigin.shortcut,
+        if let record = try? ShortcutDictation.makeRequest(
             language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue,
             style: KeyboardPreferences.writingStyle.rawValue
-        )
-        record.startedInContainingApp = true
-        try? record.transition(to: .launchingApp)
-        _ = try? SharedStore.shared.save(record)
+        ) {
+            _ = try? SharedStore.shared.save(record)
+        }
         VocaPhoneDarwinCenter.post(.sessionChanged)
         return .result()
     }
@@ -55,6 +53,24 @@ struct VocaPhoneShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Start dictation",
             systemImageName: "mic.fill"
+        )
+        // The one a Full Keyboard Access command runs on iPad: press to start,
+        // press again to finish.
+        AppShortcut(
+            intent: ToggleDictationIntent(),
+            phrases: [
+                "Toggle dictation in \(.applicationName)",
+            ],
+            shortTitle: "Toggle dictation",
+            systemImageName: "mic.badge.plus"
+        )
+        AppShortcut(
+            intent: CancelDictationIntent(),
+            phrases: [
+                "Cancel dictation in \(.applicationName)",
+            ],
+            shortTitle: "Cancel dictation",
+            systemImageName: "mic.slash"
         )
     }
 }

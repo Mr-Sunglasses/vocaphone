@@ -59,6 +59,12 @@ struct SettingsView: View {
                     detail: voiceModelDetail,
                     symbol: "waveform"
                 ) { TranscriptionSettingsView() }
+
+                destination(
+                    "Hardware keyboard",
+                    detail: nil,
+                    symbol: "command"
+                ) { HardwareKeyboardSettingsView() }
             }
 
             Section("Your content") {
