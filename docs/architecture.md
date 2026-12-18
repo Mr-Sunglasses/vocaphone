@@ -514,6 +514,17 @@ deleted there too. The keyboard does not recycle its process while it is
 recording or sending, and a keyboard hidden while its microphone is still
 starting stops it rather than record off screen.
 
+## Shortcuts and hardware-key dictation (iOS)
+
+`ToggleDictationIntent` and `CancelDictationIntent` run without opening the
+app. A press writes a `shortcut`-origin session record. While Quick Dictation
+stands by, the containing app claims the record from the store's Darwin
+signal, just as it claims the keyboard's Dictate. Without standby the intent
+continues in the foreground through the `dictate` deep link. A finished
+transcript is also copied to the clipboard (local only). On iPad a user binds
+the intent to a key combination with Full Keyboard Access. Details, limits and
+what is still unverified are in [ipad-hardware-keyboard.md](ipad-hardware-keyboard.md).
+
 ## Shared audio files
 
 An audio file shared to the app takes the dictation path from the WAV onwards.

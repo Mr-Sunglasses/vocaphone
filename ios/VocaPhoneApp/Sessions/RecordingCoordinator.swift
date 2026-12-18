@@ -2,6 +2,7 @@ import Foundation
 import os
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 @MainActor
 @Observable
@@ -1788,8 +1789,8 @@ final class RecordingCoordinator {
                     forKey: GatewayStatusPreferences.healthMessageKey
                 )
                 try? FileManager.default.removeItem(at: output)
-                markTranscriptDelivered(for: record)
-                liveActivity.end(status: "Transcript ready")
+                let readyStatus = markTranscriptDelivered(for: record)
+                liveActivity.end(status: readyStatus)
                 return
             }
 
@@ -1891,8 +1892,8 @@ final class RecordingCoordinator {
                 forKey: GatewayStatusPreferences.healthMessageKey
             )
             try? FileManager.default.removeItem(at: output)
-            markTranscriptDelivered(for: record)
-            liveActivity.end(status: "Transcript ready")
+            let readyStatus = markTranscriptDelivered(for: record)
+            liveActivity.end(status: readyStatus)
         } catch {
             if Task.isCancelled || error is CancellationError {
                 return
@@ -2158,9 +2159,13 @@ final class RecordingCoordinator {
             activeRecord = record
             DiagnosticLog.record(.transcriptReady)
             try? FileManager.default.removeItem(at: audioURL)
-            markTranscriptDelivered(for: record)
-            liveActivity.end(status: "Transcript ready")
-            message = "Transcribed privately on this iPhone."
+            let readyStatus = markTranscriptDelivered(for: record)
+            liveActivity.end(status: readyStatus)
+            // A copied transcript's message says where it went, which matters
+            // more than where it was made.
+            if readyStatus != Self.copiedStatus {
+                message = "Transcribed privately on this iPhone."
+            }
         } catch {
             if Task.isCancelled || error is CancellationError { return }
             if case LocalModelManagerError.emptyTranscript = error {
@@ -2278,7 +2283,8 @@ final class RecordingCoordinator {
     /// The first transcript to come back is the only proof that recording,
     /// upload and transcription work together, so guided setup stops asking for
     /// a trial run once one has arrived.
-    private func markTranscriptDelivered(for record: SessionRecord) {
+    /// - Returns: what the Live Activity says as it ends.
+    private func markTranscriptDelivered(for record: SessionRecord) -> String {
         KeyboardPreferences.hasCompletedFirstDictation = true
         // Both the gateway route and the on-device route converge here, which is
         // why the outcome is reported from this method rather than twice.
@@ -2289,11 +2295,39 @@ final class RecordingCoordinator {
             quality: claimedQuality
         )
         refreshSetupStatus()
+        let copied = copyShortcutTranscriptIfWanted(record)
         message = record.sourceDocumentID == "in-app-test"
             ? "Transcript ready. Your gateway is working end to end."
+            : copied
+            ? "Transcript copied. Paste it anywhere, or tap Insert on the vocaphone keyboard."
             : record.isFromShortcut
             ? "Transcript ready. Open a text field and tap Insert on the vocaphone keyboard."
             : "Transcript ready. Return to the keyboard to insert it."
+        return copied ? Self.copiedStatus : "Transcript ready"
+    }
+
+    private static let copiedStatus = "Copied. Paste to insert"
+
+    /// A dictation from outside any field (Shortcuts, Siri, the Action button,
+    /// a hardware-key combination on iPad) has no field waiting for it, and
+    /// with a hardware keyboard attached the vocaphone keyboard may never be on
+    /// screen to offer Insert. The clipboard is the one place every app can
+    /// take it from. Writing it needs no permission and works from the
+    /// background; only reading is guarded.
+    ///
+    /// Local only, so Universal Clipboard never carries a transcript to
+    /// another device. The record keeps it for Insert as before.
+    private func copyShortcutTranscriptIfWanted(_ record: SessionRecord) -> Bool {
+        guard record.isFromShortcut,
+              KeyboardPreferences.copyShortcutTranscripts,
+              let transcript = record.transcript,
+              !transcript.isEmpty
+        else { return false }
+        UIPasteboard.general.setItems(
+            [[UTType.utf8PlainText.identifier: transcript]],
+            options: [.localOnly: true]
+        )
+        return true
     }
 
     /// The recording read by Apple's speech recognition, its model downloaded

@@ -400,6 +400,7 @@ enum BackupSettings {
     /// Settings only iOS has. Android ignores them, as iOS ignores `android.` names.
     fileprivate static let iOSOnly: [Entry] = [
         bool("ios.autoInsertTranscripts", Keys.autoInsertKey, true),
+        bool("ios.copyShortcutTranscripts", Keys.copyShortcutTranscriptsKey, true),
         bool("ios.quickDictation", Keys.quickDictationKey, true),
         choice("ios.quickDictationDuration", Keys.quickDictationDurationKey, QuickDictationDuration.tenMinutes),
         bool("ios.liveWords", Keys.liveWordsKey, Fallback.liveWords),
