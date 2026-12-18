@@ -70,7 +70,7 @@ struct ToggleDictationIntent: AppIntent, ForegroundContinuableIntent {
                !ShortcutDictation.isClaimed(stranded)
             {
                 try? stranded.transition(to: .canceled)
-                try? store.save(stranded)
+                _ = try? store.save(stranded)
             }
         }
         try continueInVocaPhone()
