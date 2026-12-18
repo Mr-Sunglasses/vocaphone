@@ -41,7 +41,16 @@ struct ToggleDictationIntent: AppIntent, ForegroundContinuableIntent {
             try cancel(record, in: store)
             return .result()
         case let .replacePending(record):
-            try? cancel(record, in: store)
+            // Claimed in the meantime: the app is starting it after all, and a
+            // press while a start is under way means stop, as `cancelPending`.
+            guard retireUnclaimed(record.sessionID, in: store) else {
+                if let latest = try? store.load(record.sessionID),
+                   [.launchingApp, .awaitingReturn].contains(latest.state)
+                {
+                    try cancel(latest, in: store)
+                }
+                return .result()
+            }
             try await start(in: store, standbyReady: standbyReady)
             return .result()
         case .start:
@@ -64,14 +73,12 @@ struct ToggleDictationIntent: AppIntent, ForegroundContinuableIntent {
             // have recorded nothing. The claim is written before anything
             // slow, so a short wait tells the two apart.
             if await waitForClaim(of: record.sessionID, in: store) { return }
-            // Retired, so no later activation of vocaphone starts it behind the
-            // user's back; the foreground request below replaces it.
-            if var stranded = try? store.load(record.sessionID),
-               !ShortcutDictation.isClaimed(stranded)
-            {
-                try? stranded.transition(to: .canceled)
-                _ = try? store.save(stranded)
-            }
+            // Retired with a compare-and-swap, so a claim landing in the same
+            // instant wins: offering a second request beside a recording that
+            // did start would make its start fail and discard the first.
+            // Retired at all, so no later activation of vocaphone starts it
+            // behind the user's back.
+            guard retireUnclaimed(record.sessionID, in: store) else { return }
         }
         try continueInVocaPhone()
     }
@@ -104,6 +111,24 @@ struct ToggleDictationIntent: AppIntent, ForegroundContinuableIntent {
             language: KeyboardPreferences.effectiveTranscriptionLanguage.rawValue,
             style: KeyboardPreferences.writingStyle.rawValue
         )
+    }
+
+    /// - Returns: true when the request was cancelled unclaimed (or is gone),
+    ///   so a replacement is safe; false when the app claimed it after all.
+    private func retireUnclaimed(_ id: UUID, in store: SharedStore) -> Bool {
+        for _ in 0..<3 {
+            guard var latest = try? store.load(id) else { return true }
+            if ShortcutDictation.isClaimed(latest) { return false }
+            let revision = latest.revision
+            guard (try? latest.transition(to: .canceled)) != nil else { return false }
+            do {
+                try store.save(latest, expectingRevision: revision)
+                return true
+            } catch {
+                continue
+            }
+        }
+        return false
     }
 
     /// The app claims a request within a Darwin round trip; the watcher's
