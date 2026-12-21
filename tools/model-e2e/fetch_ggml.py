@@ -28,27 +28,38 @@ CATALOG = (
 )
 
 
-def pins(source: str) -> tuple[str, dict[str, tuple[int, str]]]:
-    """The base URL every model shares, and each model's (size, sha256)."""
+def pins(source: str) -> tuple[str, dict[str, tuple[str, int, str]]]:
+    """The base URL most models share, and each model's (url, size, sha256).
+
+    A row may name its own `repository`, `revision` and `fileName` (TheWhisper
+    is a community GGML build, not in `ggerganov/whisper.cpp`); the rest share
+    `WHISPER_REPOSITORY` at `WHISPER_REVISION` as `ggml-<id>.bin`.
+    """
     repository = re.search(r'WHISPER_REPOSITORY = "([^"]+)"', source).group(1)
     revision = re.search(r'WHISPER_REVISION = "([^"]+)"', source).group(1)
-    models = {
-        match.group(1): (int(match.group(2).replace("_", "")), match.group(3))
-        for match in re.finditer(
-            r'model\(\s*"([^"]+)",\s*"[^"]*",\s*([\d_]+)L,\s*"([0-9a-f]{64})"', source
+    base = f"https://huggingface.co/{repository}/resolve/{revision}/"
+    models = {}
+    for match in re.finditer(
+        r'model\(\s*"([^"]+)",\s*"[^"]*",\s*([\d_]+)L,\s*"([0-9a-f]{64})"([^)]*)\)', source
+    ):
+        model_id, size, digest, rest = match.groups()
+        named = dict(re.findall(r'(repository|revision|fileName) = "([^"]+)"', rest))
+        url = (
+            f"https://huggingface.co/{named.get('repository', repository)}"
+            f"/resolve/{named.get('revision', revision)}/"
+            f"{named.get('fileName', f'ggml-{model_id}.bin')}"
         )
-    }
-    return f"https://huggingface.co/{repository}/resolve/{revision}/", models
+        models[model_id] = (url, int(size.replace("_", "")), digest)
+    return base, models
 
 
 def plan(model_id: str, out: Path, catalog: Path = CATALOG) -> list[tuple[str, Path, int, str]]:
     """The one file a model needs, as (url, destination, size, sha256)."""
-    base, models = pins(catalog.read_text())
+    _, models = pins(catalog.read_text())
     if model_id not in models:
         sys.exit(f"{model_id} is not a pinned whisper.cpp model in {catalog.name}")
-    size, digest = models[model_id]
-    name = f"ggml-{model_id}.bin"
-    return [(base + name, out / name, size, digest)]
+    url, size, digest = models[model_id]
+    return [(url, out / url.rsplit("/", 1)[1], size, digest)]
 
 
 def all_plans(out: Path) -> list[tuple[str, Path, int, str]]:

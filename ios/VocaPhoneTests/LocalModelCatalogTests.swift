@@ -58,7 +58,7 @@ struct LocalModelCatalogTests {
 
     @Test func sherpaModelsAreAvailableAlongsideWhisperKit() {
         let sherpa = LocalModelCatalog.all.filter { $0.engine == .sherpaOnnx }
-        #expect(sherpa.count == 13)
+        #expect(sherpa.count == 14)
         #expect(sherpa.allSatisfy { $0.repository != nil && $0.revision != nil })
         #expect(sherpa.allSatisfy { $0.sherpaFamily != nil })
     }
@@ -413,17 +413,17 @@ struct LocalModelCatalogTests {
         #expect(!picks.isEmpty)
     }
 
-    /// Qwen3-ASR is offered, but Whisper large-v3 beats it on every
-    /// multilingual set Qwen publishes, so it leads nowhere.
-    @Test func qwen3IsOfferedButNeverRankedFirst() {
-        let qwen = LocalModelCatalog.descriptor(for: "qwen3-asr-0.6b")
+    /// Rumble-2-Flash, a Qwen3-ASR fine-tune, is offered, but Whisper large-v3
+    /// beats Qwen3-ASR on every multilingual set Qwen publishes, so it leads nowhere.
+    @Test func rumbleIsOfferedButNeverRankedFirst() {
+        let qwen = LocalModelCatalog.descriptor(for: "rumble-2-flash")
         #expect(qwen?.sherpaFamily == .qwen3Asr)
         #expect(qwen?.detectsLanguageAutomatically == true)
         #expect(qwen?.languageCodes.isSubset(of: LocalModelLanguages.picker) == true)
         for language in TranscriptionLanguage.allCases where language != .automatic {
-            #expect(LocalModelCatalog.accuracyRanking(for: language.rawValue).first != "qwen3-asr-0.6b")
+            #expect(LocalModelCatalog.accuracyRanking(for: language.rawValue).first != "rumble-2-flash")
             let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 8, languages: [language.rawValue])
-            #expect(choices.first?.model.id != "qwen3-asr-0.6b", "\(language.rawValue)")
+            #expect(choices.first?.model.id != "rumble-2-flash", "\(language.rawValue)")
         }
     }
 
@@ -435,7 +435,9 @@ struct LocalModelCatalogTests {
         #expect(maker("parakeet-tdt-ctc-110m-en") == .nvidia)
         #expect(maker("zipformer-vi") == .nextGenKaldi)
         #expect(maker("sense-voice") == .alibaba)
-        #expect(maker("qwen3-asr-0.6b") == .alibaba)
+        #expect(maker("rumble-2-flash") == .reson8)
+        #expect(maker("kanaria-ja") == .parakeetInc)
+        #expect(maker("haas-ja-v1.5") == .thirdIntelligence)
         #expect(maker("giga-am-v4-ru") == .sber)
     }
 

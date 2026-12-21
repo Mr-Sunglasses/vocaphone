@@ -59,6 +59,12 @@ data class ModelPlainLanguage(
                     "Slow, and a large download.",
                 accuracy = 4, speed = 1,
             ),
+            "thewhisper-large-v3-turbo-q8_0" to ModelPlainLanguage(
+                "Best · most languages, retrained",
+                "Whisper Turbo retrained by TheStage AI for fewer mistakes, " +
+                    "especially in English and Hindi. Slow, and a large download.",
+                accuracy = 4, speed = 1,
+            ),
             "omnilingual-300m-ctc" to ModelPlainLanguage(
                 "Hundreds of languages",
                 "Understands far more languages than anything else here, including rare ones. " +
@@ -87,9 +93,9 @@ data class ModelPlainLanguage(
                 "Mandarin, Cantonese, Japanese, Korean and English in one fast model.",
                 accuracy = 3, speed = 4,
             ),
-            "qwen3-asr-0.6b" to ModelPlainLanguage(
-                "30 languages and Chinese dialects",
-                "One model for 30 languages and many Chinese dialects, and tells them apart " +
+            "rumble-2-flash" to ModelPlainLanguage(
+                "45 languages and Chinese dialects",
+                "One model for 45 languages, Chinese dialects included, and tells them apart " +
                     "by itself. Slower, and a large download.",
                 accuracy = 3, speed = 1,
             ),
@@ -114,9 +120,14 @@ data class ModelPlainLanguage(
                     "Writes no punctuation. A large download.",
                 accuracy = 4, speed = 3,
             ),
-            "parakeet-tdt-ctc-ja" to ModelPlainLanguage(
+            "kanaria-ja" to ModelPlainLanguage(
+                "Japanese",
+                "Made for Japanese: accurate and fast, in a mid-sized download.",
+                accuracy = 4, speed = 4,
+            ),
+            "haas-ja-v1.5" to ModelPlainLanguage(
                 "Most accurate Japanese",
-                "Made for Japanese. A large download.",
+                "Made for Japanese, with the best punctuation. A large download.",
                 accuracy = 4, speed = 3,
             ),
             "zipformer-ko" to ModelPlainLanguage(

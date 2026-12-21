@@ -165,7 +165,7 @@ struct ContextTermsTests {
     }
 
     @Test func qwen3TakesContextTermsWithoutAListOfTheUsers() throws {
-        let qwen = try #require(LocalModelCatalog.descriptor(for: "qwen3-asr-0.6b"))
+        let qwen = try #require(LocalModelCatalog.descriptor(for: "rumble-2-flash"))
         let hotwords = RecognitionHints.sherpaHotwords(
             for: qwen, vocabulary: [], replacementTargets: [], contextTerms: ["GitHub", "Namrata"]
         )

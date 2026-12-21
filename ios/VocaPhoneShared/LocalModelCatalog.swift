@@ -386,12 +386,13 @@ enum LocalModelLanguages {
 
     static let senseVoice: Set<String> = ["zh", "en", "ja", "ko", "yue"]
 
-    /// Qwen3-ASR's 30 languages, less Macedonian, which the picker does not
-    /// offer. Filipino is the picker's `tl`.
-    static let qwen3: Set<String> = [
+    /// Rumble-2-Flash's 45 languages, less the seven the picker does not offer.
+    /// Filipino is the picker's `tl` and Norwegian Bokmål its `no`. Every one of
+    /// Qwen3-ASR's languages, which it replaced, is here.
+    static let rumble: Set<String> = [
         "zh", "en", "yue", "ar", "de", "fr", "es", "pt", "id", "it", "ko", "ru", "th",
         "vi", "ja", "tr", "hi", "ms", "nl", "sv", "da", "fi", "pl", "cs", "tl", "fa",
-        "el", "hu", "ro"
+        "el", "hu", "ro", "bn", "ca", "hr", "lt", "lv", "mt", "no", "sr", "uk"
     ]
 
     /// Cantonese is the one language OpenAI added after Whisper v2.
@@ -442,6 +443,24 @@ enum LocalModelCatalog {
             engine: .whisperKit,
             tokenizerRepository: "openai/whisper-large-v3",
             sizeBytes: 626718238,
+            minimumRamGB: 4,
+            languages: "100 languages",
+            englishOnly: false
+        ),
+        // TheStage AI's TheWhisper: Whisper Large v3 Turbo fine-tuned
+        // (CC-BY-4.0), with the same architecture and tokenizer, so the same
+        // tokenizer pins and about the same memory as the build above. Its card
+        // reports Open ASR English 5.65 against 8.75 for stock Turbo, and FLEURS
+        // Hindi 8.69 against 40.79. The Core ML build is a community conversion
+        // with Argmax's whisperkittools (6-bit encoder, 8-bit decoder),
+        // `enconvo/thewhisper-large-v3-turbo-coreml`, pinned by revision. A row
+        // beside stock Turbo, not a replacement, until it is measured here.
+        .init(
+            id: "thestage_thewhisper-large-v3-turbo",
+            displayName: "TheWhisper Large v3 Turbo",
+            engine: .whisperKit,
+            tokenizerRepository: "openai/whisper-large-v3",
+            sizeBytes: 660892914,
             minimumRamGB: 4,
             languages: "100 languages",
             englishOnly: false
@@ -625,13 +644,40 @@ enum LocalModelCatalog {
             languageCodesOverride: ["ru"]
         ),
         .init(
-            id: "parakeet-tdt-ctc-ja",
-            displayName: "Parakeet TDT CTC Japanese",
+            id: "kanaria-ja",
+            displayName: "Kanaria Japanese",
             engine: .sherpaOnnx,
-            repository: "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
-            revision: "bef18eb066808c90bd0f5df5be685767b0732de8",
-            sherpaFamily: .nemoCtc,
-            sizeBytes: 655_571_161,
+            // Parakeet Inc's Kanaria v1.0 (Apache-2.0): a 262M RNN-T fine-tuned
+            // from ReazonSpeech k2 v2, in place of the Parakeet TDT-CTC Japanese
+            // model, which retired onto it. Its card scores the five
+            // asr-ja-bench sets at 6.19 strict CER against Parakeet's 7.23, at a
+            // CPU RTF of 0.016 against 0.028 through sherpa-onnx, in under half
+            // the download. The decoder carries sherpa-onnx's `context_size` and
+            // `vocab_size` metadata, so it loads as a Zipformer-style
+            // transducer. Not measured here yet; see docs/local-model-review.md.
+            repository: "Parakeet-Inc/kanaria",
+            revision: "3aa46a13011f357e7acb029e1ab0b4fa0986036a",
+            sherpaFamily: .zipformerTransducer,
+            sizeBytes: 287_007_395,
+            minimumRamGB: 3,
+            languages: "Japanese",
+            englishOnly: false,
+            languageCodesOverride: ["ja"]
+        ),
+        .init(
+            id: "haas-ja-v1.5",
+            displayName: "Haas Japanese v1.5",
+            engine: .sherpaOnnx,
+            // Third Intelligence's Haas-ja v1.5 (Apache-2.0), a NeMo TDT model:
+            // the most accurate Japanese here by its card -- asr-ja-bench strict
+            // CER 5.11, against 6.19 for Kanaria and 7.23 for the retired
+            // Parakeet -- with much better punctuation. The int8 export is a
+            // community one (int8 encoder, full-precision decoder and joiner),
+            // pinned by revision like every other row. Not measured here yet.
+            repository: "sakurasui/Haas-ja-v1.5-sherpa-onnx-int8",
+            revision: "a37a9abef13de1d96eaf3723f791f4c03701cb9c",
+            sherpaFamily: .nemoTransducer,
+            sizeBytes: 907_729_583,
             minimumRamGB: 4,
             languages: "Japanese",
             englishOnly: false,
@@ -662,25 +708,24 @@ enum LocalModelCatalog {
             languageCodesOverride: ["hi"]
         ),
         .init(
-            id: "qwen3-asr-0.6b",
-            displayName: "Qwen3-ASR 0.6B",
+            id: "rumble-2-flash",
+            displayName: "Rumble-2-Flash",
             engine: .sherpaOnnx,
-            // Offered, but not ranked first for any language: Qwen's own table
-            // puts this 0.6B build behind Whisper large-v3 on every
-            // multilingual set (Fleurs hi/id/ms/th/tr/vi… 10.37 against 6.85
-            // WER), and with no language field in its config it can mistake
-            // a short Thai phrase for Vietnamese. Its strength is Chinese,
-            // including the dialects, and a single model for 30 languages.
-            // About 2.2 GB peak RSS on macOS arm64, hence 6 GB.
-            // See docs/local-model-review.md.
-            repository: "csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
-            revision: "68818b2313fe77bd06f6a7c5068ff3ef59d02b8a",
+            // Reson8's Rumble-2-Flash (Apache-2.0): Qwen3-ASR 0.6B fine-tuned for
+            // 45 languages, in place of Qwen3-ASR 0.6B, which retired onto it.
+            // Same family and hotwords path; every language Qwen3 covered; an
+            // int8 decoder of 426 MB against 756 MB; Open ASR English 6.60
+            // against 7.07 on its card. Needs sherpa-onnx 2.0.4 (#4395) for its
+            // control tokens. Not ranked first for any language, as Qwen3 was
+            // not. Not measured here yet; see docs/local-model-review.md.
+            repository: "csukuangfj/sherpa-onnx-rumble-2-flash-int8-2026-12-04",
+            revision: "aab9cec2de7fd216fe9e1ff3320b3ad6456cf345",
             sherpaFamily: .qwen3Asr,
-            sizeBytes: 987_015_347,
+            sizeBytes: 650_781_419,
             minimumRamGB: 6,
-            languages: "30 languages · auto-detect",
+            languages: "45 languages · auto-detect",
             englishOnly: false,
-            languageCodesOverride: LocalModelLanguages.qwen3,
+            languageCodesOverride: LocalModelLanguages.rumble,
             detectsLanguageAutomatically: true
         ),
         .init(
@@ -945,7 +990,7 @@ enum LocalModelCatalog {
     private static let manyLanguagesPreference = [
         "parakeet-tdt-0.6b-ultra",
         "openai_whisper-large-v3-v20240930_626MB",
-        "qwen3-asr-0.6b",
+        "rumble-2-flash",
         "canary-180m-flash",
         "sense-voice",
         "openai_whisper-small_216MB",
@@ -983,7 +1028,7 @@ enum LocalModelCatalog {
         case "ru":
             return ["giga-am-v4-ru", "parakeet-tdt-0.6b-ultra"] + largeV3
         case "ja":
-            return ["parakeet-tdt-ctc-ja", "sense-voice"] + largeV3
+            return ["haas-ja-v1.5", "kanaria-ja", "sense-voice"] + largeV3
         case "zh", "yue":
             return ["sense-voice"] + largeV3
         case "ko":
@@ -1195,7 +1240,7 @@ enum LocalModelCatalog {
         "parakeet-tdt-0.6b-ultra",
         // Wider than Parakeet Ultra, but behind it on the European languages both
         // cover, so second.
-        "qwen3-asr-0.6b",
+        "rumble-2-flash",
         "canary-180m-flash",
         "sense-voice",
         "openai_whisper-base"
@@ -1211,7 +1256,9 @@ enum LocalModelCatalog {
     /// scoring, which keeps its 874 MB large build off first run.
     private static let starterIDs: [String: String] = [
         "de": "canary-180m-flash", "es": "canary-180m-flash", "fr": "canary-180m-flash",
-        "zh": "sense-voice", "yue": "sense-voice", "ja": "sense-voice", "ko": "sense-voice",
+        "zh": "sense-voice", "yue": "sense-voice", "ko": "sense-voice",
+        // Kanaria: fewer errors than SenseVoice's Japanese, in 287 MB.
+        "ja": "kanaria-ja",
         "ru": "giga-am-v4-ru",
         // A Vietnamese specialist trained on 70,000 hours, in 77 MB.
         "vi": "zipformer-vi",
@@ -1264,6 +1311,10 @@ enum ModelMaker: String, CaseIterable, Sendable {
     case meta
     case nextGenKaldi
     case ai4bharat
+    case parakeetInc
+    case thirdIntelligence
+    case reson8
+    case theStage
 
     var displayName: String {
         switch self {
@@ -1277,6 +1328,10 @@ enum ModelMaker: String, CaseIterable, Sendable {
         case .meta: "Meta"
         case .nextGenKaldi: "Next-gen Kaldi"
         case .ai4bharat: "AI4Bharat"
+        case .parakeetInc: "Parakeet Inc"
+        case .thirdIntelligence: "Third Intelligence"
+        case .reson8: "Reson8"
+        case .theStage: "TheStage AI"
         }
     }
 }
@@ -1285,6 +1340,10 @@ extension LocalModelDescriptor {
     /// Read from the identifier's family, which is stable across builds.
     var maker: ModelMaker {
         if id.hasPrefix("oruk-") { return .oruk }
+        if id.hasPrefix("kanaria") { return .parakeetInc }
+        if id.hasPrefix("haas-") { return .thirdIntelligence }
+        if id.hasPrefix("rumble") { return .reson8 }
+        if id.hasPrefix("thestage") { return .theStage }
         if id.hasPrefix("omnilingual") { return .meta }
         if id.hasPrefix("openai_whisper") { return .openAI }
         if id.hasPrefix("moonshine") { return .usefulSensors }

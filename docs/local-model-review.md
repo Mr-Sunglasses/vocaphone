@@ -13,6 +13,7 @@ working memory, language coverage, and download size are separate evidence.
 | Canary 180M Flash | Keep: compact English/German/Spanish/French recognition plus translation involving English. Published WER does not establish that it beats every regional model. |
 | SenseVoice and small Paraformer | Keep: SenseVoice covers five East Asian/English languages; Paraformer remains a smaller Chinese download. The previous export comparison supports the SenseVoice repin, but was not repeated on a phone in this review. |
 | Dolphin Small instead of Base as a starter | Reasonable quality-first choice for supported Indic/Asian languages. An aggregate evaluation is not a guaranteed improvement for every language or accent. |
+| Parakeet TDT-CTC Japanese and Qwen3-ASR 0.6B | Retired on 2026-12-21: Japanese onto Kanaria, Qwen3-ASR onto Rumble-2-Flash. See "Model wave (2026-12-21)". |
 | GigaAM v3 Russian | Retired on 2026-12-02 onto GigaAM v4, the same punctuated RNN-T layout. See "Model refresh (2026-12-02)". |
 | Multilingual Whisper rungs | Keep for broad language coverage and custom vocabulary. The 626 MB iOS large-v3-v20240930 export is Turbo despite the directory lacking `turbo`. Android uses whisper.cpp Q8; iOS uses Core ML compressed weights, so Android quantization conclusions do not apply to iOS. |
 | Duplicate quantizations, older large variants, English Distil rows | Retirement simplifies choice and reclaims obsolete downloads. Distil's English-only coverage was mislabeled. Its published short-form comparison against full Large v3 is not a benchmark against the retained compressed Turbo export. |
@@ -146,6 +147,47 @@ Considered and not added this time:
 - **Cohere Transcribe**: best open English WER published, but 2.89 GB int8.
 - **Parakeet Redux**: its sherpa export is as large as Ultra and much worse in
   int8.
+
+## Model wave (2026-12-21)
+
+Four models from the December research pass, added on their publishers'
+numbers **without** a run through `tools/asr-bench` or a phone. Every figure
+below is the model card's, not ours; measure before ranking any of them first.
+The runtimes moved first: sherpa-onnx 2.0.4 on both apps, WhisperKit 1.2.0,
+whisper.cpp 1.9.6.
+
+| Model | Change | Card evidence | Size |
+| --- | --- | --- | --- |
+| Kanaria v1.0 (Parakeet Inc, Apache-2.0) | Replaces Parakeet TDT-CTC Japanese (retired onto it); the Japanese starter in place of SenseVoice | asr-ja-bench strict CER 6.19 vs 7.23; CPU RTF 0.016 vs 0.028 on sherpa-onnx | 287 MB vs 656 MB |
+| Haas-ja v1.5 (Third Intelligence, Apache-2.0) | New; first in the Japanese accuracy ranking | asr-ja-bench strict CER 5.11; punctuation F1 81.2 vs v1.0's 44.8 | 908 MB |
+| Rumble-2-Flash (Reson8, Apache-2.0) | Replaces Qwen3-ASR 0.6B (retired onto it); same family and hotwords path | Open ASR English 6.60 vs 7.07; 45 languages, a superset of Qwen3's | 651 MB vs 987 MB |
+| TheWhisper Large v3 Turbo (TheStage AI, CC-BY-4.0) | New row beside stock Turbo on both apps | Open ASR English 5.65 vs 8.75; FLEURS Hindi 8.69 vs 40.79 | 874 MB (Android Q8_0), 661 MB (iOS Core ML) |
+
+Notes:
+
+- **Kanaria** loads as a Zipformer-style transducer: its decoder carries
+  sherpa-onnx's `context_size` and `vocab_size` metadata, and its features (80
+  bins, povey window, no dither) are sherpa's defaults. Its card limits a single
+  utterance to about 60 s; the apps window long recordings well below that.
+- **Haas-ja v1.5** is a community int8 export (`sakurasui/...`; int8 encoder,
+  FP32 decoder and joiner). Mirror it under VocaHQ if it moves.
+- **Rumble-2-Flash** needs sherpa-onnx 2.0.4: #4395 encodes its control tokens,
+  without which automatic language detection answers "language Auto".
+- **TheWhisper** comes from community conversions: whisper.cpp Q8_0 by `cstr`
+  (unmodified weights, quantized), Core ML for WhisperKit by `enconvo` (6-bit
+  encoder, 8-bit decoder, via Argmax's whisperkittools). Its card covers 39
+  languages and says nothing about the rest, so stock Turbo stays.
+  `local_model_pins.json` entries can now name their own repository and
+  revision for this.
+
+Not added, with reasons: the Parakeet Ultra int8 re-export (the pinned file
+predates sherpa-onnx #4179's fix; needs a VocaHQ-hosted rebuild), Cohere
+Transcribe 2.0 Nano (needs a sherpa-onnx release after 2.0.4), Nemotron
+streaming (needs an online recognizer), TranscribePsy and Fluid Speech Pro
+(no vetted sherpa export).
+
+Owed: `just ios accuracy` / `just android accuracy` on each (FLEURS Japanese is
+not yet a set), the retirement screens, and phone latency and peak memory.
 
 ## Added: Parakeet Unified 0.6B English, the English pick in place of v2
 

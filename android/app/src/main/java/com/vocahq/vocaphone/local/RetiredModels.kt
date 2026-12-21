@@ -93,6 +93,15 @@ object RetiredModels {
         // against 21.13).
         put("parakeet-tdt-0.6b-v3", listOf("parakeet-tdt-0.6b-ultra"))
         put("parakeet-tdt-0.6b-v2-en", listOf("parakeet-unified-0.6b-en", "parakeet-tdt-ctc-110m-en"))
+        // Parakeet TDT-CTC Japanese retires onto Kanaria: fewer errors on the
+        // five asr-ja-bench sets (strict CER 6.19 against 7.23), under half the
+        // download and about twice as fast. Haas v1.5 is the more accurate pick
+        // the user can still choose, so it is the fallback, not the default.
+        put("parakeet-tdt-ctc-ja", listOf("kanaria-ja", "haas-ja-v1.5"))
+        // Qwen3-ASR 0.6B retires onto Rumble-2-Flash, its fine-tune: the same
+        // family and hotwords path, every language it covered, a smaller
+        // download and fewer errors on its card.
+        put("qwen3-asr-0.6b", listOf("rumble-2-flash"))
     }
 
     /** Whether [id] names something the catalog used to ship and no longer does. */

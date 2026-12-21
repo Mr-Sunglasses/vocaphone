@@ -11,7 +11,7 @@ just ios accuracy openai_whisper-small_216MB mytag "librispeech-long" "file" 10
 just android accuracy small-q8_0 crop-off "librispeech-clean librispeech-other" off
 
 # Names and jargon, decoded with the custom vocabulary a user would have entered
-just ios accuracy qwen3-asr-0.6b vocab "vocab-en"
+just ios accuracy rumble-2-flash vocab "vocab-en"
 just android accuracy small-q8_0 vocab "vocab-en"
 
 # Full stops and capitals at thinking pauses, and on LibriSpeech-PC
@@ -23,8 +23,8 @@ just android accuracy small-q8_0 punct "pauses-en librispeech-clean"
 just ios accuracy parakeet-unified-0.6b-en all56 "librispeech-clean librispeech-other" "file streamed" "" balanced vocab-en
 
 # The same sentences with no vocabulary, then with the text around the cursor
-just ios accuracy qwen3-asr-0.6b ctx-none "vocab-en" "file streamed" "" fast "" "" none
-just ios accuracy qwen3-asr-0.6b ctx-context "vocab-en" "file streamed" "" fast "" "" context
+just ios accuracy rumble-2-flash ctx-none "vocab-en" "file streamed" "" fast "" "" none
+just ios accuracy rumble-2-flash ctx-context "vocab-en" "file streamed" "" fast "" "" context
 just android accuracy small-q8_0 ctx-context "vocab-en" model fast "" "" context
 
 # Score again, compare two runs, or read the worst clips

@@ -113,6 +113,15 @@ enum RetiredLocalModels {
         // against 21.13).
         table["parakeet-tdt-0.6b-v3"] = ["parakeet-tdt-0.6b-ultra"]
         table["parakeet-tdt-0.6b-v2-en"] = ["parakeet-unified-0.6b-en", "parakeet-tdt-ctc-110m-en"]
+        // Parakeet TDT-CTC Japanese retires onto Kanaria: fewer errors on the
+        // five asr-ja-bench sets (strict CER 6.19 against 7.23), under half the
+        // download and about twice as fast. Haas v1.5 is the more accurate pick
+        // the user can still choose, so it is the fallback, not the default.
+        table["parakeet-tdt-ctc-ja"] = ["kanaria-ja", "haas-ja-v1.5"]
+        // Qwen3-ASR 0.6B retires onto Rumble-2-Flash, its fine-tune: the same
+        // family and hotwords path, every language it covered, a smaller
+        // download and fewer errors on its card.
+        table["qwen3-asr-0.6b"] = ["rumble-2-flash"]
 
         return table
     }()

@@ -160,7 +160,7 @@ model-test model="openai_whisper-small_216MB" sherpa="parakeet-tdt-ctc-110m-en":
 #
 #   just ios accuracy parakeet-tdt-ctc-110m-en
 #   just ios accuracy openai_whisper-small_216MB baseline "librispeech-long" "file" 10
-#   just ios accuracy qwen3-asr-0.6b context "vocab-en" "file streamed" "" balanced "" "" context
+#   just ios accuracy rumble-2-flash context "vocab-en" "file streamed" "" balanced "" "" context
 #
 # Measure a pinned model's word error rate on public speech test sets.
 [group('test')]

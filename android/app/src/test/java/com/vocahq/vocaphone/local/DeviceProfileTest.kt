@@ -134,7 +134,7 @@ class DeviceProfileTest {
             LocalModelCatalog.recommended(profile(8, language = "yue")).id,
         )
         assertEquals(
-            "sense-voice",
+            "kanaria-ja",
             LocalModelCatalog.recommended(profile(8, language = "ja")).id,
         )
         assertEquals(

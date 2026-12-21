@@ -40,8 +40,22 @@ enum LocalModelIntegrity {
         let files: [ManifestFile]
     }
 
+    /// A WhisperKit model. Most come from the manifest's own repository, in a
+    /// folder named after the model; one published elsewhere names its own
+    /// repository and revision, and keeps its files at that repository's root
+    /// unless `pathPrefix` says otherwise.
     struct ModelManifest: Decodable, Sendable {
+        var repository: String? = nil
+        var revision: String? = nil
+        var pathPrefix: String? = nil
         let files: [ManifestFile]
+    }
+
+    /// Where a WhisperKit model's files are fetched from.
+    struct WhisperSource: Equatable, Sendable {
+        let repository: String
+        let revision: String
+        let pathPrefix: String?
     }
 
     /// WhisperKit resolves the tokenizer separately from the Core ML weights, so
@@ -135,6 +149,24 @@ enum LocalModelIntegrity {
 
     static var repository: String? { manifest?.repository }
     static var revision: String? { manifest?.revision }
+
+    static func whisperSource(for modelIdentifier: String) throws -> WhisperSource {
+        guard let manifest, let model = manifest.models[modelIdentifier] else {
+            throw LocalModelManagerError.integrityManifestMissing(modelIdentifier)
+        }
+        return whisperSource(for: modelIdentifier, model: model, manifest: manifest)
+    }
+
+    static func whisperSource(
+        for modelIdentifier: String, model: ModelManifest, manifest: Manifest
+    ) -> WhisperSource {
+        if let repository = model.repository, let revision = model.revision {
+            return WhisperSource(repository: repository, revision: revision, pathPrefix: model.pathPrefix)
+        }
+        return WhisperSource(
+            repository: manifest.repository, revision: manifest.revision, pathPrefix: modelIdentifier
+        )
+    }
 
     static func files(for modelIdentifier: String) throws -> [ManifestFile] {
         guard let files = manifest?.models[modelIdentifier]?.files else {

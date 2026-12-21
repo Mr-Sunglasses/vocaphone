@@ -79,17 +79,24 @@ def plan(model_id: str, out: Path) -> list[tuple[str, Path, int, str]]:
     if model is None:
         sys.exit(f"{model_id} is not pinned in {PINS.name}: {', '.join(pins['models'])}")
 
-    repository, revision = pins["repository"], pins["revision"]
+    # A model published outside the shared repository names its own, and
+    # keeps its files at that repository's root unless it gives a pathPrefix;
+    # `LocalModelIntegrity.whisperSource` resolves it the same way.
+    if model.get("repository") and model.get("revision"):
+        repository, revision = model["repository"], model["revision"]
+        prefix = f"{model['pathPrefix']}/" if model.get("pathPrefix") else ""
+    else:
+        repository, revision, prefix = pins["repository"], pins["revision"], f"{model_id}/"
     files = [
         (
-            f"https://huggingface.co/{repository}/resolve/{revision}/{model_id}/{file['path']}",
+            f"https://huggingface.co/{repository}/resolve/{revision}/{prefix}{file['path']}",
             out / model_id / file["path"],
             file["size"],
             file["sha256"],
         )
         for file in model["files"]
     ]
-    tokenizer = tokenizer_for(model_id, pins["tokenizers"])
+    tokenizer = model.get("tokenizer") or tokenizer_for(model_id, pins["tokenizers"])
     pinned = pins["tokenizers"][tokenizer]
     files += [
         (

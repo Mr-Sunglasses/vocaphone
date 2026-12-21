@@ -1295,7 +1295,8 @@ struct ModelMakerTile: View {
         case .openAI: "MakerOpenAI"
         case .huggingFace: "MakerHuggingFace"
         case .alibaba: "MakerAlibaba"
-        case .usefulSensors, .sber, .meta, .nextGenKaldi, .oruk, .ai4bharat: nil
+        case .usefulSensors, .sber, .meta, .nextGenKaldi, .oruk, .ai4bharat,
+             .parakeetInc, .thirdIntelligence, .reson8, .theStage: nil
         }
     }
 
@@ -1307,6 +1308,10 @@ struct ModelMakerTile: View {
         case .nextGenKaldi: "K2"
         case .oruk: "O"
         case .ai4bharat: "AI"
+        case .parakeetInc: "PI"
+        case .thirdIntelligence: "TI"
+        case .reson8: "R8"
+        case .theStage: "TS"
         default: ""
         }
     }
@@ -1322,11 +1327,15 @@ struct ModelMakerTile: View {
         case .meta: Color(red: 8 / 255, green: 102 / 255, blue: 255 / 255)
         case .nextGenKaldi: Color(red: 196 / 255, green: 60 / 255, blue: 44 / 255)
         case .ai4bharat: Color(red: 46 / 255, green: 49 / 255, blue: 146 / 255)
+        case .parakeetInc: Color(red: 0, green: 150 / 255, blue: 136 / 255)
+        case .thirdIntelligence: Color(red: 70 / 255, green: 90 / 255, blue: 120 / 255)
+        case .reson8: Color(red: 214 / 255, green: 243 / 255, blue: 102 / 255)
+        case .theStage: Color(red: 120 / 255, green: 60 / 255, blue: 200 / 255)
         }
     }
 
     private var glyphColor: Color {
-        maker == .huggingFace ? Color.black : Color.white
+        maker == .huggingFace || maker == .reson8 ? Color.black : Color.white
     }
 }
 

@@ -175,7 +175,7 @@ class ContextTermsTest {
     @Test
     fun `context terms reach whisper's prompt and qwen3's hotwords after the user's words`() {
         assertEquals("Kanishk, GitHub, Namrata.", whisperPrompt("Kanishk", contextTerms = listOf("GitHub", "Namrata")))
-        val qwen = requireNotNull(LocalModelCatalog.find("qwen3-asr-0.6b"))
+        val qwen = requireNotNull(LocalModelCatalog.find("rumble-2-flash"))
         assertEquals("Kanishk,GitHub,Namrata", sherpaHotwords(qwen, "Kanishk", contextTerms = listOf("GitHub", "Namrata")))
         // Qwen3-ASR takes them as a stream option, so they need no list of the user's.
         assertEquals("GitHub,Namrata", sherpaHotwords(qwen, "", contextTerms = listOf("GitHub", "Namrata")))

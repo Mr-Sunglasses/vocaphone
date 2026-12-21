@@ -288,6 +288,98 @@
           "sha256": "7fbb053a023be11fbeccd8421811610308143daa93d9617c52aab4a0fa1491c6"
         }
       ]
+    },
+    "thestage_thewhisper-large-v3-turbo": {
+      "repository": "enconvo/thewhisper-large-v3-turbo-coreml",
+      "revision": "5823379d8e53f2f33dfb9bf60fa4dc958ec132ae",
+      "tokenizer": "openai/whisper-large-v3",
+      "files": [
+        {
+          "path": "AudioEncoder.mlmodelc/analytics/coremldata.bin",
+          "size": 243,
+          "sha256": "afc485061bedb527fd220605545072a4134e369a1ac3990a0f038a268aaa3de5"
+        },
+        {
+          "path": "AudioEncoder.mlmodelc/coremldata.bin",
+          "size": 409,
+          "sha256": "4818d2a1c1f5dfc68c3fa241c66848d325efc6f9b02867872635dd6b0611bafc"
+        },
+        {
+          "path": "AudioEncoder.mlmodelc/metadata.json",
+          "size": 1995,
+          "sha256": "eef236bd388c834942a37855679294027f443b3c31145ac4b28b385209836584"
+        },
+        {
+          "path": "AudioEncoder.mlmodelc/model.mil",
+          "size": 9791961,
+          "sha256": "2cdb12a42029a0def17fec05c2bbeadf37fe737a12abe99a24b79e00b6c0d66f"
+        },
+        {
+          "path": "AudioEncoder.mlmodelc/weights/weight.bin",
+          "size": 478421440,
+          "sha256": "3b3d11dce8fc3db7d1a08d55ea2aaccd7787573d0184d15a04c62d2e89c1475d"
+        },
+        {
+          "path": "MelSpectrogram.mlmodelc/analytics/coremldata.bin",
+          "size": 243,
+          "sha256": "d3218e09679f4af7117f87ee0e29a6a38d730c578a35c87a08c2a0a1a290f25b"
+        },
+        {
+          "path": "MelSpectrogram.mlmodelc/coremldata.bin",
+          "size": 390,
+          "sha256": "e28bb05995fc86cc558e3b99cb1dbafa992cd5afee8668e37cc0693259c38473"
+        },
+        {
+          "path": "MelSpectrogram.mlmodelc/metadata.json",
+          "size": 1949,
+          "sha256": "c5ead471803df4f3f5e6dc24ee61e24a6e55517ce05f97671c8b5f8eec974432"
+        },
+        {
+          "path": "MelSpectrogram.mlmodelc/model.mil",
+          "size": 10145,
+          "sha256": "18488e8e066497712204c926291c7f723247c1a50c6cfb04aed5d8c0afc78951"
+        },
+        {
+          "path": "MelSpectrogram.mlmodelc/weights/weight.bin",
+          "size": 373376,
+          "sha256": "009d9fb8f6b589accfa08cebf1c712ef07c3405229ce3cfb3a57ee033c9d8a49"
+        },
+        {
+          "path": "TextDecoder.mlmodelc/analytics/coremldata.bin",
+          "size": 243,
+          "sha256": "5d0b164dd2f2020af65ef4f4489161ae1bb46cf40d2fbcb357a6ee99f6d98afe"
+        },
+        {
+          "path": "TextDecoder.mlmodelc/coremldata.bin",
+          "size": 694,
+          "sha256": "cf4c7706fb70dabd7453fee42799316f41fa3ac7096c9b3c4a0f6aec95db7062"
+        },
+        {
+          "path": "TextDecoder.mlmodelc/metadata.json",
+          "size": 4926,
+          "sha256": "d92b6ca41c76f3e2b65c03343bb22b1ca60701f2e61db8775f0c69736774a18a"
+        },
+        {
+          "path": "TextDecoder.mlmodelc/model.mil",
+          "size": 142360,
+          "sha256": "0acf16cb84fd86ec3f34706ea352834f307817109b9381f591f6419eaa71624f"
+        },
+        {
+          "path": "TextDecoder.mlmodelc/weights/weight.bin",
+          "size": 172138420,
+          "sha256": "2ced0431a3af36dc7a45cd8e665fc8c2c872bc1dd4b0069ae12988411941e0cd"
+        },
+        {
+          "path": "config.json",
+          "size": 1269,
+          "sha256": "984a0f6b4d7466213777f4a9356e1b915dd79b4e922dfebe0aa9be579950ad9e"
+        },
+        {
+          "path": "generation_config.json",
+          "size": 2851,
+          "sha256": "b6389547b32829b5227dae526e9b9257fb737842a1cbbb6a15b5815be440bb24"
+        }
+      ]
     }
   },
   "tokenizers": {

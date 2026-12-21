@@ -191,7 +191,7 @@ struct RecognitionHintsTests {
 
     @Test func eachModelTakesItsOwnHotwords() throws {
         let terms = RecognitionHints.terms(vocabulary: ["Kanishk", "Tailscale"])
-        let qwen = try #require(LocalModelCatalog.descriptor(for: "qwen3-asr-0.6b"))
+        let qwen = try #require(LocalModelCatalog.descriptor(for: "rumble-2-flash"))
         #expect(RecognitionHints.sherpaHotwords(for: qwen, terms: terms) == "Kanishk,Tailscale")
         let transducers = ["parakeet-unified-0.6b-en"]
         for id in transducers {
@@ -212,7 +212,7 @@ struct RecognitionHintsTests {
         let reached = Set(LocalModelCatalog.all.filter(\.supportsCustomVocabulary).map(\.id))
         let whisper = Set(LocalModelCatalog.all.filter { $0.engine == .whisperKit }.map(\.id))
         #expect(reached == whisper.union([
-            "qwen3-asr-0.6b", "oruk-fourier-2b",
+            "rumble-2-flash", "oruk-fourier-2b",
             "parakeet-unified-0.6b-en",
         ]))
         // A CTC model, v3 (whose beam search still drops clauses with a long

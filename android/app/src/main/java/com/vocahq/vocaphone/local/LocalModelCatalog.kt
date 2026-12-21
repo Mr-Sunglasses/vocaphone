@@ -398,6 +398,19 @@ object LocalModelCatalog {
             "49c8fb02b65e6049d5fa6c04f81f53b867b5ec9540406812c643f177317f779f", 3, "100 languages"),
         model("large-v3-turbo-q8_0", "Whisper Large v3 Turbo", 874_188_075L,
             "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1", 6, "100 languages"),
+        // TheStage AI's TheWhisper: Whisper Large v3 Turbo fine-tuned (CC-BY-4.0),
+        // with the same architecture and weight shapes, so the same speed and
+        // memory as the row above. Its card reports Open ASR English 5.65
+        // against 8.75 for stock Turbo, and FLEURS Hindi 8.69 against 40.79.
+        // The Q8_0 GGML build is a community conversion of the standard
+        // checkpoint (cstr/thewhisper-large-v3-turbo-GGML), pinned by
+        // revision. A row beside stock Turbo, not a replacement, until it is
+        // measured here: its card covers 39 languages and is silent on the rest.
+        model("thewhisper-large-v3-turbo-q8_0", "TheWhisper Large v3 Turbo", 874_207_906L,
+            "7607eb47d5fe50ff9a5994cbbb3e585649ff77536471df29314a46cbac6aef2e", 6, "100 languages",
+            repository = "cstr/thewhisper-large-v3-turbo-GGML",
+            revision = "6ca65424f45f7b73365e2808cfa74d7d62cc3be8",
+            fileName = "thewhisper-large-v3-turbo-q8_0.bin"),
     )
 
     val all: List<LocalModelDescriptor> = whisper + SherpaModelCatalog.all
@@ -606,13 +619,16 @@ object LocalModelCatalog {
         minimumRamGB: Int,
         languages: String,
         englishOnly: Boolean = false,
+        repository: String = WHISPER_REPOSITORY,
+        revision: String = WHISPER_REVISION,
+        fileName: String = "ggml-$name.bin",
     ) = LocalModelDescriptor(
         id = name,
         displayName = displayName,
         engine = LocalModelEngine.WHISPER,
-        repository = WHISPER_REPOSITORY,
-        revision = WHISPER_REVISION,
-        files = listOf(PinnedFile("ggml-$name.bin", sizeBytes, sha256)),
+        repository = repository,
+        revision = revision,
+        files = listOf(PinnedFile(fileName, sizeBytes, sha256)),
         sizeBytes = sizeBytes,
         minimumRamGB = minimumRamGB,
         languages = languages,
@@ -621,7 +637,7 @@ object LocalModelCatalog {
         // The larger encoders are much more sensitive to an off-distribution
         // cropped window. Tiny through small retain the short-dictation speedup;
         // medium and large keep Whisper's trained thirty-second context.
-        cropsAudioContext = !name.startsWith("medium") && !name.startsWith("large"),
+        cropsAudioContext = "medium" !in name && "large" !in name,
     )
 
     fun downloadUrl(model: LocalModelDescriptor, file: PinnedFile): String {
@@ -647,7 +663,10 @@ object LocalModelCatalog {
         val id = when (language.lowercase(Locale.ROOT)) {
             "en" -> "parakeet-tdt-ctc-110m-en"
             "de", "es", "fr" -> "canary-180m-flash"
-            "zh", "yue", "ja", "ko" -> "sense-voice"
+            "zh", "yue", "ko" -> "sense-voice"
+            // Kanaria: fewer errors than SenseVoice's Japanese and the retired
+            // Parakeet's, in 287 MB.
+            "ja" -> "kanaria-ja"
             "ru" -> "giga-am-v4-ru"
             // A Vietnamese specialist trained on 70,000 hours, in 77 MB.
             "vi" -> "zipformer-vi"
@@ -693,10 +712,11 @@ private val ENGLISH_PREFERENCE = listOf(
 /**
  * Multilingual models by breadth of coverage, widest first.
  *
- * Qwen3-ASR is deliberately absent. It is wider than any of these, but Whisper
- * large-v3 beats it on every multilingual benchmark Qwen publishes, and a 987 MB
- * first-run download is the thing [recommendedWhisper] already refuses to lead
- * with. It stays one tap away in the full list.
+ * Rumble-2-Flash is deliberately absent. It is wider than any of these, but it
+ * is a Qwen3-ASR 0.6B fine-tune, which Whisper large-v3 beats on every
+ * multilingual benchmark Qwen publishes, and a 651 MB first-run download is the
+ * thing [recommendedWhisper] already refuses to lead with. It stays one tap away
+ * in the full list.
  */
 private val MULTILINGUAL_PREFERENCE = listOf(
     "parakeet-tdt-0.6b-ultra",
@@ -707,13 +727,15 @@ private val MULTILINGUAL_PREFERENCE = listOf(
 internal val SENSE_VOICE_LANGUAGES = setOf("zh", "en", "ja", "ko", "yue")
 
 /**
- * Qwen3-ASR's 30 languages, less Macedonian, which the picker does not offer.
- * Filipino is the picker's `tl`.
+ * Rumble-2-Flash's 45 languages, less the ones the picker does not offer
+ * (Afrikaans, Bosnian, Cebuano, Basque, Icelandic, Macedonian, Albanian).
+ * Filipino is the picker's `tl` and Norwegian Bokmål its `no`. Every one of
+ * Qwen3-ASR's languages, which it replaced, is here.
  */
-internal val QWEN3_LANGUAGES = setOf(
+internal val RUMBLE_LANGUAGES = setOf(
     "zh", "en", "yue", "ar", "de", "fr", "es", "pt", "id", "it", "ko", "ru", "th",
     "vi", "ja", "tr", "hi", "ms", "nl", "sv", "da", "fi", "pl", "cs", "tl", "fa",
-    "el", "hu", "ro",
+    "el", "hu", "ro", "bn", "ca", "hr", "lt", "lv", "mt", "no", "sr", "uk",
 )
 
 /** NVIDIA Parakeet TDT 0.6B v3: 25 European languages. */

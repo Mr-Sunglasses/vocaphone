@@ -1516,18 +1516,14 @@ final class LocalModelManager {
                     into: tokenizersDirectory,
                     progressTracker: progressTracker
                 )
-                guard let repository = LocalModelIntegrity.repository,
-                      let revision = LocalModelIntegrity.revision
-                else {
-                    throw LocalModelManagerError.integrityManifestMissing(descriptor.id)
-                }
+                let source = try LocalModelIntegrity.whisperSource(for: descriptor.id)
                 folder = try await downloadModel(
                     descriptor,
                     into: modelsDirectory,
-                    repository: repository,
-                    revision: revision,
+                    repository: source.repository,
+                    revision: source.revision,
                     files: modelFiles,
-                    pathPrefix: descriptor.id,
+                    pathPrefix: source.pathPrefix,
                     progressTracker: progressTracker
                 )
             case .sherpaOnnx:

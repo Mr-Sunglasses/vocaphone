@@ -199,7 +199,7 @@ class RecognitionHintsTest {
     @Test
     fun `each model takes its own hotwords`() {
         val terms = RecognitionHints.terms(listOf("Kanishk", "Tailscale"))
-        val qwen = LocalModelCatalog.find("qwen3-asr-0.6b")!!
+        val qwen = LocalModelCatalog.find("rumble-2-flash")!!
         assertEquals("Kanishk,Tailscale", RecognitionHints.sherpaHotwords(qwen, terms))
         val transducers = listOf("parakeet-unified-0.6b-en")
             .map { LocalModelCatalog.find(it)!! }
@@ -219,7 +219,7 @@ class RecognitionHintsTest {
         val reached = LocalModelCatalog.all.filter { it.supportsCustomVocabulary }.map { it.id }.toSet()
         val whisper = LocalModelCatalog.all.filter { it.engine == LocalModelEngine.WHISPER }.map { it.id }.toSet()
         val transducers = setOf("parakeet-unified-0.6b-en")
-        assertEquals(whisper + setOf("qwen3-asr-0.6b", "oruk-fourier-2b") + transducers, reached)
+        assertEquals(whisper + setOf("rumble-2-flash", "oruk-fourier-2b") + transducers, reached)
         // A CTC model, v3 (whose beam search still drops clauses with a long
         // list) and the unmeasured GigaAM still take nothing.
         listOf("parakeet-tdt-ctc-110m-en", "parakeet-tdt-0.6b-ultra", "giga-am-v4-ru").forEach { id ->

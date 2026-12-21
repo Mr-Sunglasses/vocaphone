@@ -131,19 +131,56 @@
         }
       ]
     },
-    "parakeet-tdt-ctc-ja": {
-      "repository": "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
-      "revision": "bef18eb066808c90bd0f5df5be685767b0732de8",
+    "kanaria-ja": {
+      "repository": "Parakeet-Inc/kanaria",
+      "revision": "3aa46a13011f357e7acb029e1ab0b4fa0986036a",
+      "pathPrefix": "onnx/v1_0",
       "files": [
         {
-          "path": "model.int8.onnx",
-          "size": 655542604,
-          "sha256": "3addd00ef5bd1742078389e540b77394e4a508bdf2f4c9ad1b4a76d93e76598e"
+          "path": "encoder.q8.onnx",
+          "size": 264416316,
+          "sha256": "462b7554baad4a64ec9272cfe5126904c296c5be7e6ca6ada9aa4709d33af115"
+        },
+        {
+          "path": "decoder.onnx",
+          "size": 11796276,
+          "sha256": "c707b1ec5a984187731492ffe7fdcf71d07c3100d00994df95407dd0814b456b"
+        },
+        {
+          "path": "joiner.onnx",
+          "size": 10748942,
+          "sha256": "d5adbd7cc44de800307c89b55dfc3f6aa7888b071c553e367618c563d5f9071e"
         },
         {
           "path": "tokens.txt",
-          "size": 28557,
-          "sha256": "732f64c53909f2620c713f4106b487d92e6f54a6915b3cd3d1dbd32f9f4f392a"
+          "size": 45861,
+          "sha256": "591d1ef10411dda0bda1d01c3d7f17d3e6b9bdf4127b617186fae724fd1ba254"
+        }
+      ]
+    },
+    "haas-ja-v1.5": {
+      "repository": "sakurasui/Haas-ja-v1.5-sherpa-onnx-int8",
+      "revision": "a37a9abef13de1d96eaf3723f791f4c03701cb9c",
+      "files": [
+        {
+          "path": "encoder.int8.onnx",
+          "size": 879748302,
+          "sha256": "11a61a5faa17362deddd874aeb1c14a5500ef6674d2d195c27f3d8100e420269"
+        },
+        {
+          "path": "decoder.onnx",
+          "size": 15793936,
+          "sha256": "b0a2ea6c122a44ba4ebaf8eda5f166c7de3598dc81668df8f232c198fa85d717"
+        },
+        {
+          "path": "joiner.onnx",
+          "size": 12158641,
+          "sha256": "2ca1343a85c5d4873fc20ce92f3a6bdfcf881ff2474916a2109f3267b532183b"
+        },
+        {
+          "path": "tokens.txt",
+          "size": 28704,
+          "sha256": "ec78b13c5d9f156cf0d5fdbd6b5aec5785680f319c92630c11d5d11b14b83a84"
         }
       ]
     },
@@ -231,39 +268,39 @@
         }
       ]
     },
-    "qwen3-asr-0.6b": {
-      "repository": "csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
-      "revision": "68818b2313fe77bd06f6a7c5068ff3ef59d02b8a",
+    "rumble-2-flash": {
+      "repository": "csukuangfj/sherpa-onnx-rumble-2-flash-int8-2026-12-04",
+      "revision": "aab9cec2de7fd216fe9e1ff3320b3ad6456cf345",
       "files": [
         {
           "path": "conv_frontend.onnx",
-          "size": 44148281,
-          "sha256": "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e"
+          "size": 44147300,
+          "sha256": "4d705c520fc7cd77faed8443ca62adb342378b64582d342a89d60a8b9567b0cd"
         },
         {
           "path": "decoder.int8.onnx",
-          "size": 755914231,
-          "sha256": "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771"
+          "size": 426401381,
+          "sha256": "cce835bdd140e68fb1e7fdae13b54f39137c835545176418e9798cc60d7d1caa"
         },
         {
           "path": "encoder.int8.onnx",
-          "size": 182491662,
-          "sha256": "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9"
+          "size": 177181270,
+          "sha256": "929b6873de1261ef9fa50a8c875fd0af44bb095d042ecb67c7d1db93c3254cae"
         },
         {
           "path": "tokenizer/merges.txt",
-          "size": 1671853,
-          "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+          "size": 1075910,
+          "sha256": "ca57770275b525f8766ed68bf4b2d1d66b85adc41b06d8b5686cc3ca2b808aa9"
         },
         {
           "path": "tokenizer/tokenizer_config.json",
-          "size": 12487,
-          "sha256": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"
+          "size": 13640,
+          "sha256": "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb"
         },
         {
           "path": "tokenizer/vocab.json",
-          "size": 2776833,
-          "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+          "size": 1961918,
+          "sha256": "c5e356c0638515539c196bca5da724fcf35a91fceaf1a2204c2a7193adc21059"
         }
       ]
     },

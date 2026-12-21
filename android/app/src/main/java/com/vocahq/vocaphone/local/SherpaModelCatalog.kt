@@ -235,20 +235,64 @@ internal object SherpaModelCatalog {
             ),
         ),
         sherpa(
-            id = "parakeet-tdt-ctc-ja",
+            id = "kanaria-ja",
             languageCodes = setOf("ja"),
-            displayName = "Parakeet TDT CTC Japanese",
-            repository = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt_ctc-0.6b-ja-35000-int8",
-            revision = "bef18eb066808c90bd0f5df5be685767b0732de8",
-            family = SherpaFamily.NEMO_CTC,
-            sizeBytes = 655_571_161L,
+            displayName = "Kanaria Japanese",
+            // Parakeet Inc's Kanaria v1.0 (Apache-2.0): a 262M RNN-T fine-tuned
+            // from ReazonSpeech k2 v2, in place of the Parakeet TDT-CTC Japanese
+            // model, which retired onto it. Its card scores the five asr-ja-bench
+            // sets at 6.19 strict CER against Parakeet's 7.23, at a CPU RTF of
+            // 0.016 against 0.028 through sherpa-onnx, in under half the
+            // download. The decoder carries sherpa-onnx's `context_size` and
+            // `vocab_size` metadata, so it loads as a Zipformer-style transducer;
+            // its features (80 bins, povey, no dither) are sherpa's defaults.
+            // Not measured here yet; see docs/local-model-review.md.
+            repository = "Parakeet-Inc/kanaria",
+            revision = "3aa46a13011f357e7acb029e1ab0b4fa0986036a",
+            pathPrefix = "onnx/v1_0",
+            family = SherpaFamily.ZIPFORMER_TRANSDUCER,
+            sizeBytes = 287_007_395L,
+            minimumRamGB = 3,
+            languages = "Japanese",
+            files = listOf(
+                PinnedFile("encoder.q8.onnx", 264_416_316L,
+                    "462b7554baad4a64ec9272cfe5126904c296c5be7e6ca6ada9aa4709d33af115"),
+                PinnedFile("decoder.onnx", 11_796_276L,
+                    "c707b1ec5a984187731492ffe7fdcf71d07c3100d00994df95407dd0814b456b"),
+                PinnedFile("joiner.onnx", 10_748_942L,
+                    "d5adbd7cc44de800307c89b55dfc3f6aa7888b071c553e367618c563d5f9071e"),
+                PinnedFile("tokens.txt", 45_861L,
+                    "591d1ef10411dda0bda1d01c3d7f17d3e6b9bdf4127b617186fae724fd1ba254"),
+            ),
+        ),
+        sherpa(
+            id = "haas-ja-v1.5",
+            languageCodes = setOf("ja"),
+            displayName = "Haas Japanese v1.5",
+            // Third Intelligence's Haas-ja v1.5 (Apache-2.0), a NeMo TDT model:
+            // the most accurate Japanese here by its card -- asr-ja-bench strict
+            // CER 5.11, against 6.19 for Kanaria and 7.23 for the retired
+            // Parakeet -- with much better punctuation (F1 81.2 against v1.0's
+            // 44.8). Larger than Kanaria and about as fast as Parakeet was.
+            // The int8 export is a community one (int8 encoder, full-precision
+            // decoder and joiner, which `quantizedOrPlain` resolves per graph),
+            // pinned by revision like every other row; mirror it under VocaHQ if
+            // it ever has to move. Not measured here yet.
+            repository = "sakurasui/Haas-ja-v1.5-sherpa-onnx-int8",
+            revision = "a37a9abef13de1d96eaf3723f791f4c03701cb9c",
+            family = SherpaFamily.NEMO_TRANSDUCER,
+            sizeBytes = 907_729_583L,
             minimumRamGB = 4,
             languages = "Japanese",
             files = listOf(
-                PinnedFile("model.int8.onnx", 655_542_604L,
-                    "3addd00ef5bd1742078389e540b77394e4a508bdf2f4c9ad1b4a76d93e76598e"),
-                PinnedFile("tokens.txt", 28_557L,
-                    "732f64c53909f2620c713f4106b487d92e6f54a6915b3cd3d1dbd32f9f4f392a"),
+                PinnedFile("encoder.int8.onnx", 879_748_302L,
+                    "11a61a5faa17362deddd874aeb1c14a5500ef6674d2d195c27f3d8100e420269"),
+                PinnedFile("decoder.onnx", 15_793_936L,
+                    "b0a2ea6c122a44ba4ebaf8eda5f166c7de3598dc81668df8f232c198fa85d717"),
+                PinnedFile("joiner.onnx", 12_158_641L,
+                    "2ca1343a85c5d4873fc20ce92f3a6bdfcf881ff2474916a2109f3267b532183b"),
+                PinnedFile("tokens.txt", 28_704L,
+                    "ec78b13c5d9f156cf0d5fdbd6b5aec5785680f319c92630c11d5d11b14b83a84"),
             ),
         ),
         sherpa(
@@ -280,37 +324,38 @@ internal object SherpaModelCatalog {
             ),
         ),
         sherpa(
-            id = "qwen3-asr-0.6b",
-            languageCodes = QWEN3_LANGUAGES,
+            id = "rumble-2-flash",
+            languageCodes = RUMBLE_LANGUAGES,
             detectsLanguage = true,
-            displayName = "Qwen3-ASR 0.6B",
-            // Offered, but not ranked first for any language: Qwen's own table
-            // puts this 0.6B build behind Whisper large-v3 on every
-            // multilingual set (Fleurs hi/id/ms/th/tr/vi... 10.37 against 6.85
-            // WER), and with no language field in its config it can mistake a
-            // short Thai phrase for Vietnamese. Its strength is Chinese,
-            // including the dialects, and a single model for 30 languages.
-            // About 2.2 GB peak RSS on macOS arm64, hence 6 GB.
-            // See docs/local-model-review.md.
-            repository = "csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
-            revision = "68818b2313fe77bd06f6a7c5068ff3ef59d02b8a",
+            displayName = "Rumble-2-Flash",
+            // Reson8's Rumble-2-Flash (Apache-2.0): Qwen3-ASR 0.6B fine-tuned for
+            // 45 languages, in place of Qwen3-ASR 0.6B, which retired onto it.
+            // Same architecture and sherpa-onnx entry point, so the same
+            // hotwords path. Every language Qwen3 covered is in its list, its
+            // int8 decoder is 426 MB against 756 MB, and its card reports
+            // Open ASR English 6.60 against Qwen3's 7.07. sherpa-onnx 2.0.4 is
+            // the first release to encode its control tokens (#4395); without
+            // them automatic language detection answers "language Auto".
+            // Not measured here yet; see docs/local-model-review.md.
+            repository = "csukuangfj/sherpa-onnx-rumble-2-flash-int8-2026-12-04",
+            revision = "aab9cec2de7fd216fe9e1ff3320b3ad6456cf345",
             family = SherpaFamily.QWEN3_ASR,
-            sizeBytes = 987_015_347L,
+            sizeBytes = 650_781_419L,
             minimumRamGB = 6,
-            languages = "30 languages · auto-detect",
+            languages = "45 languages · auto-detect",
             files = listOf(
-                PinnedFile("conv_frontend.onnx", 44_148_281L,
-                    "d22dc4423e0940e49884e903d2ea2f7e5567c14fc1aed97e4e26d6b8f208ef9e"),
-                PinnedFile("decoder.int8.onnx", 755_914_231L,
-                    "4f6885be5959ae26af3089d38ee7972c5fafbeeb1cf8d5e76eab6d8b61ca5771"),
-                PinnedFile("encoder.int8.onnx", 182_491_662L,
-                    "60748d3e6744a57c9c91e1b17424a6c2990567e8adceb0783940c03ed98fa9d9"),
-                PinnedFile("tokenizer/merges.txt", 1_671_853L,
-                    "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"),
-                PinnedFile("tokenizer/tokenizer_config.json", 12_487L,
-                    "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"),
-                PinnedFile("tokenizer/vocab.json", 2_776_833L,
-                    "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"),
+                PinnedFile("conv_frontend.onnx", 44_147_300L,
+                    "4d705c520fc7cd77faed8443ca62adb342378b64582d342a89d60a8b9567b0cd"),
+                PinnedFile("decoder.int8.onnx", 426_401_381L,
+                    "cce835bdd140e68fb1e7fdae13b54f39137c835545176418e9798cc60d7d1caa"),
+                PinnedFile("encoder.int8.onnx", 177_181_270L,
+                    "929b6873de1261ef9fa50a8c875fd0af44bb095d042ecb67c7d1db93c3254cae"),
+                PinnedFile("tokenizer/merges.txt", 1_075_910L,
+                    "ca57770275b525f8766ed68bf4b2d1d66b85adc41b06d8b5686cc3ca2b808aa9"),
+                PinnedFile("tokenizer/tokenizer_config.json", 13_640L,
+                    "aff598d797fad6076b5cae243cdec760d3502f20aa5754f3c7f55ae4877fc5cb"),
+                PinnedFile("tokenizer/vocab.json", 1_961_918L,
+                    "c5e356c0638515539c196bca5da724fcf35a91fceaf1a2204c2a7193adc21059"),
             ),
         ),
         sherpa(
