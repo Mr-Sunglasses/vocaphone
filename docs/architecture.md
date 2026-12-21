@@ -249,7 +249,7 @@ measured on phones) adds what iOS does:
 - **Silero VAD** (`SileroSpeechDetector`, the same `assets/vad/silero_vad.onnx`,
   merged into the `full` and `x` APKs only) runs through the sherpa-onnx JNI
   those flavors already ship (`com.k2fsa.sherpa.onnx.Vad`, copied verbatim
-  from sherpa-onnx v2.0.3 like the other bindings). Bundled rather than
+  from sherpa-onnx v2.0.4 like the other bindings). Bundled rather than
   downloaded: it is small, MIT, and every model needs it, Whisper included.
   It is pinned by size and SHA-256 to the sherpa-onnx `asr-models` release
   asset (`SileroSpeechDetector.SHA256`, checked by `SpeechActivityTest`). The

@@ -20,8 +20,11 @@ else()
     set(WHISPER_VERSION "unknown")
 endif()
 
+# whisper-aneforge.cpp is Apple's Neural Engine path from 1.9.6 on. Off Apple it
+# compiles to three empty stubs, which whisper.cpp still links against.
 set(SOURCE_FILES
     ${WHISPER_LIB_DIR}/src/whisper.cpp
+    ${WHISPER_LIB_DIR}/src/aneforge/whisper-aneforge.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/jni.c
 )
 

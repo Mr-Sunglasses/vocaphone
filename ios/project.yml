@@ -37,10 +37,10 @@ settings:
 packages:
   WhisperKit:
     url: https://github.com/argmaxinc/WhisperKit.git
-    from: 1.1.0
+    from: 1.2.0
   sherpa-onnx:
     url: https://github.com/k2-fsa/sherpa-onnx.git
-    exactVersion: 2.0.3
+    exactVersion: 2.0.4
 targets:
   VocaPhoneApp:
     type: application
