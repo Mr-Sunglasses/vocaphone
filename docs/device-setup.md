@@ -183,8 +183,12 @@ supported one.
   field. Repeat while a dictation finishes: hidden keyboards must not insert;
   returning to vocaphone's keyboard should resume the pending session once.
 - Long-press `$`, `-`, `?` for symbol alternates, and `.` in a URL field for
-  `.com`. There is no emoji panel on iOS: the globe key reaches the system
-  emoji keyboard.
+  `.com`.
+- Tap the smiley key. The page has Apple's rows, tabs and search field, and the
+  keyboard grows by about as much as Apple's does. Pick an emoji, hold a hand
+  for its skin tones, and hold Delete. Tap the search field and type `hea`: the
+  letters go to the search and nothing to the app's field. Pick a result, tap
+  the blue tick, then ABC. A password field and a turned phone work too.
 - Swipe a few words with **Settings → Keyboard → Swipe to type** on. Decide
   whether the recogniser has earned being on by default; if not, it ships off.
 - VoiceOver: the chips are reachable and activate, candidate changes are *not*

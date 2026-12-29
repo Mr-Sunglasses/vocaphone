@@ -506,7 +506,7 @@ struct KeyboardSettingsView: View {
     private var clipboardSection: some View {
         Section {
             Toggle(isOn: $clipboardHistoryEnabled) {
-                SettingLabel("Clipboard history", detail: "Recent text you copy, beside Paste and in More.")
+                SettingLabel("Clipboard history", detail: "Recent text you copy, in More on the keyboard.")
             }
             .onChange(of: clipboardHistoryEnabled) { _, enabled in
                 // Off means nothing kept, pins included.

@@ -293,7 +293,6 @@ struct KeyHitMapTests {
         ("onBlock", { $0.typing.onBlock?(TypingCandidate(text: "hello", kind: .completion)) }),
         ("onPaste", { $0.onPaste?("text") }),
         ("onPasteUnavailable", { $0.onPasteUnavailable?() }),
-        ("onOpenClipboard", { $0.typing.onOpenClipboard?() }),
     ]
 
     private func surface(over grid: KeyGridView, log: @escaping (String) -> Void) -> DictationSurfaceState {
@@ -321,7 +320,6 @@ struct KeyHitMapTests {
         state.typing.onBlock = { _ in log("onBlock") }
         state.onPaste = { _ in log("onPaste") }
         state.onPasteUnavailable = { log("onPasteUnavailable") }
-        state.typing.onOpenClipboard = { log("onOpenClipboard") }
         return state
     }
 
@@ -914,9 +912,11 @@ private final class KeyboardFeedbackSpy: KeyboardFeedbackProviding {
 private final class KeyGridDelegateSpy: KeyGridViewDelegate {
     private(set) var insertedText: [String] = []
     private(set) var outputs: [String] = []
+    var onOutput: (() -> Void)?
 
     func keyGrid(_ grid: KeyGridView, didProduce output: KeyboardOutput) {
         if case let .text(text) = output { insertedText.append(text) }
+        onOutput?()
         switch output {
         case .deleteBackward: outputs.append("deleteBackward")
         default: break
@@ -965,77 +965,254 @@ private extension KeyHitMap {
     }
 }
 
-/// The language half of the touch model: an expected letter claims a little
-/// more of the gutter than its neighbour, which is what the system keyboard
-/// does and what geometry alone could never supply.
-struct KeyHitMapBiasTests {
+/// The language half of the touch model: near the line between two letters,
+/// the one the word is asking for is typed.
+struct KeyHitMapLikelihoodTests {
     /// Two 40pt keys side by side with a 10pt gutter between them, tiled the
-    /// way the grid tiles them: each claims to the middle of the gap.
-    private static func pair(likelihood: [Character: Double] = [:]) -> KeyHitMap {
-        let left = KeyHitMap.Target(
-            index: 0,
-            frame: CGRect(x: 0, y: 0, width: 40, height: 40),
-            hitRect: CGRect(x: -5, y: -5, width: 50, height: 50),
-            isCharacter: true,
-            character: "a"
+    /// way the grid tiles them: each claims to the middle of the gap, x = 45.
+    private static func pair(
+        _ left: Character = "a", _ right: Character = "b", likelihood: [Character: Double] = [:]
+    ) -> KeyHitMap {
+        KeyHitMap(
+            targets: [
+                KeyHitMap.Target(
+                    index: 0,
+                    frame: CGRect(x: 0, y: 0, width: 40, height: 40),
+                    hitRect: CGRect(x: -5, y: -5, width: 50, height: 50),
+                    isCharacter: true,
+                    character: left
+                ),
+                KeyHitMap.Target(
+                    index: 1,
+                    frame: CGRect(x: 50, y: 0, width: 40, height: 40),
+                    hitRect: CGRect(x: 45, y: -5, width: 50, height: 50),
+                    isCharacter: true,
+                    character: right
+                ),
+            ],
+            hysteresis: 8,
+            likelihood: likelihood
         )
-        let right = KeyHitMap.Target(
-            index: 1,
-            frame: CGRect(x: 50, y: 0, width: 40, height: 40),
-            hitRect: CGRect(x: 45, y: -5, width: 50, height: 50),
-            isCharacter: true,
-            character: "b"
-        )
-        return KeyHitMap(targets: [left, right], hysteresis: 8, likelihood: likelihood)
     }
 
-    /// With no opinion the boundary is where the geometry says it is.
-    @Test func withoutAPredictionTheGeometryDecides() {
-        let map = Self.pair()
-        #expect(map.targetIndex(at: CGPoint(x: 44, y: 20), characterOnly: true) == 0)
-        #expect(map.targetIndex(at: CGPoint(x: 46, y: 20), characterOnly: true) == 1)
+    private static func index(_ map: KeyHitMap, _ x: CGFloat) -> Int? {
+        map.targetIndex(at: CGPoint(x: x, y: 20), characterOnly: true)
     }
 
-    /// A point just inside the left key's half of the gutter goes to the right
-    /// key once the language plainly expects it.
-    @Test func anExpectedLetterClaimsTheGutter() {
+    @Test func withoutAnOpinionTheGeometryDecides() {
+        #expect(Self.index(Self.pair(), 44) == 0)
+        #expect(Self.index(Self.pair(), 46) == 1)
+    }
+
+    /// Sliding is how a wrong key is put right, so the key under the finger wins
+    /// however sure the word is. In the gap the word still has a say.
+    @Test func aSlideOntoAKeyIsThatKey() {
+        let map = Self.pair(likelihood: ["a": 1])
+        #expect(map.retargetIndex(from: 0, at: CGPoint(x: 50, y: 20), characterOnly: true) == 1)
+        #expect(map.retargetIndex(from: 0, at: CGPoint(x: 49, y: 20), characterOnly: true) == nil)
+    }
+
+    @Test func aTapJustOverTheLineIsTheExpectedLetter() {
+        let map = Self.pair(likelihood: ["b": 0.9, "a": 0.02])
+        #expect(Self.index(map, 44) == 1)
+        #expect(Self.index(map, 38) == 1)
+    }
+
+    /// Whatever is expected, the middle of a key types what it shows.
+    @Test func theMiddleOfAKeyIsNeverGivenAway() {
         let map = Self.pair(likelihood: ["b": 1])
-        #expect(map.targetIndex(at: CGPoint(x: 44, y: 20), characterOnly: true) == 1)
+        for x in stride(from: CGFloat(4), through: 35, by: 1) { #expect(Self.index(map, x) == 0) }
     }
 
-    /// And never more than the gutter. A touch plainly on the other key stays
-    /// there, whatever the model expects — typing a letter the user can see they
-    /// did not press is worse than being unforgiving.
-    @Test func aPredictionCannotTakeATouchThatPlainlyLanded() {
-        let map = Self.pair(likelihood: ["b": 1])
-        #expect(map.targetIndex(at: CGPoint(x: 20, y: 20), characterOnly: true) == 0)
-        #expect(map.targetIndex(at: CGPoint(x: 2, y: 20), characterOnly: true) == 0)
+    /// Two letters that are both likely are told apart by the finger.
+    @Test func equallyLikelyLettersKeepTheLineBetweenThem() {
+        let map = Self.pair(likelihood: ["a": 0.5, "b": 0.5])
+        #expect(Self.index(map, 44) == 0)
+        #expect(Self.index(map, 46) == 1)
     }
 
-    /// The bias is bounded by the hysteresis distance, so it scales with the
-    /// key size rather than being a fixed number of points.
-    @Test func theBiasIsBoundedByTheHysteresis() {
+    @Test func aSwipeAsksOnlyTheGeometry() {
         let map = Self.pair(likelihood: ["b": 1])
-        guard let left = map.targets.first else {
-            Issue.record("missing target")
-            return
+        #expect(map.targetIndex(at: CGPoint(x: 44, y: 20), characterOnly: true, leaning: false) == 0)
+    }
+
+    @Test func aDigitOrPunctuationIsNeitherTakenNorTaking() {
+        #expect(Self.index(Self.pair(".", "b", likelihood: ["b": 1]), 44) == 0)
+        #expect(Self.index(Self.pair("a", ".", likelihood: [".": 1]), 44) == 0)
+    }
+}
+
+/// The same on the real keyboard, touches and all.
+@MainActor
+@Suite(.serialized)
+struct TouchLeaningGridTests {
+    private func makeGrid(_ delegate: KeyGridDelegateSpy) -> KeyGridView {
+        let metrics = KeyboardMetrics.resolved(for: UITraitCollection { $0.verticalSizeClass = .regular })
+        let grid = KeyGridView(metrics: metrics, palette: KeyboardPalette(isDark: false))
+        grid.delegate = delegate
+        grid.frame = CGRect(x: 0, y: 0, width: 393, height: metrics.gridHeight)
+        grid.layoutIfNeeded()
+        grid.shiftState = .off
+        return grid
+    }
+
+    /// A point `past` points over the line from `from` into the key on its right.
+    private func over(_ grid: KeyGridView, from: Character, by past: CGFloat) throws -> CGPoint {
+        let key = try #require(grid.keyViews.first { $0.spec.cap == .character(String(from)) })
+        return CGPoint(x: key.hitRect.maxX + past, y: key.frame.midY)
+    }
+
+    private func tap(_ grid: KeyGridView, _ spy: KeyGridDelegateSpy, from start: CGPoint, to end: CGPoint? = nil) -> String {
+        let count = spy.insertedText.count, touch = StubTouch(at: start)
+        grid.touchesBegan([touch], with: nil)
+        if let end {
+            touch.move(to: end)
+            grid.touchesMoved([touch], with: StubTouchEvent())
         }
-        let grown = map.effectiveRect(of: map.targets[1])
-        let expected = 8 * KeyHitMap.maximumBiasShare
-        #expect(abs(grown.minX - (map.targets[1].hitRect.minX - expected)) < 0.001)
-        // The unexpected key is not shrunk; it simply does not grow.
-        #expect(map.effectiveRect(of: left) == left.hitRect)
+        grid.touchesEnded([touch], with: nil)
+        return spy.insertedText.dropFirst(count).joined()
     }
 
-    /// A half-expected letter gets half the nudge.
-    @Test func theNudgeScalesWithHowExpectedTheLetterIs() {
-        let strong = Self.pair(likelihood: ["b": 1])
-        let weak = Self.pair(likelihood: ["b": 0.25])
-        let strongGrowth = strong.targets[1].hitRect.minX
-            - strong.effectiveRect(of: strong.targets[1]).minX
-        let weakGrowth = weak.targets[1].hitRect.minX
-            - weak.effectiveRect(of: weak.targets[1]).minX
-        #expect(weakGrowth < strongGrowth)
-        #expect(weakGrowth > 0)
+    /// Fingers land low. Apple's line between two rows is 4.5 pt under the
+    /// middle of the gutter, and still above the keys below it.
+    @Test func aLowTapIsTheKeyAboveUntilTheNextKeyBegins() throws {
+        let spy = KeyGridDelegateSpy()
+        let grid = makeGrid(spy)
+        for (upper, lower) in [("t", "g"), ("g", "v")] {
+            let above = try #require(grid.keyViews.first { $0.spec.cap == .character(upper) })
+            let below = try #require(grid.keyViews.first { $0.spec.cap == .character(lower) })
+            let x = max(above.frame.minX, below.frame.minX) + 6
+            #expect(tap(grid, spy, from: CGPoint(x: x, y: above.frame.maxY + 9.5)) == upper)
+            #expect(tap(grid, spy, from: CGPoint(x: x, y: below.frame.minY + 0.5)) == lower)
+        }
+        let v = try #require(grid.keyViews.first { $0.spec.cap == .character("v") })
+        #expect(tap(grid, spy, from: CGPoint(x: v.frame.midX, y: v.frame.maxY + 9.5)) == "v")
+    }
+
+    /// 16 pt of roll kept the letter on Apple's keyboard, wherever on the key
+    /// the finger landed; 18 pt over the line did not.
+    @Test func aRollFromNearTheEdgeKeepsItsLetter() throws {
+        let spy = KeyGridDelegateSpy()
+        let grid = makeGrid(spy)
+        let g = try #require(grid.keyViews.first { $0.spec.cap == .character("g") }).frame.center
+        let start = CGPoint(x: g.x + 12, y: g.y)
+        #expect(tap(grid, spy, from: start, to: CGPoint(x: start.x + 16, y: g.y)) == "g")
+        #expect(tap(grid, spy, from: start, to: CGPoint(x: start.x + 18, y: g.y)) == "h")
+        let low = CGPoint(x: g.x, y: g.y + 12)
+        #expect(tap(grid, spy, from: low, to: CGPoint(x: g.x, y: low.y + 16)) == "g")
+    }
+
+    @Test func aTapOverTheLineTypesAndShowsTheExpectedLetter() throws {
+        let spy = KeyGridDelegateSpy()
+        let grid = makeGrid(spy)
+        grid.nextCharacterLikelihood = ["i": 0.95]
+        let touch = StubTouch(at: try over(grid, from: "i", by: 4))
+        grid.touchesBegan([touch], with: nil)
+        #expect(grid.keyViews.first { $0.isHighlighted }?.spec.cap == .character("i"))
+        // The finger rolls a little as it lifts, and it is still an "i".
+        touch.move(to: try over(grid, from: "i", by: 9))
+        grid.touchesMoved([touch], with: StubTouchEvent())
+        grid.touchesEnded([touch], with: nil)
+        #expect(spy.insertedText == ["i"])
+    }
+
+    /// The finger that lands while another is down is read after the letter
+    /// that other finger types, not before it.
+    @Test func anOverlappingTapIsReadAfterTheHeldLetter() throws {
+        let spy = KeyGridDelegateSpy()
+        let grid = makeGrid(spy)
+        // Before "h" is typed an "o" is expected, and after it an "i".
+        grid.nextCharacterLikelihood = ["o": 0.95]
+        spy.onOutput = { grid.nextCharacterLikelihood = ["i": 0.95] }
+        let h = try #require(grid.keyViews.first { $0.spec.cap == .character("h") })
+        let first = StubTouch(at: CGPoint(x: h.frame.midX, y: h.frame.midY))
+        let second = StubTouch(at: try over(grid, from: "i", by: 4))
+        grid.touchesBegan([first], with: nil)
+        grid.touchesBegan([second], with: nil)
+        grid.touchesEnded([first], with: nil)
+        grid.touchesEnded([second], with: nil)
+        #expect(spy.insertedText == ["h", "i"])
+    }
+}
+
+/// Types the held-out sentences with fingers that miss a little, on the real
+/// layout with the real word list, and counts the wrong letters.
+@MainActor
+struct TouchLeaningTests {
+    private struct Dice: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+        mutating func gaussian() -> Double {
+            sqrt(-2 * log(Double.random(in: 1e-9..<1, using: &self))) * cos(2 * .pi * Double.random(in: 0..<1, using: &self))
+        }
+    }
+
+    private static let root = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    private static func load() throws -> TypingWordList {
+        func data(_ name: String) throws -> Data {
+            try Data(contentsOf: root.appendingPathComponent("assets/keyboard/\(name).txt"))
+        }
+        return TypingWordList.parse(
+            words: try data("en"), bigrams: try data("en-bigrams"), trigrams: try data("en-trigrams")
+        )
+    }
+
+    private func wrongLetters(_ sentences: [[String]], list: TypingWordList) -> (plain: Double, leaning: Double) {
+        let metrics = KeyboardMetrics.resolved(for: UITraitCollection { $0.verticalSizeClass = .regular })
+        let grid = KeyGridView(metrics: metrics, palette: KeyboardPalette(isDark: false))
+        grid.frame = CGRect(x: 0, y: 0, width: 393, height: metrics.gridHeight)
+        grid.layoutIfNeeded()
+        var map = grid.hitMap
+        var centres: [Character: KeyHitMap.Target] = [:]
+        for target in map.targets { if let letter = target.character, letter.isLetter { centres[letter] = target } }
+        var dice = Dice(state: 7)
+        var taps = 0, plain = 0, leaning = 0
+        for words in sentences {
+            for (position, word) in words.enumerated() {
+                let before = words[..<position].joined(separator: " ")
+                let followers = list.followers(of: PrecedingWord.context(in: before), limit: 12)
+                for (offset, letter) in word.enumerated() {
+                    guard let meant = centres[letter] else { continue }
+                    map.likelihood = list.nextLetterOdds(after: String(word.prefix(offset)), followers: followers)
+                    let point = CGPoint(
+                        x: meant.frame.midX + 9.5 * dice.gaussian(), y: meant.frame.midY + 10.5 * dice.gaussian()
+                    )
+                    taps += 1
+                    if map.targetIndex(at: point, characterOnly: true, leaning: false) != meant.index { plain += 1 }
+                    if map.targetIndex(at: point, characterOnly: true) != meant.index { leaning += 1 }
+                }
+            }
+        }
+        return (Double(plain) / Double(taps), Double(leaning) / Double(taps))
+    }
+
+    @Test func everydaySentencesHaveFarFewerWrongLetters() throws {
+        let text = try String(
+            contentsOf: Self.root.appendingPathComponent("tools/suggestions/sentences_heldout.tsv"), encoding: .utf8
+        )
+        let sentences = text.split(separator: "\n").filter { !$0.hasPrefix("#") }.map {
+            ($0.split(separator: "\t").last ?? "").lowercased().split(separator: " ")
+                .map { $0.filter { $0.isLetter || $0 == "'" } }
+        }
+        let wrong = wrongLetters(sentences, list: try Self.load())
+        print("TOUCH LEANING sentences: plain \(wrong.plain) leaning \(wrong.leaning)")
+        #expect(wrong.leaning < wrong.plain * 0.45)
+    }
+
+    /// Names and slang the list does not have must not pay much for it.
+    @Test func wordsTheListDoesNotHaveAreLeftNearlyAlone() throws {
+        let words = "vocaphone greptile accha theek kya haal bhai kubectl nginx xcode zomato swiggy blinkit brrr mhm hjkl"
+            .split(separator: " ").map(String.init)
+        let wrong = wrongLetters(Array(repeating: words, count: 40), list: try Self.load())
+        print("TOUCH LEANING unknown words: plain \(wrong.plain) leaning \(wrong.leaning)")
+        #expect(wrong.leaning < wrong.plain * 1.35)
     }
 }

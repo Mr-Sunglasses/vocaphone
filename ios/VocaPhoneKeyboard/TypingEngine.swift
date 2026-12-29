@@ -39,9 +39,9 @@ enum KeyboardMemoryBudget {
     /// suspended and reused.
     ///
     /// Some of what this extension allocates is never given back while the
-    /// process lives: every emoji drawn at panel size — in the emoji panel this
-    /// keyboard used to have — left about 50 KB in Core Text's glyph cache, and
-    /// no public API empties it. iOS reuses a suspended extension for the next
+    /// process lives: every emoji drawn at panel size with the system's font
+    /// (`EmojiRenderer` uses its own) leaves about 50 KB in Core Text's glyph
+    /// cache, and no public API empties it. iOS reuses a suspended extension for the next
     /// field, so that cache carried over from one session to the next until a
     /// keyboard in use went past its limit and was
     /// killed under the user's fingers — measured on an iPhone 14 Pro at 77 MB,
@@ -137,6 +137,8 @@ final class TypingEngine {
     /// Published on every composition change, including the empty one that
     /// clears it.
     var onNextCharacters: (([Character: Double]) -> Void)?
+    /// Whether a finger is on the keys.
+    var isTouched: () -> Bool = { false }
 
     private(set) var composer = WordComposer()
     private(set) var policy = TypingFieldPolicy.allowed
@@ -202,6 +204,12 @@ final class TypingEngine {
     /// this pause; the system checker joins only after the hand has really
     /// stopped.
     private static let checkerQuietPeriod: Duration = .milliseconds(250)
+    /// How long before its first question, which loads the system's
+    /// dictionaries: 136 and 323 ms in one piece on an iPhone 14 Pro. A pause
+    /// to think of a word is no place for that, so it waits for a rest, in a
+    /// word or after one, once for as long as iOS keeps the keyboard's
+    /// process. Our own dictionaries answer until then.
+    var checkerLoadPeriod: Duration = .seconds(3)
     private var pendingCheck: Task<Void, Never>?
     private let learned: LearnedWordStore
     private var cache = SuggestionCache()
@@ -246,7 +254,8 @@ final class TypingEngine {
     /// correction that finished it takes the same thing back.
     private var countedCommit: String?
     /// Words never offered (`OffensiveWords`), loaded with the word list.
-    private var offensive = OffensiveWords.empty
+    /// Not private, so a test can block a phrase of its own.
+    var offensive = OffensiveWords.empty
     /// Where each letter of the composition was tapped, one per character
     /// (`TapSpatialScore`). Realigned after every composer change, so an edit
     /// the keyboard did not see leaves unknowns rather than misattributed taps.
@@ -338,6 +347,13 @@ final class TypingEngine {
             cache.removeAll()
             localAnswers.removeAll()
             lastRefresh = nil
+            // The next letter was worked out from words of another language,
+            // and a swiped word still standing keeps `reconcile` from asking.
+            if pendingSwipe != nil {
+                publishNextCharacters(after: swipeContext, prefix: "")
+            } else if !wordList.serves(layout) {
+                publishNextCharacters(after: [])
+            }
         }
     }
 
@@ -408,7 +424,7 @@ final class TypingEngine {
         forms = SuggestionForms(names: [], table: wordList.capitalized)
         learnNames()
         onWordListLoaded?(wordList)
-        publishNextCharacters()
+        publishNextCharacters(after: precedingContext)
         refreshCurrentCandidates()
     }
 
@@ -634,7 +650,8 @@ final class TypingEngine {
         cache.removeAll()
         lastRefresh = nil
         publish(.none)
-        publishNextCharacters()
+        hasJustDeleted = false
+        publishNextCharacters(after: [])
     }
 
     /// Retire field work before UIKit starts switching apps or keyboards.
@@ -753,6 +770,7 @@ final class TypingEngine {
         chosenShift = nil
         hostHasWord = false
         isMidWord = document.isMidWord
+        hasJustDeleted = false
         let before = composer.text
         measured("composer.insert") { composer.insert(text, origin: origin) }
         if composer.text == before + text, text.count == 1 {
@@ -766,6 +784,7 @@ final class TypingEngine {
         pendingRevert = nil
         pendingSwipe = nil
         isMidWord = document.isMidWord
+        hasJustDeleted = true
         // The first delete into a typed word marks it as the one being fixed.
         if erasedWord == nil, composer.origin == .typed, composer.text.count >= 2 {
             erasedWord = composer.text
@@ -950,7 +969,10 @@ final class TypingEngine {
     /// strip can offer the runners-up for one tap, but it is marked `.swipe` and
     /// is therefore never autocorrected: the recogniser already picked from the
     /// dictionary, and correcting its answer would be two guesses stacked.
-    func noteSwipeWord(_ word: String, alternates: [String]) {
+    ///
+    /// `documentBefore` is the text it was typed after or, where the app has
+    /// answered already, up to and with the word and its space.
+    func noteSwipeWord(_ word: String, alternates: [String], documentBefore: String? = nil) {
         pendingCheck?.cancel()
         pendingCheck = nil
         pendingLocal?.cancel()
@@ -965,7 +987,17 @@ final class TypingEngine {
         pendingSwipe = PendingSwipe(word: word, alternates: alternates)
         pendingRevert = nil
         publishSwipeAlternates()
+        // The next tap starts the word after this one.
+        hasJustDeleted = false
+        let typed = word + " "
+        let before = documentBefore ?? ""
+        swipeContext = PrecedingWord.context(in: before.hasSuffix(typed) ? before : before + typed)
+        publishNextCharacters(after: swipeContext, prefix: "")
     }
+
+    /// The words up to and with the last swiped one, which say what comes next
+    /// for as long as it stands.
+    private var swipeContext: [String] = []
 
     /// The swiped word still standing before the cursor, if there is one.
     /// A swiped word and its alternates without any the keyboard may not
@@ -1133,7 +1165,15 @@ final class TypingEngine {
         pendingLocal = nil
         generation += 1
         lastRefresh = refreshInputs(document)
-        measured("nextCharacters") { publishNextCharacters() }
+        // Before the word being typed, which the document already ends in:
+        // asked about the whole of it, the word before was the half-typed
+        // word itself, and nothing ever followed that.
+        let isInDocument = document.before?.hasSuffix(composer.text) == true
+        let lead = isInDocument
+            ? document.before.map { String($0.dropLast(composer.text.count)) }
+            : document.before
+        let leadingWords = PrecedingWord.context(in: lead)
+        measured("nextCharacters") { publishNextCharacters(after: leadingWords) }
         guard KeyboardPreferences.typingSuggestionsEnabled, policy.allowsSuggestions
         else {
             publish(.none)
@@ -1167,15 +1207,10 @@ final class TypingEngine {
         calculation = InlineArithmetic.result(before: document.before)
         if !composition.isEmpty { prepareResources() }
         let origin = composer.origin
-        // Before the word being typed, which the document already ends in:
-        // asked about the whole of it, the word before was the half-typed
-        // word itself, and nothing ever followed that.
-        let isInDocument = document.before?.hasSuffix(composition) == true
         if document.before != nil { hostHasWord = isInDocument && !composition.isEmpty }
-        let lead = isInDocument ? document.before.map { String($0.dropLast(composition.count)) } : document.before
         let preceding = measured("precedingWord") { PrecedingWord.lastWord(in: lead) }
         precedingWord = preceding
-        precedingContext = PrecedingWord.context(in: lead)
+        precedingContext = leadingWords
         // A host that did not answer leaves the last answer standing, for as
         // long as nothing has been typed.
         if document != .unknown {
@@ -1196,11 +1231,17 @@ final class TypingEngine {
             publishStrip(
                 for: context(composition: "", origin: origin, preceding: preceding, checked: nil)
             )
+            // A rest after a word serves to load the checker as well.
+            if preceding != nil, !checker.isLoaded, !isMemoryConstrained {
+                pendingCheck = Task { @MainActor [weak self] in _ = await self?.loadCheckerAtRest(generation) }
+            }
             return
         }
 
         let key = SuggestionCache.Key(prefix: composition.lowercased(), language: language)
-        if let cached = cache.value(for: key) {
+        if let cached = cache.value(for: key),
+           !cached.leavesOutCompletions || wordListFillsStrip(for: composition)
+        {
             publishStrip(
                 for: context(
                     composition: composition,
@@ -1244,23 +1285,25 @@ final class TypingEngine {
         pendingCheck = Task { @MainActor [weak self] in
             try? await Task.sleep(for: Self.checkerQuietPeriod)
             guard !Task.isCancelled, let self, generation == self.generation else { return }
-            guard self.hasMemoryHeadroom() else {
-                self.reduceMemoryUsage()
-                return
-            }
-            if !self.hasResolvedLanguage {
-                self.language = self.resolvedLanguage()
-                self.hasResolvedLanguage = true
-            }
-            // Three questions, each of them slow, with the main thread given
-            // back between them: a finger that lands during one waits for that
-            // one and not for all three, and the rest are not asked.
+            // Our own dictionaries know the word, so it stands. All that is
+            // left to ask for is words to go on with, if ours are too few.
+            let isOurs = self.localAnswers[key]?.isKnown == true
+            let isFull = self.wordListFillsStrip(for: composition)
+            if isOurs, isFull { return }
+            guard await self.loadCheckerAtRest(generation) else { return }
+            // Up to three questions, two of them slow, with the main thread
+            // given back between them: a finger that lands during one waits
+            // for that one and not for all three, and the rest are not asked.
+            //
+            // The slow two only where the answer can show. Our own words come
+            // first in the row, so a rowful of them leaves no room for the
+            // checker's; and a word that is known is not a slip.
             guard await self.givesWay(generation) else { return }
-            let completions = self.checker.completions(for: composition, language: self.language)
+            let completions = isFull ? [] : self.checker.completions(for: composition, language: self.language)
             guard await self.givesWay(generation) else { return }
-            let guesses = self.checker.guesses(for: composition, language: self.language)
+            let isKnown = isOurs || self.checker.isKnown(composition, language: self.language)
             guard await self.givesWay(generation) else { return }
-            let isKnown = self.checker.isKnown(composition, language: self.language)
+            let guesses = isKnown ? [] : self.checker.guesses(for: composition, language: self.language)
             let key = SuggestionCache.Key(prefix: composition.lowercased(), language: self.language)
             let value = SuggestionCache.Value(
                 completions: completions,
@@ -1271,7 +1314,8 @@ final class TypingEngine {
                 // The dictionaries' own guesses when they have answered:
                 // the checker adds to them, it does not take them away.
                 similar: self.localAnswers[key]?.guesses
-                    ?? self.wordList.similarWords(to: composition, limit: 2)
+                    ?? self.wordList.similarWords(to: composition, limit: 2),
+                leavesOutCompletions: isFull
             )
             guard self.hasMemoryHeadroom() else {
                 self.reduceMemoryUsage()
@@ -1289,6 +1333,40 @@ final class TypingEngine {
                 )
             )
         }
+    }
+
+    /// Has the checker ready to be asked, or says not to. Its first load waits
+    /// for ``checkerLoadPeriod`` without a key, and for no finger to be down:
+    /// one that holds Space for the trackpad types nothing.
+    private func loadCheckerAtRest(_ generation: Int) async -> Bool {
+        if !checker.isLoaded {
+            repeat {
+                try? await Task.sleep(for: checkerLoadPeriod)
+                guard !Task.isCancelled, generation == self.generation else { return false }
+            } while isTouched()
+        }
+        guard hasMemoryHeadroom() else {
+            reduceMemoryUsage()
+            return false
+        }
+        if !hasResolvedLanguage {
+            language = resolvedLanguage()
+            hasResolvedLanguage = true
+        }
+        if !checker.isLoaded { checker.load(language: language) }
+        return true
+    }
+
+    /// Whether the word list alone has enough words that go on from
+    /// `composition`, and may be offered, to fill the row.
+    private func wordListFillsStrip(for composition: String) -> Bool {
+        guard wordList.serves(layout) else { return false }
+        return offensive.filter(
+            wordList.completions(for: composition, limit: 12),
+            after: precedingWord,
+            allowSwears: KeyboardPreferences.suggestSwearWords
+        )
+        .count { !blockedWords.contains($0.lowercased()) } >= TypingCandidates.slotCount
     }
 
     /// Lets waiting touches in, and says whether `generation` is still the
@@ -1656,29 +1734,37 @@ final class TypingEngine {
         KeyboardPreferences.suggestedEmojiRecents = emojiRecents
     }
 
-    /// The touch model's language half, recomputed whenever the composition
-    /// moves.
+    /// The touch model's language half, recomputed whenever the text before the
+    /// cursor moves. `context` is the words before the one being typed.
     ///
-    /// Guarded by the same policy as everything else here: a password field gets
-    /// no prediction, which means its keys get no bias either. Bounded scan, so
-    /// this stays affordable on the keystroke path — see
-    /// ``TypingWordList/nextCharacterWeights(after:scanLimit:)``.
-    private func publishNextCharacters() {
+    /// No opinion, and so no key that gives way to its neighbour:
+    /// - in a password field, or one for an address, a link or a username, where
+    ///   what is typed is not words;
+    /// - on a layout the word list does not serve, or in the middle of a word;
+    /// - straight after a delete. If the keyboard took a tap for the wrong
+    ///   letter, the same tap again must not end the same way.
+    private func publishNextCharacters(after context: [String], prefix: String? = nil) {
         guard let onNextCharacters else { return }
-        let composition = composer.text
-        guard policy.allowsTypingIntelligence, !composition.isEmpty, hasLoaded else {
-            if !lastNextCharacters.isEmpty {
-                lastNextCharacters = [:]
-                onNextCharacters([:])
-            }
-            return
-        }
-        let weights = wordList.nextCharacterWeights(after: composition)
-        guard weights != lastNextCharacters else { return }
-        lastNextCharacters = weights
-        onNextCharacters(weights)
+        let odds = nextLetterOdds(after: context, prefix: prefix ?? composer.text)
+        guard odds != lastNextCharacters else { return }
+        lastNextCharacters = odds
+        onNextCharacters(odds)
     }
 
+    private func nextLetterOdds(after context: [String], prefix: String) -> [Character: Double] {
+        guard policy.allowsSuggestions, policy.appliesCorrections, hasLoaded,
+              wordList.serves(layout), !isMidWord, !hasJustDeleted
+        else { return [:] }
+        return wordList.nextLetterOdds(
+            after: prefix,
+            // A name or an address says nothing about the word after it.
+            followers: policy.isProse ? wordList.followers(of: context, limit: 12) : [],
+            learned: prefix.isEmpty ? [] : learned.snapshot().mostUsed(startingWith: prefix, limit: 3).map(\.word)
+        )
+    }
+
+    /// Whether the last edit here was a delete.
+    private var hasJustDeleted = false
     private var lastNextCharacters: [Character: Double] = [:]
 
     /// Whether the cursor sits inside a word rather than at the end of one.

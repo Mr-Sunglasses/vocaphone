@@ -36,8 +36,6 @@ struct TypingCandidate: Equatable {
         /// Writing check's count: opens the panel with every suggestion and
         /// its reason. Only on the older bar; the surface has its own button.
         case writingReview
-        /// The system paste button, in an empty field (`FieldOffer.paste`).
-        case paste
         /// Switches to Apple's keyboard, for a code or a saved login.
         case nextKeyboard
         /// The answer to the sum before the cursor, "12*4=" offering 48

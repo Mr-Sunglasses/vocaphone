@@ -56,6 +56,8 @@ targets:
       - path: VocaPhoneKeyboard/KeyLayout.swift
       - path: VocaPhoneKeyboard/KeyHitMap.swift
       - path: VocaPhoneKeyboard/KeyView.swift
+      - path: VocaPhoneKeyboard/EmojiIcons.swift
+      - path: VocaPhoneKeyboard/EmojiCatalog.swift
       - path: VocaPhoneKeyboard/KeyGridView.swift
       # The grid traces what it does with every touch, so any target that
       # compiles the grid needs the trace in scope with it.
@@ -76,6 +78,7 @@ targets:
       - path: VocaPhoneKeyboard/DictationBarView.swift
       # The dictation surface itself, so the settings preview and the keyboard
       # lab show the thing the extension actually draws.
+      - path: VocaPhoneKeyboard/CandidateCells.swift
       - path: VocaPhoneKeyboard/DictationSurfaceView.swift
       - path: VocaPhoneKeyboard/DictationBarComponents.swift
       # The surface hosts Writing check's panel, which draws the client's report.
@@ -102,9 +105,8 @@ targets:
       - path: ../assets/keyboard
         name: SharedKeyboardData
         buildPhase: resources
-        # The full catalog is Android's emoji panel. iOS leaves emoji picking
-        # to the system emoji keyboard and reads only `suggestions.tsv`,
-        # and `strip.tsv`, what typing offers, in the keyboard.
+        # The full catalog is the keyboards' emoji pages, and `strip.tsv` what
+        # typing offers. The app reads only `suggestions.tsv`.
         excludes:
           - emoji/catalog.tsv
           - emoji/strip.tsv
@@ -170,11 +172,7 @@ targets:
       - path: ../assets/keyboard
         name: SharedKeyboardData
         buildPhase: resources
-        # The full catalog is Android's emoji panel. iOS leaves emoji picking
-        # to the system emoji keyboard and reads only `suggestions.tsv`
-        # and `strip.tsv`.
         excludes:
-          - emoji/catalog.tsv
           # The Chinese tables are the app's transcript funnel, never the
           # keyboard's: a megabyte the extension would carry and never read.
           - chinese/**
@@ -268,6 +266,8 @@ targets:
       - path: VocaPhoneKeyboard/KeyLayout.swift
       - path: VocaPhoneKeyboard/KeyHitMap.swift
       - path: VocaPhoneKeyboard/KeyView.swift
+      - path: VocaPhoneKeyboard/EmojiIcons.swift
+      - path: VocaPhoneKeyboard/EmojiCatalog.swift
       - path: VocaPhoneKeyboard/KeyGridView.swift
       - path: VocaPhoneKeyboard/KeyboardStack.swift
       # The grid traces what it does with every touch, so any target that
@@ -282,6 +282,10 @@ targets:
       - path: VocaPhoneKeyboard/KeyboardHaptics.swift
       # The accent map and its popover are pure data plus one measured view.
       - path: VocaPhoneKeyboard/KeyAlternatives.swift
+      # The emoji page: its catalog, how it draws without filling Core Text's
+      # cache, and its layout.
+      - path: VocaPhoneKeyboard/EmojiRenderer.swift
+      - path: VocaPhoneKeyboard/EmojiPageView.swift
       # Typing intelligence. The composer, the ranking and the autocorrect rules
       # are pure; the checker sits behind a protocol so tests never depend on
       # the user's own device dictionaries.
@@ -336,6 +340,7 @@ targets:
       - path: VocaPhoneKeyboard/DictationBarView.swift
       # The dictation surface itself, so the settings preview and the keyboard
       # lab show the thing the extension actually draws.
+      - path: VocaPhoneKeyboard/CandidateCells.swift
       - path: VocaPhoneKeyboard/DictationSurfaceView.swift
       - path: VocaPhoneKeyboard/DictationBarComponents.swift
       - path: VocaPhoneKeyboard/WritingCheckPanel.swift

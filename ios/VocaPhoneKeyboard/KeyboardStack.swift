@@ -65,7 +65,14 @@ final class KeyboardStack: UIStackView {
         DispatchQueue.main.async { taps.forEach { $0.isEnabled = true } }
     }
 
+    /// The emoji search's field and results, under the keys so that a key's
+    /// balloon covers them, and still theirs to touch.
+    weak var emojiSearch: UIView?
+
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if let emojiSearch, let hit = emojiSearch.hitTest(emojiSearch.convert(point, from: self), with: event) {
+            return hit
+        }
         if let topBarContainer, point.y < topBarContainer.frame.maxY { keepSystemTapsOut() }
         // 0. A status card over the keys takes every touch on it: the keys
         //    it covers must not type through it.
@@ -138,6 +145,7 @@ final class KeyboardStack: UIStackView {
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if super.point(inside: point, with: event) { return true }
+        if let emojiSearch, emojiSearch.point(inside: emojiSearch.convert(point, from: self), with: event) { return true }
         guard let keyGrid, !keyGrid.isHidden, keyGrid.alpha > 0 else { return false }
         let claimRect = keyGrid.frame.inset(by: UIEdgeInsets(
             top: -KeyboardChrome.gapAboveKeys,

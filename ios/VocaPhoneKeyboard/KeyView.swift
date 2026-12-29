@@ -311,6 +311,10 @@ final class KeyView: UIView {
                 systemName: "globe",
                 withConfiguration: symbolConfiguration
             )
+        case .emoji:
+            // Filled in the dark, outlined in the light, as Apple's is.
+            titleLabel.text = nil
+            symbolView.image = EmojiIcon.smile(filled: palette.isDark, side: 19.5)
         case .layoutSwitch:
             // Two letters rather than a glyph. Every symbol that means
             // "language" is either the globe — which belongs to the key that
@@ -329,10 +333,10 @@ final class KeyView: UIView {
             titleLabel.font = functionFont
             symbolView.image = nil
         case .newline:
-            if returnTitle == "return" {
+            if returnTitle == "return" || returnTitle == KeyLayout.checkmarkTitle {
                 titleLabel.text = nil
                 symbolView.image = UIImage(
-                    systemName: "return",
+                    systemName: returnTitle == "return" ? "return" : "checkmark",
                     withConfiguration: symbolConfiguration
                 )
             } else {
@@ -472,10 +476,12 @@ final class KeyView: UIView {
 
     private func applyColors(animated: Bool = false) {
         let style = renderedStyle
-        let background = isHighlighted
-            ? palette.pressedBackground(for: style)
-            : palette.background(for: style)
-        let foreground = palette.foreground(for: style)
+        // Search's ✓ is the system's blue, as on Apple's, not this app's own.
+        let isCheckmark = spec.cap == .newline && returnTitle == KeyLayout.checkmarkTitle
+        let background = isCheckmark
+            ? UIColor(red: 0, green: 122 / 255, blue: 1, alpha: isHighlighted ? 0.7 : 1)
+            : isHighlighted ? palette.pressedBackground(for: style) : palette.background(for: style)
+        let foreground = isCheckmark ? .white : palette.foreground(for: style)
         let apply = {
             self.backgroundColor = self.spec.cap.isInteractive ? background : .clear
             self.titleLabel.textColor = foreground

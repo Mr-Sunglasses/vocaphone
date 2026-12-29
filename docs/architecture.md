@@ -1125,17 +1125,19 @@ Three constraints shape the design:
    work. Below 25 MiB of headroom, or on a UIKit memory warning, it releases
    the system checker, suggestion cache and hidden key planes. Cleanup is
    silent and preserves the visible plane, basic typing, bundled suggestions
-   and correction undo. The keyboard has no emoji panel of its own; emoji come
-   from the system emoji keyboard via the globe key.
+   and correction undo. The emoji page's pictures go too.
    System dictionary work resumes lazily after five consecutive one-second
    samples with at least 35 MiB available. These are conservative policy
    thresholds, not platform limits or a measured guarantee. iOS can still terminate an
    extension without delivering a warning; these checks cannot guarantee survival.
 
-   Some memory never comes back while the process lives. Every emoji drawn at
-   panel size leaves about 50 KB in Core Text's glyph cache, so the panel's grid
-   and search show each emoji once and offer skin tones on a long press. A pair
-   in two different tones has no row to live in and keeps its own cell. A
+   Some memory never comes back while the process lives. Every emoji drawn
+   with the system's font leaves about 50 KB in Core Text's glyph cache. So the
+   iPhone's emoji page (`EmojiRenderer`) draws with a font of its own, made
+   from the system emoji font's file and thrown away every 60 emoji, and the
+   cache goes with it. Scrolled through every category on an iPhone 14 Pro
+   (iOS 27.3), the keyboard stayed between 27 and 39 MB. If the file cannot be
+   opened, the system's font is used. A
    keyboard that leaves the screen at 60% or more of its limit (footprint plus
    available) records `keyboardRecycled` and ends its own process. The next
    field gets a cold start instead of a kill while the user is typing. Session
@@ -1171,8 +1173,12 @@ unless noted):
   still a space. Up and down move between rows of the text the field shared
   (`CursorLineMove`, rows estimated from the keyboard width).
 - **Quick accents.** Optional: a held letter opens on its main accent.
-- **Empty-field chips (iOS).** `FieldOffer`: the system Paste button after a
-  recent copy, and Apple's keyboard for one-time codes and saved logins.
+- **Empty-field chips (iOS).** `FieldOffer`: Apple's keyboard for one-time
+  codes and saved logins. Paste is in More.
+- **Emoji page (iOS).** iOS gives a keyboard no way to open Apple's, so the
+  smiley key opens `EmojiPageView`, laid out as Apple's. A keyboard has no
+  keyboard for a field of its own: while the page searches, the controller
+  sends the letter keys to `typeIntoEmojiSearch`, never to the app's field.
 - **Push to talk (iOS).** A still 0.35 s hold on Dictate starts at once and
   lifting finishes; sliding opens the styles. Only where dictation does not
   leave the field.

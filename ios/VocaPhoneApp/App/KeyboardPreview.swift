@@ -167,7 +167,9 @@ final class KeyboardPreviewContainer: UIView {
         }()
         grid.metrics = gridMetrics
         grid.palette = palette
-        grid.showsGlobeKey = true
+        // As on an iPhone without a Home button, where iOS draws the globe.
+        grid.showsGlobeKey = false
+        grid.showsEmojiKey = true
         grid.showsNumberRow = numberRow
         grid.oneHandedSide = oneHanded
         grid.shiftState = .off

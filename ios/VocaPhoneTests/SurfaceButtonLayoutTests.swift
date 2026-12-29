@@ -59,7 +59,7 @@ struct SurfaceButtonLayoutTests {
     @Test(arguments: widths) func stripButtonsAreNeverSqueezed(width: CGFloat) throws {
         for landscape in [false, true] {
             let strip = SurfaceStripMetrics(isCompactHeight: landscape, isNarrow: SurfaceStripMetrics.isNarrow(width))
-            for candidates in [[], Self.longWords, [TypingCandidate(text: "Paste", kind: .paste)]] {
+            for candidates in [[], Self.longWords] {
                 let all = try frames(width: width, landscape: landscape) {
                     $0.hasTypedThisSession = true
                     $0.showsWritingButton = true
@@ -100,13 +100,10 @@ struct SurfaceButtonLayoutTests {
                         $0.showsWritingButton = writing
                         $0.favouriteLanguageLabel = language
                         $0.primaryLabel = "Dictate"
-                        $0.typing.onOpenClipboard = {}
-                        $0.candidates = [TypingCandidate(text: "Paste", kind: .paste)]
+                        $0.candidates = Self.longWords
                     }
                     let label = "\(screen) \(landscape) \(language ?? "none") \(writing)"
                     try checkFullRow(all, width: width, compact: compact, language: language, writing: writing, label)
-                    let paste = try control("Paste", in: all)
-                    if screen >= 375, compact { #expect(paste.width >= 65.9, "\(paste) \(label)") }
                 }
             }
         }
@@ -115,8 +112,8 @@ struct SurfaceButtonLayoutTests {
     private func checkFullRow(
         _ all: [String: CGRect], width: CGFloat, compact: Bool, language: String?, writing: Bool, _ label: String
     ) throws {
-        var expected: Set = ["Paste", "Clipboard history", "Action"]
-        expected.formUnion(compact ? ["More"] : ["Transcription language", "Writing style"])
+        var expected: Set = ["Action"]
+        expected.formUnion(["More"] + (compact ? [] : ["Transcription language"]))
         if language != nil { expected.insert("Favourite language") }
         if writing { expected.insert("Writing check") }
         #expect(Set(all.keys) == expected, "\(label)")
@@ -128,15 +125,9 @@ struct SurfaceButtonLayoutTests {
         // What the buttons need, from the sizes they came out at.
         let needed = row.reduce(0) { $0 + $1.width }
         #expect(needed <= width, "\(needed) of \(width) \(label)")
-        for (name, frame) in all where name != "Paste" && name != "Clipboard history" {
+        for (name, frame) in all {
             #expect(frame.width >= 43.9, "\(name) \(frame) \(label)")
         }
-        // What is marked as Paste is the control, which alone pastes.
-        let paste = try control("Paste", in: all)
-        #expect(paste.width >= 36.9 && paste.height >= 36.9, "\(paste) \(label)")
-        // Its whole circle, whatever air is left beside it.
-        let history = try control("Clipboard history", in: all)
-        #expect(history.width >= 37.9, "\(history) \(label)")
     }
 
     /// iOS 17 and 18 have a taller strip. A narrow one draws the same circles
@@ -187,7 +178,7 @@ struct SurfaceButtonLayoutTests {
             stack.hitTest(point, with: nil).map { $0 === grid || $0.isDescendant(of: grid) } ?? false
         }
         let buttons = state.stripButtons.frames
-        try #require(Set(buttons.keys) == Set(["Writing check", "Action"] + (compact ? ["More"] : ["Transcription language", "Writing style"])))
+        try #require(Set(buttons.keys) == Set(["Writing check", "Action", "More"] + (compact ? [] : ["Transcription language"])))
         let low = strip - 4
         #expect(!isLetter(CGPoint(x: width / 2, y: low)), "nothing typed yet")
 

@@ -379,7 +379,7 @@ struct BlockedWordTests {
         // A correction chip is the everyday word it corrects to; holding it
         // must not block "the" everywhere.
         for kind in [TypingCandidate.Kind.correction, .literal, .revert, .emoji, .writingFix,
-                     .writingReview, .paste, .nextKeyboard, .calculation] {
+                     .writingReview, .nextKeyboard, .calculation] {
             #expect(!TypingCandidate(text: "x", kind: kind).isBlockable)
         }
     }

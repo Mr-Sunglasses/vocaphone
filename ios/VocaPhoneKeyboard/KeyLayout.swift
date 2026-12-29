@@ -140,6 +140,9 @@ enum KeyCap: Equatable {
     /// for somebody else's keyboard: these are two different destinations and
     /// sharing one key made the common one cost a long press.
     case layoutSwitch
+    /// Opens this keyboard's own emoji page (`EmojiPageView`). iOS gives a
+    /// keyboard no way to open Apple's.
+    case emoji
     /// A hole in the grid. The numeric keypads are a 3x4 block with one empty
     /// corner, and iOS leaves that corner genuinely empty rather than
     /// stretching its neighbours across it.
@@ -180,6 +183,7 @@ enum KeyCap: Equatable {
         case .newline: return "Return"
         case .globe: return "Next keyboard"
         case .layoutSwitch: return "Next language"
+        case .emoji: return "Emoji"
         case .blank: return ""
         case let .plane(plane):
             switch plane {
@@ -284,6 +288,7 @@ enum KeyLayout {
         layout: TypingLayout = .fallback,
         includesGlobe: Bool,
         includesLayoutSwitch: Bool = false,
+        includesEmoji: Bool = false,
         returnIsProminent: Bool,
         punctuation: BottomRowPunctuation? = nil,
         numberRow: Bool = false,
@@ -303,6 +308,7 @@ enum KeyLayout {
                     punctuation: punctuation,
                     includesGlobe: includesGlobe,
                     includesLayoutSwitch: includesLayoutSwitch,
+                    includesEmoji: includesEmoji,
                     returnIsProminent: returnIsProminent
                 ),
             ]
@@ -320,6 +326,7 @@ enum KeyLayout {
                     punctuation: nil,
                     includesGlobe: includesGlobe,
                     includesLayoutSwitch: includesLayoutSwitch,
+                    includesEmoji: includesEmoji,
                     returnIsProminent: returnIsProminent
                 ),
             ]
@@ -340,11 +347,15 @@ enum KeyLayout {
                     punctuation: nil,
                     includesGlobe: includesGlobe,
                     includesLayoutSwitch: includesLayoutSwitch,
+                    includesEmoji: includesEmoji,
                     returnIsProminent: returnIsProminent
                 ),
             ]
         }
     }
+
+    /// The return key's title that is drawn as a ✓, which ends an emoji search.
+    static let checkmarkTitle = "✓"
 
     /// The digits above the letters, when Settings asks for them.
     ///
@@ -433,12 +444,13 @@ enum KeyLayout {
         var planeSwitch: CGFloat
         var globe: CGFloat?
         var layoutSwitch: CGFloat?
+        var emoji: CGFloat?
         /// Each of the field's own keys, and how many there are.
         var punctuation: CGFloat = 0
         var punctuationCount = 0
         var newline: CGFloat
 
-        var leading: CGFloat { planeSwitch + (globe ?? 0) + (layoutSwitch ?? 0) }
+        var leading: CGFloat { planeSwitch + (globe ?? 0) + (layoutSwitch ?? 0) + (emoji ?? 0) }
         var trailing: CGFloat { punctuation * CGFloat(punctuationCount) + newline }
         /// How far the spacebar's centre sits from the keyboard's, in columns.
         /// Zero is the goal; the sign says which way it leans.
@@ -450,7 +462,38 @@ enum KeyLayout {
         static func resolved(
             includesGlobe: Bool,
             includesLayoutSwitch: Bool = false,
+            includesEmoji: Bool = false,
             punctuation: BottomRowPunctuation? = nil
+        ) -> BottomRowColumns {
+            let columns = widths(
+                includesGlobe: includesGlobe,
+                includesLayoutSwitch: includesLayoutSwitch,
+                includesEmoji: includesEmoji,
+                punctuation: punctuation
+            )
+            // An address needs its own keys more than it needs an emoji. Where
+            // a globe and a language key already crowd them, the emoji key goes
+            // rather than leave Space, or `.com`, too thin to hit.
+            let isTooThin = punctuation?.keepsSpacebar == false
+                ? columns.punctuation < 1
+                : columns.spacebar < minimumEmojiSpacebarColumns
+            guard includesEmoji, isTooThin else { return columns }
+            return widths(
+                includesGlobe: includesGlobe,
+                includesLayoutSwitch: includesLayoutSwitch,
+                includesEmoji: false,
+                punctuation: punctuation
+            )
+        }
+
+        /// The spacebar on Apple's email row, which has an emoji key too.
+        private static let minimumEmojiSpacebarColumns: CGFloat = 2.5
+
+        private static func widths(
+            includesGlobe: Bool,
+            includesLayoutSwitch: Bool,
+            includesEmoji: Bool,
+            punctuation: BottomRowPunctuation?
         ) -> BottomRowColumns {
             // Measured on Apple's iOS 26 keyboard at the same 402pt width:
             //   plain:  2.5 |       5       | 2.5
@@ -458,9 +501,10 @@ enum KeyLayout {
             //   email:  1.25 | 1.25 | 2.5 | 1.25 | 1.25 | 2.5
             //   URL:    1.25 | 1.25 | 1.67 | 1.67 | 1.67 | 2.5
             //   web:    1.25 | 1.25 | 4.75 | 1 | 1.75
-            // iOS sometimes supplies the globe in its own row below the
-            // extension. In that case 123 occupies the two native leading
-            // slots instead of leaving Space unnaturally wide.
+            // iOS usually supplies the globe in its own row below the
+            // extension, and the emoji key has that slot, as on Apple's. With
+            // neither, 123 occupies the two native leading slots instead of
+            // leaving Space unnaturally wide.
             // A language key is a fifth thing on a row Apple balances with
             // four, and something has to give. The first attempt gave the
             // same thing away every time — every function key trimmed to a
@@ -480,6 +524,7 @@ enum KeyLayout {
                     planeSwitch: plane,
                     globe: includesGlobe ? function : nil,
                     layoutSwitch: includesLayoutSwitch ? function : nil,
+                    emoji: includesEmoji ? function : nil,
                     newline: min(newline, punctuation?.newline ?? newline)
                 )
                 guard let punctuation else { return row }
@@ -491,8 +536,9 @@ enum KeyLayout {
                 row.punctuationCount = punctuation.keys.count
                 return row
             }
-            guard includesLayoutSwitch, punctuation?.keepsSpacebar != false else {
-                let plane: CGFloat = includesGlobe || includesLayoutSwitch ? 1.25 : 2.5
+            let isCrowded = includesLayoutSwitch || (includesGlobe && includesEmoji)
+            guard isCrowded, punctuation?.keepsSpacebar != false else {
+                let plane: CGFloat = includesGlobe || includesLayoutSwitch || includesEmoji ? 1.25 : 2.5
                 return row(plane: plane, function: 1.25, newline: minimumReturnColumns)
             }
             let candidates = [
@@ -544,11 +590,13 @@ enum KeyLayout {
         punctuation: BottomRowPunctuation?,
         includesGlobe: Bool,
         includesLayoutSwitch: Bool,
+        includesEmoji: Bool,
         returnIsProminent: Bool
     ) -> KeyRow {
         let columns = BottomRowColumns.resolved(
             includesGlobe: includesGlobe,
             includesLayoutSwitch: includesLayoutSwitch,
+            includesEmoji: includesEmoji,
             punctuation: punctuation
         )
         var keys = [
@@ -560,6 +608,9 @@ enum KeyLayout {
         ]
         if let globe = columns.globe {
             keys.append(KeySpec(cap: .globe, width: .multiple(globe), style: .function))
+        }
+        if let emoji = columns.emoji {
+            keys.append(KeySpec(cap: .emoji, width: .multiple(emoji), style: .function))
         }
         if let layoutSwitch = columns.layoutSwitch {
             keys.append(
@@ -1053,15 +1104,6 @@ struct KeyboardPalette: Equatable {
     /// ``standardKey`` as it looks on the keyboard, for a system control that
     /// has to be opaque and still match the keys around it.
     var opaqueKey: UIColor { standardKey.compositedOver(background) }
-
-    /// The strip's glass buttons as they look on the keyboard, for the same
-    /// reason (iPhone 14 Pro, iOS 27.3: 240 in light, 60 in dark).
-    var opaqueGlass: UIColor {
-        guard usesUnifiedSystemKeyFill else { return opaqueKey }
-        return isDark
-            ? UIColor(red: 60 / 255, green: 60 / 255, blue: 60 / 255, alpha: 1)
-            : UIColor(red: 240 / 255, green: 241 / 255, blue: 245 / 255, alpha: 1)
-    }
 
     /// Visibly a step down from ``standardKey``, and neutral — a muddy or blue
     /// function key is what made the old palette read as someone else's product.

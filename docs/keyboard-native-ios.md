@@ -94,7 +94,7 @@ keyboard grew by up to 49 pt and the keys jumped down.
 
 - Up to three suggestions now stand in three equal cells with a divider
   between them and the text centred, as Apple's do. Before, they were
-  left-aligned capsules in a scrolling row. More than three, or a paste or
+  left-aligned capsules in a scrolling row. More than three, or a
   writing-fix chip, still scrolls.
 - The strip had a hard tinted band behind it: the container clipped the glass
   buttons' shadow. It no longer clips.
@@ -114,7 +114,20 @@ Measured from a 60 fps recording of the simulator, typing one letter a second:
 - The shipped spelling dictionary (`WritingSpelling`, the one Writing check
   uses) answers each keystroke off the main thread, a few milliseconds later.
   The system's `UITextChecker` is still asked after a 250 ms pause, because it
-  can only run on the main thread and takes 50–135 ms.
+  can only run on the main thread and takes 10–35 ms. It is not asked about a
+  word the dictionary knows, or for completions the word list already has. Its
+  first use loads the system's dictionaries, 136 and 323 ms in two runs, so it
+  waits for three seconds without a key.
+- The row's words are native labels that take new text (`CandidateCells`). As a
+  SwiftUI row each letter rebuilt the buttons. Measured while typing on an
+  iPhone 14 Pro, iOS 27.3, Release build, about 190 keys in each run:
+
+  | Main thread, per touch | Before | After |
+  | --- | --- | --- |
+  | Whole turn, median | 18.6 ms | 10.1 ms |
+  | Turns over 16 ms | 86 of 124 | 5 of 139 |
+
+  Both include the cost of the test's own accessibility session.
 - A space corrects a typo from the dictionary's answer alone only when the
   guess is one it is sure of and the letters are not the start of a longer
   word. Anything less certain is offered in the row and waits for the checker.
@@ -153,7 +166,8 @@ What the row chooses (`SuggestionRanker`):
   (`<s>`) and for any word (`<*>`) are used when the data has them.
 - At the start of a message or sentence the row offers the data's `<s>` line, or
   "I", "The" and "We" without one, and after a comma "I", "and" and "but". It was
-  empty there. Paste and one-time-code chips still come first in an empty field.
+  empty there. One-time-code and password chips still come first in an empty
+  field.
 - The words offered next are in the case the keys show: lowercase once Shift is
   turned off, capitals under Caps Lock.
 - The word list and the next-word table are flat arrays, not dictionaries of
@@ -207,6 +221,33 @@ Before is the old ranking on the same word files.
   quick letters could come out in the wrong order or one could be lost if the
   first finger slid. A held letter, digit, symbol or space is now typed when
   another finger lands.
+- **Leaning towards the expected letter.** A finger that lands just over the
+  line between two letters now types the one the word is asking for, as on
+  Apple's keyboard: "r", "i", then the edge of "h" next to "g" is "rig". It is
+  worked out from how common the words are that go on from what is typed and
+  from the words before (`TypingWordList.nextLetterOdds`,
+  `KeyHitMap.likelihood`). The old version moved the line by 3 pt at most.
+  - The middle of a key, about three fifths of it each way, always types what
+    it shows. Only letters are weighed: space, Shift, Delete and the digits
+    stay where they are drawn.
+  - The first letter after a delete is taken as pressed, so a wrong guess is
+    not repeated. So is everything in fields for links, addresses, usernames
+    and passwords, and on layouts the word list does not serve.
+  - With two fingers down at once the new key used to be chosen before the
+    held one had been typed, so the guess was one letter behind.
+  - `TouchLeaningTests` types the held-out sentences of `tools/suggestions`
+    with simulated misses. Apple's own reaches about as far: of six words tried
+    on both, five gave way at the same point, to within 3 pt.
+- **Taps that land low.** The same points were tapped on both keyboards (iPhone
+  14 Pro, iOS 27.3). Side by side the lines between letters are where Apple's
+  are. Between rows Apple's line is 4.5 pt under the middle of the gutter, 1 pt
+  above the next row's keys, because fingers land lower than they aim; ours ran
+  through the middle. It is Apple's now (`KeyHitMap.lowTouch`).
+- **Fingers that roll.** A thumb slides a little as it presses. Apple keeps the
+  letter it landed on for 16 pt of that and gives it up at 18, wherever on the
+  key it landed. Ours measured from the key's edge, so a thumb that landed 12 pt
+  off the middle lost its letter after 11 pt. It now has to travel 17 pt as well
+  (`KeyHitMap.roll`).
 - **Haptic on touch-down.** The tap came when the key was released. It now
   comes when the finger lands, with the click, as on Apple's keyboard.
 - **Keys at the screen edge.** iOS holds back touches near the left and right
@@ -276,6 +317,10 @@ Before is the old ranking on the same word files.
   | `.webSearch`, iOS 27 | space, Go |
   | `.twitter` | space, `@`, `#`, Return (Apple drops Return) |
 
+  Every one of them but `.asciiCapable` also has the smiley key after `123`, a
+  letter and a quarter wide, as Apple's does when the globe is under the
+  keyboard. It is left out where Space would fall under two and a half letters.
+
   Measured in Safari and in native fields on iOS 26.5. On iOS 27.3 email and
   URL fields were measured; Safari's row there is as seen on an iPhone, not
   measured. The 123 page is always the plain row and has `.` and `/`. Holding
@@ -284,6 +329,31 @@ Before is the old ranking on the same word files.
   `.URL` fields open on the saved layout if it is Latin, else on the first
   Latin one turned on, else on English. The saved choice does not change.
 - **The decimal pad** types the region's decimal separator.
+
+## Emoji
+
+iOS gives a third-party keyboard no way to open Apple's emoji keyboard, so the
+smiley key opens a page of our own with Apple's measurements. Taken on an
+iPhone 14 Pro (393 pt, iOS 27.3) and an iPhone 17 simulator (402 pt, iOS 26.5):
+
+| | iOS 27 | iOS 26 |
+| --- | --- | --- |
+| Taller than the letters | 52 pt | the same is used |
+| Search field | 40 pt pill, 9 pt from the sides, 94 pt above the keys' top | same |
+| Rows, and columns apart | 4, 52 × 52 pt | 5, 38.5 × 46 pt |
+| Emoji | 38 pt | 32 pt |
+| Category headings | none | 12 pt capitals |
+| Tabs | ABC, 9 categories, Delete; a 30 pt circle behind the chosen one | same |
+
+- Ours is 58 pt taller than the letters, not 52: an app whose composer hangs on
+  the keyboard gets no band from iOS, and the field would touch the edge.
+- Smileys and people are one category, as on Apple's. What is used most comes
+  first, once there is something in it.
+- Searching puts the letters back under one row of results, with a blue tick
+  for Return and no smiley key. Before anything is typed the row shows what is
+  used most. Whole words come first, then an emoji's own name, then its other
+  words, so the order is not always Apple's.
+- Apple's stickers and Genmoji are not offered. iOS has no way to ask for them.
 
 ## Accents and held keys
 

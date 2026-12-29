@@ -395,7 +395,7 @@ enum SettingsHelp {
                     + "text you copied, each up to 2,000 characters, for as long as you "
                     + "choose: an hour, a day or a week. Pinned clips stay until you "
                     + "unpin them or clear the history.",
-                "Open it with the clipboard button beside Paste, or from More. Tap a "
+                "Open it from More on the keyboard. Tap a "
                     + "clip to type it, swipe it away to delete it, and use Clear to "
                     + "remove everything not pinned.",
             ]),

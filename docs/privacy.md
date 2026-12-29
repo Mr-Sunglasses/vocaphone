@@ -575,9 +575,11 @@ The iOS keyboard completes, corrects and predicts entirely on the device.
   is then fixed on space; one fixed two ways, or whose fix the user took back,
   never is. Only those word pairs are kept, never the text around them, and
   "Reset learned words" erases them with the words.
-- **Emoji picked from the row.** With Learn as I type on, the last 30 emoji
-  tapped in the iPhone keyboard's suggestion row are kept in the App Group, so
-  the one the user prefers leads. Only the emoji, never the word. "Reset
+- **Emoji picked.** With Learn as I type on, the last 30 emoji tapped in the
+  iPhone keyboard's suggestion row or on its emoji page are kept in the App
+  Group, so the one the user prefers leads and the page can show what is used
+  most. Only the emoji, never the word or what was typed in the page's search,
+  which is matched on the phone and forgotten when the page closes. "Reset
   learned words" erases them. Android uses the emoji panel's recents, which a
   password or incognito field never adds to.
 - **Where the fingers landed.** While a word is being typed, the keyboard keeps
@@ -591,16 +593,12 @@ The iOS keyboard completes, corrects and predicts entirely on the device.
   (never Universal Clipboard) and can be turned off in Settings › Hardware
   keyboard › Copy the transcript. vocaphone never learns which keys were
   pressed, only that its intent ran. See [iPad hardware keyboard](ipad-hardware-keyboard.md).
-- **Clipboard.** The keyboard never reads the clipboard to decide anything. In
-  an empty field it checks only whether the clipboard changed recently
-  (`UIPasteboard.changeCount`) and whether it holds text, and then offers the
-  system Paste button, which hands the clipboard to the keyboard only when the
-  user taps it — so iOS shows no "Allow Paste" prompt. The change count of the
-  last copy seen and pasted is kept in the App Group, never what was copied.
+- **Clipboard.** The keyboard never reads the clipboard to decide anything.
+  Paste, in More, is the system's own button, which hands the clipboard to the
+  keyboard only when the user taps it — so iOS shows no "Allow Paste" prompt.
 - **Clipboard history (optional, off by default, Full Access only).** With
   Settings › Keyboard › Clipboard history on, the keyboard keeps recent text
-  clips so they can be typed again from the clipboard panel (beside Paste, and
-  in More). It never polls the clipboard and never reads it when the keyboard
+  clips so they can be typed again from the clipboard panel (in More). It never polls the clipboard and never reads it when the keyboard
   appears: it reads `UIPasteboard` content only when the user opens the panel
   (once per copy, tracked by `changeCount`, which iOS may answer with its own
   paste prompt), takes the text the system Paste button hands over on a tap,
@@ -702,8 +700,8 @@ learned (see Learning from corrections above); only the "heard → corrected"
 pairs are kept. Swipe typing matches the
 finger path against the same on-phone English word list and does not read the
 field. Swipe and suggestions
-are English only; the app does not download other keyboard language packs. The clipboard chip and
-optional clipboard history read
+are English only; the app does not download other keyboard language packs. The clipboard chip
+(Android) and optional clipboard history read
 clips only while the input view is showing; history stays on the phone. Neither
 path is used to insert a transcript.
 

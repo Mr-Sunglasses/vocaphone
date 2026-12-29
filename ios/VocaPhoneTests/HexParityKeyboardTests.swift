@@ -194,33 +194,11 @@ struct HexParityKeyboardTests {
 
     // MARK: Empty-field chips
 
-    @Test func emptyFieldsOfferWhatOnlyTheyNeed() {
-        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: .oneTimeCode, hasFullAccess: false,
-                                  hasRecentUnpastedCopy: false) == .oneTimeCode)
-        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: .password, hasFullAccess: true,
-                                  hasRecentUnpastedCopy: true) == .passwords)
-        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: nil, hasFullAccess: true,
-                                  hasRecentUnpastedCopy: true) == .paste)
-        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: nil, hasFullAccess: false,
-                                  hasRecentUnpastedCopy: true) == nil)
-        #expect(FieldOffer.decide(fieldIsEmpty: false, contentType: .oneTimeCode, hasFullAccess: true,
-                                  hasRecentUnpastedCopy: true) == nil)
-    }
-
-    @Test func aCopyIsOfferedOnceAndOnlyWhileRecent() throws {
-        let suite = "hex-parity-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let start = Date()
-        #expect(ClipboardWatch.hasRecentUnpastedCopy(changeCount: 7, hasStrings: true, defaults: defaults, now: start))
-        #expect(!ClipboardWatch.hasRecentUnpastedCopy(changeCount: 7, hasStrings: false, defaults: defaults, now: start))
-        #expect(!ClipboardWatch.hasRecentUnpastedCopy(
-            changeCount: 7, hasStrings: true, defaults: defaults,
-            now: start.addingTimeInterval(FieldOffer.recentCopyWindow + 1)
-        ))
-        #expect(ClipboardWatch.hasRecentUnpastedCopy(changeCount: 8, hasStrings: true, defaults: defaults, now: start))
-        ClipboardWatch.notePasted(changeCount: 8, defaults: defaults)
-        #expect(!ClipboardWatch.hasRecentUnpastedCopy(changeCount: 8, hasStrings: true, defaults: defaults, now: start))
+    @Test func emptyFieldsOfferWhatOnlyAppleKeyboardHas() {
+        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: .oneTimeCode) == .oneTimeCode)
+        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: .password) == .passwords)
+        #expect(FieldOffer.decide(fieldIsEmpty: true, contentType: nil) == nil)
+        #expect(FieldOffer.decide(fieldIsEmpty: false, contentType: .oneTimeCode) == nil)
     }
 
     // MARK: Dictation

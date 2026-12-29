@@ -357,7 +357,9 @@ final class KeyboardLabContainer: UIView {
         }()
         grid.metrics = gridMetrics
         grid.palette = palette
-        grid.showsGlobeKey = true
+        // As on an iPhone without a Home button, where iOS draws the globe.
+        grid.showsGlobeKey = false
+        grid.showsEmojiKey = true
 
         let bar = self.bar ?? {
             let created = DictationBarView(metrics: barMetrics, palette: palette)

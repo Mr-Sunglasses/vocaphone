@@ -23,9 +23,16 @@ protocol SpellChecking: AnyObject {
     /// Whether the checker recognises the word at all.
     func isKnown(_ word: String, language: String) -> Bool
     func releaseMemory()
+    /// Whether the dictionaries are in memory, so that a question costs what
+    /// it costs and not their loading as well.
+    var isLoaded: Bool { get }
+    /// Brings them in. Slow, and in one piece.
+    func load(language: String)
 }
 
 extension SpellChecking {
+    var isLoaded: Bool { true }
+    func load(language: String) {}
     func releaseMemory() {}
 }
 
@@ -62,10 +69,18 @@ final class SystemSpellChecker: SpellChecking {
     }
 
     /// Whether the dictionaries have actually been paid for yet.
-    var isLoaded: Bool { loaded != nil }
+    private(set) var isLoaded = false
+
+    /// Making the checker loads nothing, and neither does asking whether a
+    /// word is right: the first completion does.
+    func load(language: String) {
+        _ = completions(for: "th", language: language)
+        isLoaded = true
+    }
 
     func releaseMemory() {
         loaded = nil
+        isLoaded = false
     }
 
     /// The languages the checker has data for. Also deferred: enumerating them
@@ -181,6 +196,9 @@ struct SuggestionCache {
         /// letting an equally expensive scan straight through it. Typing a name,
         /// which is exactly when nothing is in the list, was the worst case.
         var similar: [String] = []
+        /// The checker was not asked for words to go on with, our own having
+        /// filled the row. After another word some of those may not be offered.
+        var leavesOutCompletions = false
     }
 
     private var storage: [Key: Value] = [:]

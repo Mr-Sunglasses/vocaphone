@@ -237,7 +237,6 @@ struct KeyboardGeometryTests {
         #expect(CandidateRowLayout.usesEqualCells(Array(words.prefix(1))))
         #expect(!CandidateRowLayout.usesEqualCells([]))
         #expect(!CandidateRowLayout.usesEqualCells(words + [TypingCandidate(text: "word", kind: .completion)]))
-        #expect(!CandidateRowLayout.usesEqualCells([TypingCandidate(text: "Paste", kind: .paste)]))
     }
 
     /// The strip is the shortest of the three bar shapes, in every orientation

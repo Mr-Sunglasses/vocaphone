@@ -197,7 +197,8 @@ struct LocalSpellingTests {
         }
     }
 
-    /// The checker does not know "thx"; this keyboard's own dictionary does.
+    /// The checker does not know "thx"; this keyboard's own dictionary does,
+    /// and so the checker is not asked.
     @Test func aWordTheDictionaryAcceptsIsNotCorrectedByTheChecker() async {
         final class GuessingChecker: SpellChecking {
             private(set) var asked = false
@@ -211,10 +212,9 @@ struct LocalSpellingTests {
         let checker = GuessingChecker()
         await withEngine(checker: checker) { engine in
             engine.insert("thx", document: DocumentSnapshot(before: "thx"))
-            for _ in 0..<200 where !checker.asked {
-                try? await Task.sleep(for: .milliseconds(10))
-            }
-            #expect(checker.asked)
+            // Well past the pause after which the checker is asked.
+            try? await Task.sleep(for: .milliseconds(600))
+            #expect(!checker.asked)
             #expect(engine.strip.autocorrection == nil)
         }
     }

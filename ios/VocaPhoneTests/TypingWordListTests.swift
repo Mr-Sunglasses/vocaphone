@@ -119,33 +119,47 @@ struct TypingWordListPrecomputationTests {
     }
 
     /// After "th" the language plainly expects "e", and that is what lets the
-    /// hit map forgive a finger that lands in the gutter beside it.
-    @Test func theExpectedNextLetterLeadsTheWeights() {
-        let weights = Self.list.nextCharacterWeights(after: "th")
-        #expect(weights["e"] == 1, "the peak is always normalised to 1")
-        #expect((weights["a"] ?? 0) > 0)
-        #expect((weights["a"] ?? 0) < 1)
+    /// hit map forgive a finger that lands just over the line beside it.
+    @Test func theOddsAddUpAndTheExpectedLetterLeads() {
+        let odds = Self.list.nextLetterOdds(after: "th")
+        #expect(abs(odds.values.reduce(0, +) - 1) < 1e-9)
+        #expect((odds["e"] ?? 0) > (odds["a"] ?? 1))
+        #expect((odds["a"] ?? 0) > 0)
         // A letter no word continues into gets no opinion at all.
-        #expect(weights["z"] == nil)
+        #expect(odds["z"] == nil)
     }
 
-    /// The word itself has no next letter and takes no place from one that has.
-    @Test func theWordItselfDoesNotCountTowardsTheLimit() {
+    /// The word itself has no next letter.
+    @Test func aFinishedWordExpectsOnlyWhatGoesOn() {
         let list = TypingWordList(words: ["a", "an"], bigrams: [:])
-        #expect(list.nextCharacterWeights(after: "a", scanLimit: 1) == ["n": 1])
+        #expect(list.nextLetterOdds(after: "a") == ["n": 1])
+        #expect(list.nextLetterOdds(after: "an").isEmpty)
     }
 
-    /// No prefix, no opinion — which is what clears the bias between words.
-    @Test func anEmptyPrefixExpectsNothing() {
-        #expect(Self.list.nextCharacterWeights(after: "").isEmpty)
-        #expect(Self.list.nextCharacterWeights(after: "qqq").isEmpty)
+    @Test func nothingToGoByExpectsNothing() {
+        #expect(Self.list.nextLetterOdds(after: "").isEmpty)
+        #expect(Self.list.nextLetterOdds(after: "qqq").isEmpty)
     }
 
-    /// Frequency order is the weighting: a continuation found early in the list
-    /// is a more likely one than the same letter found late.
-    @Test func earlierWordsWeighMore() {
-        let list = TypingWordList(words: ["ba"] + Array(repeating: "zz", count: 900) + ["bb"], bigrams: [:])
-        let weights = list.nextCharacterWeights(after: "b")
-        #expect((weights["a"] ?? 0) > (weights["b"] ?? 0))
+    /// The word before says what the next one starts with, and how it goes on.
+    @Test func theWordsBeforeCount() {
+        let list = TypingWordList(words: ["the", "see", "yes", "you"], bigrams: ["see": ["you"]])
+        let followers = list.followers(of: "see", limit: 5)
+        let first = list.nextLetterOdds(after: "", followers: followers)
+        #expect((first["y"] ?? 0) > (first["t"] ?? 1))
+        let second = list.nextLetterOdds(after: "y", followers: followers)
+        #expect((second["o"] ?? 0) > (second["e"] ?? 1))
+    }
+
+    @Test func aLearnedWordCounts() {
+        let list = TypingWordList(words: ["the", "vocal"], bigrams: [:])
+        #expect(list.nextLetterOdds(after: "voca")["p"] == nil)
+        #expect((list.nextLetterOdds(after: "voca", learned: ["vocaphone"])["p"] ?? 0) > 0)
+    }
+
+    /// People leave the apostrophe out.
+    @Test func anApostropheIsPassedOver() {
+        let list = TypingWordList(words: ["don't"], bigrams: [:])
+        #expect(list.nextLetterOdds(after: "don") == ["t": 1])
     }
 }

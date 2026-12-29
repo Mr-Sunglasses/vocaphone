@@ -27,6 +27,9 @@ struct TypingWordList: Sendable {
     /// How many leading bytes each word of ``alphabetical`` shares with the
     /// one before it, so a search can keep what it worked out for them.
     private let shared: [UInt8]
+    /// How often a word starts with each ASCII letter, weighed by how common
+    /// the word is.
+    private let firstLetters: [Double]
     private var nextWordTable = NextWordTable()
     /// Words the next-word table writes with capitals ("Uber", "French"), by
     /// their spelling in the list, which has none.
@@ -72,6 +75,11 @@ struct TypingWordList: Sendable {
             shared[index] = UInt8(length)
         }
         self.shared = shared
+        var firstLetters = [Double](repeating: 0, count: 128)
+        for position in 0..<packed.count {
+            Self.count(packed.bytes[packed.range(of: position)], after: 0, as: Self.commonness(position), in: &firstLetters)
+        }
+        self.firstLetters = firstLetters
     }
 
     /// Adds one context's line to the next-word table.
@@ -224,45 +232,72 @@ struct TypingWordList: Sendable {
         )
     }
 
-    /// How likely each letter is to be the next one typed, given the prefix
-    /// already composed. Weights are relative, and the largest is always 1.
+    /// How likely each letter is to be the next one typed after `prefix`, which
+    /// is empty between words. Adds up to 1; empty when nothing here says.
     ///
-    /// This is the language half of the touch model. The system keyboard quietly
-    /// grows a key's *invisible* hit region when the language expects that
-    /// letter — after "th" the "e" claims more of the gutter than the "w" beside
-    /// it — which is a large part of why it forgives a finger that lands between
-    /// two keys and this keyboard did not.
+    /// This is the language half of the touch model (``KeyHitMap/likelihood``).
+    /// Half of it is how common the words are that go on from here, half is
+    /// `followers`, the words that usually follow the ones before. `learned`
+    /// are the user's own words that start with `prefix`.
     ///
-    /// Bounded to the most common few hundred matches: it runs on the keystroke
-    /// path, and they already separate "expected" from "not expected".
-    func nextCharacterWeights(after prefix: String, scanLimit: Int = 400) -> [Character: Double] {
+    /// An apostrophe is passed over: people leave it out, so "don" is followed
+    /// by "t".
+    func nextLetterOdds(
+        after prefix: String, followers: [Follower] = [], learned: [String] = []
+    ) -> [Character: Double] {
         let key = Self.key(prefix)
-        guard !key.isEmpty else { return [:] }
-        // Without the word itself, which has no next letter.
-        var positions = run(startingWith: key).map { alphabetical[$0] }
-            .filter { packed.length(of: Int($0)) > key.count }
-        if positions.count > scanLimit {
-            positions.sort()
-            positions.removeLast(positions.count - scanLimit)
-        }
-        var ascii = [Double](repeating: 0, count: 128)
-        var weights: [Character: Double] = [:]
-        for position in positions {
-            let range = packed.range(of: Int(position))
-            let next = packed.bytes[range.lowerBound + key.count]
-            let weight = 1 / (1 + Double(position) / 500)
-            if next < 128 {
-                ascii[Int(next)] += weight
-            } else {
-                let rest = String(decoding: packed.bytes[(range.lowerBound + key.count)..<range.upperBound], as: UTF8.self)
-                if let character = rest.first { weights[character, default: 0] += weight }
+        var common = [Double](repeating: 0, count: 128)
+        if key.isEmpty {
+            // Between words there is only the context to go by.
+            guard !followers.isEmpty else { return [:] }
+            common = firstLetters
+        } else {
+            for index in run(startingWith: key) {
+                let position = Int(alphabetical[index])
+                let range = packed.range(of: position)
+                Self.count(packed.bytes[range], after: key.count, as: Self.commonness(position), in: &common)
+            }
+            for word in learned {
+                let word = Self.key(word)
+                guard word.starts(with: key) else { continue }
+                Self.count(word[...], after: key.count, as: Self.commonness(Self.learnedRank), in: &common)
             }
         }
-        for (code, weight) in ascii.enumerated() where weight > 0 {
-            weights[Character(UnicodeScalar(UInt8(code)))] = weight
+        var following = [Double](repeating: 0, count: 128)
+        for (index, follower) in followers.enumerated() {
+            let word = Self.key(follower.word)
+            guard word.starts(with: key) else { continue }
+            Self.count(word[...], after: key.count, as: 1 / Double(index + 1), in: &following)
         }
-        guard let peak = weights.values.max(), peak > 0 else { return [:] }
-        return weights.mapValues { $0 / peak }
+        let commonTotal = common.reduce(0, +)
+        let followingTotal = following.reduce(0, +)
+        guard commonTotal + followingTotal > 0 else { return [:] }
+        let share = followingTotal == 0 ? 0 : commonTotal == 0 ? 1 : 0.5
+        var odds: [Character: Double] = [:]
+        for code in common.indices {
+            var chance = 0.0
+            if commonTotal > 0 { chance += (1 - share) * common[code] / commonTotal }
+            if followingTotal > 0 { chance += share * following[code] / followingTotal }
+            if chance > 0 { odds[Character(UnicodeScalar(UInt8(code)))] = chance }
+        }
+        return odds
+    }
+
+    /// Where a word the user taught the keyboard would stand in the list.
+    private static let learnedRank = 200
+
+    /// How common the word at a rank is, next to the others: word use falls
+    /// off as one over the rank.
+    private static func commonness(_ rank: Int) -> Double { 1 / Double(rank + 3) }
+
+    /// Adds `weight` to the letter `word` has after its first `length` bytes.
+    private static func count(
+        _ word: ArraySlice<UInt8>, after length: Int, as weight: Double, in letters: inout [Double]
+    ) {
+        var next = word.startIndex + length
+        if next < word.endIndex, word[next] == 0x27 { next += 1 }
+        guard next < word.endIndex, word[next] < 128 else { return }
+        letters[Int(word[next])] += weight
     }
 
     // MARK: - Next words
