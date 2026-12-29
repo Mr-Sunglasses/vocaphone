@@ -235,8 +235,10 @@ Before is the old ranking on the same word files.
   Writing check were settled in it: after "so. " the next letter stayed
   lowercase. Every edit goes through `insertIntoDocument` and
   `deleteFromDocument`, and nothing else may. After an event that edited, Shift
-  is settled at once; the rest waits 30 ms for the call (`TextChangeFollowUp`)
-  and is done without it. The field is noted before its first edit, or that edit
+  is settled at once, from the text already read for the key; the rest waits for
+  a 200 ms pause, a second at most (`TextChangeFollowUp`), and is done without
+  the call. It used to wait 30 ms, which put a dozen questions to the app
+  between two quick letters, where the next finger waits for them. The field is noted before its first edit, or that edit
   would look like a new field and lose its Undo and its double space.
 - **The automatic space.** A tapped suggestion or a swiped word leaves a space
   behind it. Closing punctuation typed next takes that space back ("hello.",

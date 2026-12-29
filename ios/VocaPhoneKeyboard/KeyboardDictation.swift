@@ -578,6 +578,7 @@ final class KeyboardDictation {
         if file.peak <= CaptureFormat.silenceThreshold {
             // What a microphone another app has taken delivers.
             try? FileManager.default.removeItem(at: file.url)
+            KeyboardMicrophoneCapture.releaseAudioSession()
             fail(id, state: .transcriptionFailedPermanent, code: "microphone_silenced",
                  message: "No sound was recorded. Check that no other app is using the microphone.",
                  recoverable: false)

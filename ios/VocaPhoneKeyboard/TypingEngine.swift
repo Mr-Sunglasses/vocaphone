@@ -1252,11 +1252,20 @@ final class TypingEngine {
                 self.language = self.resolvedLanguage()
                 self.hasResolvedLanguage = true
             }
+            // Three questions, each of them slow, with the main thread given
+            // back between them: a finger that lands during one waits for that
+            // one and not for all three, and the rest are not asked.
+            guard await self.givesWay(generation) else { return }
+            let completions = self.checker.completions(for: composition, language: self.language)
+            guard await self.givesWay(generation) else { return }
+            let guesses = self.checker.guesses(for: composition, language: self.language)
+            guard await self.givesWay(generation) else { return }
+            let isKnown = self.checker.isKnown(composition, language: self.language)
             let key = SuggestionCache.Key(prefix: composition.lowercased(), language: self.language)
             let value = SuggestionCache.Value(
-                completions: self.checker.completions(for: composition, language: self.language),
-                guesses: self.checker.guesses(for: composition, language: self.language),
-                isKnown: self.checker.isKnown(composition, language: self.language),
+                completions: completions,
+                guesses: guesses,
+                isKnown: isKnown,
                 // Computed here rather than inside `context`, which the
                 // cache-hit path also runs.
                 // The dictionaries' own guesses when they have answered:
@@ -1280,6 +1289,14 @@ final class TypingEngine {
                 )
             )
         }
+    }
+
+    /// Lets waiting touches in, and says whether `generation` is still the
+    /// word being typed. A sleep and not a yield: a yield goes on within the
+    /// same turn of the run loop, where no touch is delivered.
+    private func givesWay(_ generation: Int) async -> Bool {
+        try? await Task.sleep(for: .milliseconds(1))
+        return !Task.isCancelled && generation == self.generation
     }
 
     /// Whether the shipped dictionaries have anything to say about

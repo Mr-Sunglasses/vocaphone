@@ -762,12 +762,14 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     }
 
     private func willEdit() {
+        documentIsStale = true
         // Without a report since the keyboard appeared, this is the first word
         // of the field. Taken in now: noticed after the edit, the new field
         // would take the edit's Undo and its corrections with it.
         noteFieldIfUnreported()
         awaitsFirstReport = false
         hasEditedInEvent = true
+        writingCheck.willEdit()
         textChangeFollowUp.expect()
     }
 
@@ -784,15 +786,46 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private var awaitsFirstReport = false
     private var hasNotedFieldEarly = false
     private var hasEditedInEvent = false
+    /// The text was changed after ``currentDocument`` was read.
+    private var documentIsStale = false
 
     /// Shift for where the cursor is now, where iOS will not ask for it. At
     /// once and not after ``TextChangeFollowUp/patience``: the next letter of
     /// a fast typist is already on its way. iOS 27 answers with the edit
     /// included; iOS 26 might not yet, and reports it itself.
+    ///
+    /// Runs on every key, so it asks the app for nothing the key has not
+    /// already read.
     private func settleShiftIfUnreported() {
         guard #available(iOS 27, *) else { return }
-        refreshDocument()
+        if currentDocument == nil || documentIsStale { refreshDocument() }
         updateAutomaticShift()
+        // A dimmed Return lights with the first letter, and a lit one dims as
+        // the last is deleted: after the pause, Send would send nothing.
+        let isEmpty = (document.before ?? "").isEmpty && (document.after ?? "").isEmpty
+        if isEmpty || !keyGrid.returnKeyIsEnabled { updateReturnKeyEnablement(for: document) }
+        // A correction of a dictation can be sent, and the field emptied,
+        // before the pause is over. Free unless one is being followed.
+        corrections.fieldRead(before: document.before, after: document.after)
+    }
+
+    /// The last key is still waiting for its follow-up, and here is the next.
+    /// The part that decides what this key types is done now, with the text
+    /// just read for it: the app may have changed what was typed. Free when it
+    /// has not.
+    private func catchUpWithDocument() {
+        guard #available(iOS 27, *), textChangeFollowUp.isWaiting, !awaitsFirstReport else { return }
+        reconcileTyping(with: document)
+    }
+
+    /// Same field, but something moved the cursor or edited the text without
+    /// going through this keyboard. The document wins.
+    private func reconcileTyping(with snapshot: DocumentSnapshot) {
+        if let space = automaticSpace, snapshot.before != nil, !space.stands(in: snapshot) {
+            automaticSpace = nil
+            lastSpaceInsertedAt = nil
+        }
+        typing.reconcile(document: snapshot, isFieldEmpty: isEmptyField(snapshot))
     }
 
     private func forgetLastField(for documentID: String?) {
@@ -834,13 +867,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             // second after they returned to it.
             if activeSessionID != nil { refresh() }
         } else {
-            if let space = automaticSpace, snapshot.before != nil, !space.stands(in: snapshot) {
-                automaticSpace = nil
-                lastSpaceInsertedAt = nil
-            }
-            // Same field, but something moved the cursor or edited the text
-            // without going through this keyboard. The document wins.
-            typing.reconcile(document: snapshot, isFieldEmpty: isEmptyField(snapshot))
+            reconcileTyping(with: snapshot)
             // Queued off the main thread, and only after a dictation.
             corrections.fieldRead(before: snapshot.before, after: snapshot.after)
         }
@@ -1535,7 +1562,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     // MARK: - Typing
 
     func keyGrid(_ grid: KeyGridView, didProduce output: KeyboardOutput) {
-        documentEvent { handle(output) }
+        documentEvent {
+            catchUpWithDocument()
+            handle(output)
+        }
     }
 
     private func handle(_ output: KeyboardOutput) {
@@ -1775,7 +1805,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     /// through here.
     @discardableResult
     private func documentEvent<T>(_ body: () -> T) -> T {
-        currentDocument = readDocument()
+        refreshDocument()
         hasEditedInEvent = false
         defer {
             if hasEditedInEvent { settleShiftIfUnreported() }
@@ -1798,6 +1828,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     private func refreshDocument() -> DocumentSnapshot {
         let snapshot = readDocument()
         currentDocument = snapshot
+        documentIsStale = false
         return snapshot
     }
 
@@ -1819,6 +1850,17 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         )
         cachedSmartPunctuation = resolved
         return resolved
+    }
+
+    /// The field's own answer on capitals, held as long and for the same
+    /// reason: Shift is settled after every key.
+    private var cachedAutocapitalization: UITextAutocapitalizationType?
+
+    private var fieldAutocapitalization: UITextAutocapitalizationType {
+        if let cachedAutocapitalization { return cachedAutocapitalization }
+        // No answer yet is not one to keep.
+        cachedAutocapitalization = textDocumentProxy.autocapitalizationType
+        return cachedAutocapitalization ?? .sentences
     }
 
     /// The keyboard has just typed `inserted` and a space of its own. The
@@ -3852,6 +3894,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
     /// a light theme inside a dark-appearance field.
     private func applyDocumentTraits() {
         cachedSmartPunctuation = nil
+        cachedAutocapitalization = nil
         automaticSpace = nil
         let proxy = textDocumentProxy
         // Passwords, one-time codes and PINs switch the whole subsystem off —
@@ -3976,8 +4019,10 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
         // The proxy answers with nothing while the keyboard is loading, which is
         // not the same as an empty field. Dimming Return on that would grey out
         // the Send button over a message the user has already written.
+        // Once the field has been heard from, nothing is what iOS 27 says of an
+        // empty one, whose Send would send nothing.
         guard resolved.before != nil || resolved.after != nil else {
-            keyGrid.returnKeyIsEnabled = true
+            keyGrid.returnKeyIsEnabled = awaitsFirstReport || !isEmptyField(resolved)
             return
         }
         keyGrid.returnKeyIsEnabled = !(resolved.before ?? "").isEmpty
@@ -4077,8 +4122,9 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
             if resolved == anchor || resolved == .unknown { return }
             manualShiftAnchor = nil
         }
-        let proxy = textDocumentProxy
-        let autocapitalization = proxy.autocapitalizationType ?? .sentences
+        // Asked again on arrival, when the host may have answered since.
+        if isArrival { cachedAutocapitalization = nil }
+        let autocapitalization = fieldAutocapitalization
         // `nil` means leave the shift key alone, which is the answer whenever
         // the host declined to say what the document contains. See
         // ``AutomaticShift``.
@@ -4090,7 +4136,7 @@ final class KeyboardViewController: UIInputViewController, UIInputViewAudioFeedb
                 isEnabled: KeyboardPreferences.autoCapitalizationEnabled,
                 isArrival: isArrival,
                 // One more hop into the host, so only where it is used.
-                documentHasText: isArrival ? proxy.hasText : true,
+                documentHasText: isArrival ? textDocumentProxy.hasText : true,
                 documentAfter: resolved.after,
                 lockIsAutomatic: shiftLockIsAutomatic
             )

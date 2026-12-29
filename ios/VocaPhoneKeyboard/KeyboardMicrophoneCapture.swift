@@ -133,20 +133,36 @@ final class KeyboardMicrophoneCapture: NSObject, KeyboardCapturing, WKNavigation
     /// With "iPhone Microphone" (the default), the built-in microphone is
     /// preferred here and in the page, so a car or headset keeps playing
     /// rather than switching to its hands-free microphone.
+    ///
+    /// With "Automatic", a headset's microphone is offered as the app offers it
+    /// (`AudioRecorder`): at full bandwidth where the AirPods can, and a
+    /// built-in microphone preferred by an earlier dictation is let go.
     private static func configureSharedAudioSession(preferBuiltIn: Bool) {
         audioSessionQueue.async {
             let session = AVAudioSession.sharedInstance()
             try? session.setCategory(
                 .playAndRecord,
                 mode: .default,
-                options: [.mixWithOthers, .allowBluetoothA2DP, .defaultToSpeaker]
+                options: categoryOptions(preferBuiltIn: preferBuiltIn)
             )
-            if preferBuiltIn,
-               let builtIn = session.availableInputs?.first(where: { $0.portType == .builtInMic })
-            {
-                try? session.setPreferredInput(builtIn)
-            }
+            // iOS changes the preferred input only of an active session, and
+            // this one was given back after the last dictation.
+            if !preferBuiltIn, session.preferredInput != nil { try? session.setActive(true) }
+            let builtIn = session.availableInputs?.first { $0.portType == .builtInMic }
+            try? session.setPreferredInput(preferBuiltIn ? builtIn : nil)
         }
+    }
+
+    nonisolated static func categoryOptions(preferBuiltIn: Bool) -> AVAudioSession.CategoryOptions {
+        var options: AVAudioSession.CategoryOptions = [.mixWithOthers, .defaultToSpeaker]
+        guard !preferBuiltIn else { return options.union(.allowBluetoothA2DP) }
+#if compiler(>=6.2)
+        options.insert(.allowBluetoothHFP)
+        if #available(iOS 26.0, *) { options.insert(.bluetoothHighQualityRecording) }
+#else
+        options.insert(.allowBluetooth)
+#endif
+        return options
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

@@ -201,6 +201,13 @@ final class WritingCheckClient {
         }
     }
 
+    /// The text is about to change, and ``textChanged`` will say so after a
+    /// pause. A check still waiting would be of the text before it.
+    func willEdit() {
+        pending?.cancel()
+        pending = nil
+    }
+
     /// Checks now, without waiting: the panel's "Check again", or a whole
     /// message the keyboard has just read by walking the cursor.
     func checkNow(_ field: Field? = nil, options: Options) {

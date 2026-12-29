@@ -276,31 +276,57 @@ enum WordBoundary {
 /// has not come. Where it does come, nothing is done twice.
 @MainActor
 final class TextChangeFollowUp {
-    /// Longer than the call takes where iOS makes it, shorter than the time
-    /// between two keys.
-    static let patience: TimeInterval = 0.03
+    /// How long after the last edit. Longer than the call takes where iOS makes
+    /// it, and longer than the time between two keys: the work asks the app for
+    /// its text several times over, and done between two letters it is what the
+    /// next finger waits for. What the next key needs is settled with the key
+    /// itself (`settleShiftIfUnreported`, `catchUpWithDocument`).
+    static let patience: TimeInterval = 0.2
+    /// ...but no longer than this after the first edit, so a held Delete or a
+    /// long burst still has it done now and then.
+    static let limit: TimeInterval = 1
 
     typealias Schedule = @MainActor (TimeInterval, @escaping @MainActor () -> Void) -> Void
 
-    private var isWaiting = false
-    private var round = 0
+    /// Whether an edit is still waiting to be followed up.
+    private(set) var isWaiting = false
+    private var isScheduled = false
+    private var firstEdit: TimeInterval = 0
+    private var lastEdit: TimeInterval = 0
     private let schedule: Schedule
+    private let clock: () -> TimeInterval
     private let settle: () -> Void
 
-    init(schedule: @escaping Schedule = TextChangeFollowUp.onMain, settle: @escaping () -> Void) {
+    init(
+        schedule: @escaping Schedule = TextChangeFollowUp.onMain,
+        clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        settle: @escaping () -> Void
+    ) {
         self.schedule = schedule
+        self.clock = clock
         self.settle = settle
     }
 
-    /// The keyboard is changing the text. One wait at a time: keys
-    /// typed fast, or a held Delete, do not keep pushing it back.
+    /// The keyboard is changing the text. Each edit puts the work off again,
+    /// up to ``limit``. One timer however fast the keys come: it looks at the
+    /// time when it fires, and waits out what is left.
     func expect() {
-        guard !isWaiting else { return }
+        let now = clock()
+        if !isWaiting { firstEdit = now }
         isWaiting = true
-        round += 1
-        let mine = round
-        schedule(Self.patience) { [weak self] in
-            guard let self, isWaiting, round == mine else { return }
+        lastEdit = now
+        wait(Self.patience)
+    }
+
+    private func wait(_ delay: TimeInterval) {
+        guard !isScheduled else { return }
+        isScheduled = true
+        schedule(delay) { [weak self] in
+            guard let self else { return }
+            isScheduled = false
+            guard isWaiting else { return }
+            let left = min(lastEdit + Self.patience, firstEdit + Self.limit) - clock()
+            guard left < 0.001 else { return wait(left) }
             isWaiting = false
             settle()
         }

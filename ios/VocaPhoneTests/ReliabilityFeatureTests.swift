@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 import Testing
 
@@ -390,28 +391,78 @@ struct ReliabilityFeatureTests {
     @MainActor @Test func anEditNobodyReportsIsSettledOnce() {
         var waiting: [@MainActor () -> Void] = []
         var settled = 0
-        let followUp = TextChangeFollowUp(schedule: { _, work in waiting.append(work) }, settle: { settled += 1 })
+        var now: TimeInterval = 100
+        let followUp = TextChangeFollowUp(
+            schedule: { _, work in waiting.append(work) }, clock: { now }, settle: { settled += 1 }
+        )
 
         followUp.expect()
         followUp.expect()
         #expect(waiting.count == 1)
+        now += TextChangeFollowUp.patience
         waiting.removeFirst()()
         #expect(settled == 1)
+        #expect(!followUp.isWaiting)
 
         // Reported in time: nothing left to do, whenever the wait ends.
         followUp.expect()
         followUp.reported()
+        now += TextChangeFollowUp.patience
         waiting.removeFirst()()
         #expect(settled == 1)
+        #expect(waiting.isEmpty)
 
         // A wait from before a report does not answer for a later edit.
         followUp.expect()
         followUp.reported()
+        now += TextChangeFollowUp.patience / 2
         followUp.expect()
+        now += TextChangeFollowUp.patience / 2
         waiting.removeFirst()()
         #expect(settled == 1)
+        now += TextChangeFollowUp.patience / 2
         waiting.removeFirst()()
         #expect(settled == 2)
+    }
+
+    /// Between two quick letters the main thread belongs to the next finger,
+    /// so the work waits for a pause; a burst without one still gets it.
+    @MainActor @Test func theFollowUpWaitsForAPauseInTheTyping() {
+        var waiting: [@MainActor () -> Void] = []
+        var settled = 0
+        var now: TimeInterval = 100
+        let followUp = TextChangeFollowUp(
+            schedule: { _, work in waiting.append(work) }, clock: { now }, settle: { settled += 1 }
+        )
+        func type(for duration: TimeInterval) {
+            let end = now + duration
+            while now < end {
+                followUp.expect()
+                now += 0.1
+                while !waiting.isEmpty, settled == 0 {
+                    let count = waiting.count
+                    waiting.removeFirst()()
+                    if waiting.count == count { break }
+                }
+            }
+        }
+
+        type(for: TextChangeFollowUp.limit - 0.2)
+        #expect(settled == 0)
+        #expect(waiting.count == 1)
+        type(for: 0.4)
+        #expect(settled == 1)
+    }
+
+    /// The keyboard's own recording offers a headset's microphone only when
+    /// the setting allows one, and then as the app's recorder does.
+    @Test func theKeyboardOffersHeadsetMicrophonesOnlyOnAutomatic() {
+        let builtIn = KeyboardMicrophoneCapture.categoryOptions(preferBuiltIn: true)
+        #expect(builtIn == [.mixWithOthers, .defaultToSpeaker, .allowBluetoothA2DP])
+        let automatic = KeyboardMicrophoneCapture.categoryOptions(preferBuiltIn: false)
+        #expect(!automatic.contains(.allowBluetoothA2DP))
+        #expect(automatic.contains(.allowBluetoothHFP))
+        if #available(iOS 26.0, *) { #expect(automatic.contains(.bluetoothHighQualityRecording)) }
     }
 
     /// iOS gives nobody a touch on a fully clear pixel, and the outermost
