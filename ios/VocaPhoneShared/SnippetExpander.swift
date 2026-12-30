@@ -79,10 +79,25 @@ final class SnippetExpander: SnippetExpanding {
     /// word character to bound, and `\b` would never fire beside it anyway;
     /// a non-whitespace lookaround matches it at either edge of the string as
     /// well as between words.
+    ///
+    /// Either may also stand right beside a ``CJKText`` letter, which is
+    /// written with no space before or after it. A trigger that itself starts
+    /// or ends on one may stand beside anything else.
     private static func boundaryPattern(for trigger: String) -> String {
         let escaped = NSRegularExpression.escapedPattern(for: trigger)
-        let left = isWordCharacter(trigger.first) ? "(?<!\(Self.word))" : "(?<!\\S)"
-        let right = isWordCharacter(trigger.last) ? "(?!\(Self.word))" : "(?!\\S)"
+        let cjk = CJKText.pattern
+        let left: String
+        if trigger.first.map(CJKText.isCJK) ?? false {
+            left = "(?<!\(cjk))"
+        } else {
+            left = "(?:" + (isWordCharacter(trigger.first) ? "(?<!\(Self.word))" : "(?<!\\S)") + "|(?<=\(cjk)))"
+        }
+        let right: String
+        if trigger.last.map(CJKText.isCJK) ?? false {
+            right = "(?!\(cjk))"
+        } else {
+            right = "(?:" + (isWordCharacter(trigger.last) ? "(?!\(Self.word))" : "(?!\\S)") + "|(?=\(cjk)))"
+        }
         return left + escaped + right
     }
 
@@ -92,5 +107,38 @@ final class SnippetExpander: SnippetExpanding {
     private static func isWordCharacter(_ character: Character?) -> Bool {
         guard let character else { return false }
         return character.isLetter || character.isNumber || character == "_"
+    }
+}
+
+/// Chinese, Japanese and Korean letters, for telling where a word ends beside
+/// them. They follow a word in another script with no space
+/// ("我用open code寫的"), so a change between the two is a word boundary;
+/// between two of them nothing says where a word ends, and none is assumed
+/// (#470). Mirrors `CjkText.kt`, range for range.
+enum CJKText {
+    private static let ranges: [ClosedRange<UInt32>] = [
+        0x1100...0x11FF, 0x2E80...0x2FDF, 0x3005...0x3007, 0x3021...0x3029,
+        0x3031...0x3035, 0x3038...0x303B, 0x3041...0x3096, 0x309D...0x309F,
+        0x30A1...0x30FA, 0x30FC...0x30FF, 0x3105...0x318F, 0x31A0...0x31BF,
+        0x31F0...0x31FF, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xA960...0xA97F,
+        0xAC00...0xD7FF, 0xF900...0xFAFF, 0xFF66...0xFFDC, 0x1B000...0x1B16F,
+        0x20000...0x3FFFD,
+    ]
+
+    /// The same letters as a regex class.
+    static let pattern: String = {
+        var classes = "["
+        for range in ranges {
+            let first = String(range.lowerBound, radix: 16)
+            let last = String(range.upperBound, radix: 16)
+            classes += "\\x{\(first)}-\\x{\(last)}"
+        }
+        return classes + "]"
+    }()
+
+    /// By its base letter, so a mark on it changes nothing.
+    static func isCJK(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first?.value, scalar >= 0x1100 else { return false }
+        return ranges.contains { $0.contains(scalar) }
     }
 }

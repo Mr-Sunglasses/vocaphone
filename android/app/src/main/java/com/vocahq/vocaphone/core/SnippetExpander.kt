@@ -120,10 +120,22 @@ object SnippetExpander {
      * A punctuation-only trigger like "->" has no word character to bound, so
      * it takes a non-whitespace lookaround, which also lets it match at the
      * very start and end of the string.
+     *
+     * Either may also stand right beside a [CjkText] letter, which is written
+     * with no space before or after it. A trigger that itself starts or ends
+     * on one may stand beside anything else.
      */
     private fun boundaryPattern(trigger: String): String {
-        val prefix = if (trigger.first().isWordChar()) "(?<!$WORD)" else "(?<!\\S)"
-        val suffix = if (trigger.last().isWordChar()) "(?!$WORD)" else "(?!\\S)"
+        val prefix = when {
+            CjkText.isCjk(trigger.codePointAt(0)) -> "(?<!$CJK)"
+            trigger.first().isWordChar() -> "(?:(?<!$WORD)|(?<=$CJK))"
+            else -> "(?:(?<!\\S)|(?<=$CJK))"
+        }
+        val suffix = when {
+            CjkText.isCjk(trigger.codePointBefore(trigger.length)) -> "(?!$CJK)"
+            trigger.last().isWordChar() -> "(?:(?!$WORD)|(?=$CJK))"
+            else -> "(?:(?!\\S)|(?=$CJK))"
+        }
         return prefix + Pattern.quote(trigger) + suffix
     }
 
@@ -131,6 +143,7 @@ object SnippetExpander {
 
     /** Letters and digits in any script, plus the underscore. */
     private const val WORD = "[\\p{L}\\p{N}_]"
+    private val CJK = CjkText.PATTERN
     private const val OPEN = "\uE100"
     private const val CLOSE = "\uE101"
     private val PLACEHOLDER = Regex("$OPEN(\\d+)$CLOSE")

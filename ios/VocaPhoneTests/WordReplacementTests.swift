@@ -25,6 +25,35 @@ struct WordReplacementTests {
         #expect(replaced("the cat's bowl.", [WordReplacement(heard: "cat", written: "Kat")]) == "the Kat's bowl.")
     }
 
+    /// #470: Chinese, Japanese and Korean put no space around a word in
+    /// another script.
+    @Test func aChangeBetweenCJKAndAnotherScriptIsAWordBoundary() {
+        let code = [WordReplacement(heard: "open code", written: "OpenCode")]
+        #expect(replaced("我用open code寫的", code) == "我用OpenCode寫的")
+        #expect(replaced("Open Code寫的", code) == "OpenCode寫的")
+        #expect(replaced("我用open code。", code) == "我用OpenCode。")
+        #expect(replaced("これはopen codeです", code) == "これはOpenCodeです")
+        #expect(replaced("サーバーopen codeー", code) == "サーバーOpenCodeー")
+        #expect(replaced("저는 open code를 써요", code) == "저는 OpenCode를 써요")
+        #expect(replaced("か\u{3099}open code", code) == "か\u{3099}OpenCode")
+        // Outside the first Unicode plane too.
+        #expect(replaced("\u{20BB7}open code\u{20BB7}", code) == "\u{20BB7}OpenCode\u{20BB7}")
+        #expect(replaced("我用c++寫的", [WordReplacement(heard: "c++", written: "C++")]) == "我用C++寫的")
+        // Still whole words only.
+        #expect(replaced("我用reopen code寫的", code) == "我用reopen code寫的")
+        #expect(replaced("我用open codes寫的", code) == "我用open codes寫的")
+    }
+
+    @Test func aCJKHeardFormNeedsAChangeOfScriptOrABreak() {
+        let name = [WordReplacement(heard: "臺積", written: "台積電")]
+        #expect(replaced("ask 臺積, please", name) == "ask 台積電, please")
+        #expect(replaced("use臺積API", name) == "use台積電API")
+        // Inside a run of CJK nothing says where a word ends.
+        #expect(replaced("我在臺積工作", name) == "我在臺積工作")
+        // The mark belongs to the kana, which is another letter with it.
+        #expect(replaced("か\u{3099}", [WordReplacement(heard: "か", written: "x")]) == "か\u{3099}")
+    }
+
     @Test func acceptsSeveralHeardForms() {
         let replacement = WordReplacement(heard: "cube cuttle, cube  control", written: "kubectl")
         #expect(replacement.heardForms == ["cube cuttle", "cube control"])
@@ -173,6 +202,11 @@ struct WordReplacementTests {
 
     @Test func everyLanguageGetsReplacements() {
         #expect(finished("schick es an get hub", language: "de", replacements: [gitHub]) == "Schick es an GitHub")
+    }
+
+    @Test func aReplacementInAChineseSentenceSurvivesTheWholeFunnel() {
+        let code = WordReplacement(heard: "open code", written: "OpenCode")
+        #expect(finished("我用open code寫程式", language: "zh", replacements: [code]) == "我用OpenCode寫程式")
     }
 
     @Test func aSnippetTriggerIsNeverReplaced() {

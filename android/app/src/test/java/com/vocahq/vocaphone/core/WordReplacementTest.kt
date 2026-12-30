@@ -45,6 +45,36 @@ class WordReplacementTest {
         assertEquals("a\uD835\uDC00b", replaced("a\uD835\uDC00b", replacement("a", "x")))
     }
 
+    /** #470: Chinese, Japanese and Korean put no space around a word in another script. */
+    @Test
+    fun `a change between CJK and another script is a word boundary`() {
+        val code = replacement("open code", "OpenCode")
+        assertEquals("我用OpenCode寫的", replaced("我用open code寫的", code))
+        assertEquals("OpenCode寫的", replaced("Open Code寫的", code))
+        assertEquals("我用OpenCode。", replaced("我用open code。", code))
+        assertEquals("これはOpenCodeです", replaced("これはopen codeです", code))
+        assertEquals("サーバーOpenCodeー", replaced("サーバーopen codeー", code))
+        assertEquals("저는 OpenCode를 써요", replaced("저는 open code를 써요", code))
+        assertEquals("か\u3099OpenCode", replaced("か\u3099open code", code))
+        // Outside the first Unicode plane too.
+        assertEquals("\uD842\uDFB7OpenCode\uD842\uDFB7", replaced("\uD842\uDFB7open code\uD842\uDFB7", code))
+        assertEquals("我用C++寫的", replaced("我用c++寫的", replacement("c++", "C++")))
+        // Still whole words only.
+        assertEquals("我用reopen code寫的", replaced("我用reopen code寫的", code))
+        assertEquals("我用open codes寫的", replaced("我用open codes寫的", code))
+    }
+
+    @Test
+    fun `a CJK heard form needs a change of script or a break`() {
+        val name = replacement("臺積", "台積電")
+        assertEquals("ask 台積電, please", replaced("ask 臺積, please", name))
+        assertEquals("use台積電API", replaced("use臺積API", name))
+        // Inside a run of CJK nothing says where a word ends.
+        assertEquals("我在臺積工作", replaced("我在臺積工作", name))
+        // The mark belongs to the kana, which is another letter with it.
+        assertEquals("か\u3099", replaced("か\u3099", replacement("か", "x")))
+    }
+
     @Test
     fun `accepts several heard forms`() {
         val kubectl = replacement("cube cuttle, cube  control", "kubectl")
@@ -197,6 +227,12 @@ class WordReplacementTest {
     @Test
     fun `every language gets replacements`() {
         assertEquals("Schick es an GitHub", finished("schick es an get hub", language = "de", replacements = listOf(gitHub)))
+    }
+
+    @Test
+    fun `a replacement in a Chinese sentence survives the whole funnel`() {
+        val code = replacement("open code", "OpenCode")
+        assertEquals("我用OpenCode寫程式", finished("我用open code寫程式", language = "zh", replacements = listOf(code)))
     }
 
     @Test

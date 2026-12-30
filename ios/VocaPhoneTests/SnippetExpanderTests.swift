@@ -85,6 +85,21 @@ struct SnippetExpanderTests {
         )
     }
 
+    @Test func aTriggerMatchesRightBesideCJKText() {
+        let snippets = [
+            Snippet(trigger: "my mail", expansion: "me@example.com"),
+            Snippet(trigger: "->", expansion: "to"),
+            Snippet(trigger: "地址", expansion: "221B"),
+        ]
+        #expect(expander.expand(in: "寄到my mail吧", using: snippets) == "寄到me@example.com吧")
+        #expect(expander.expand(in: "甲->乙", using: snippets) == "甲to乙")
+        #expect(expander.expand(in: "send 地址, 地址please", using: snippets) == "send 221B, 221Bplease")
+        // Whole words only, and no guess inside a run of CJK.
+        #expect(expander.expand(in: "寄到my mails吧", using: snippets) == "寄到my mails吧")
+        #expect(expander.expand(in: "我的地址是", using: snippets) == "我的地址是")
+        #expect(expander.expand(in: "a->b", using: snippets) == "a->b")
+    }
+
     @Test func caseFoldingAppliesToNonASCIITriggers() {
         let snippets = [Snippet(trigger: "über", expansion: "above")]
         #expect(expander.expand(in: "ÜBER all", using: snippets) == "above all")

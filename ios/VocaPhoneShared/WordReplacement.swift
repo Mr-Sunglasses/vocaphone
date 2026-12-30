@@ -145,8 +145,8 @@ enum WordReplacements {
         /// Lowercased, one string per character.
         let heard: [String]
         let written: String
-        let startsWithWord: Bool
-        let endsWithWord: Bool
+        let first: Character
+        let last: Character
     }
 
     private static func forms(_ replacements: [WordReplacement]) -> [Form] {
@@ -156,9 +156,8 @@ enum WordReplacements {
         for replacement in replacements where replacement.isValid {
             for heard in replacement.heardForms {
                 let letters: [String] = heard.map { (character: Character) -> String in character.lowercased() }
-                let starts: Bool = heard.first.map(isWordCharacter) ?? false
-                let ends: Bool = heard.last.map(isWordCharacter) ?? false
-                forms.append(Form(heard: letters, written: replacement.written, startsWithWord: starts, endsWithWord: ends))
+                guard let first = heard.first, let last = heard.last else { continue }
+                forms.append(Form(heard: letters, written: replacement.written, first: first, last: last))
             }
         }
         // Stable, so of two equally long forms the earlier row wins.
@@ -175,6 +174,7 @@ enum WordReplacements {
     /// Whether `form` is heard at `index`: the same characters ignoring case,
     /// starting and ending on a word boundary — or, for a form that starts or
     /// ends with punctuation, on whitespace — and touching no protected range.
+    /// A change to or from a ``CJKText`` letter is a boundary as well.
     private static func matches(
         _ form: Form,
         at index: Int,
@@ -184,18 +184,20 @@ enum WordReplacements {
     ) -> Bool {
         let end = index + form.heard.count
         guard end <= characters.count, lowered[index] == form.heard[0] else { return false }
-        if index > 0 {
-            let before = characters[index - 1]
-            if form.startsWithWord ? isWordCharacter(before) : !before.isWhitespace { return false }
-        }
-        if end < characters.count {
-            let after = characters[end]
-            if form.endsWithWord ? isWordCharacter(after) : !after.isWhitespace { return false }
-        }
+        if index > 0, runsOn(form.first, characters[index - 1]) { return false }
+        if end < characters.count, runsOn(form.last, characters[end]) { return false }
         for offset in 1..<form.heard.count where lowered[index + offset] != form.heard[offset] {
             return false
         }
         return !protected.contains { $0.overlaps(index..<end) }
+    }
+
+    /// Whether a form's first or last character, `edge`, is still in one word
+    /// with its `neighbour`.
+    private static func runsOn(_ edge: Character, _ neighbour: Character) -> Bool {
+        if CJKText.isCJK(edge) { return CJKText.isCJK(neighbour) }
+        if CJKText.isCJK(neighbour) { return false }
+        return isWordCharacter(edge) ? isWordCharacter(neighbour) : !neighbour.isWhitespace
     }
 
     private static func isWordCharacter(_ character: Character) -> Bool {

@@ -102,6 +102,18 @@ class SnippetExpanderTest {
     }
 
     @Test
+    fun `a trigger matches right beside CJK text`() {
+        val snippets = listOf(Snippet("1", "my mail", "me@example.com"), Snippet("2", "->", "to"), Snippet("3", "地址", "221B"))
+        assertEquals("寄到me@example.com吧", SnippetExpander.expand("寄到my mail吧", snippets))
+        assertEquals("甲to乙", SnippetExpander.expand("甲->乙", snippets))
+        assertEquals("send 221B, 221Bplease", SnippetExpander.expand("send 地址, 地址please", snippets))
+        // Whole words only, and no guess inside a run of CJK.
+        assertEquals("寄到my mails吧", SnippetExpander.expand("寄到my mails吧", snippets))
+        assertEquals("我的地址是", SnippetExpander.expand("我的地址是", snippets))
+        assertEquals("a->b", SnippetExpander.expand("a->b", snippets))
+    }
+
+    @Test
     fun `a non-ASCII trigger does not match inside a longer word`() {
         val snippets = listOf(Snippet("1", "büro", "the office"))
         assertEquals(

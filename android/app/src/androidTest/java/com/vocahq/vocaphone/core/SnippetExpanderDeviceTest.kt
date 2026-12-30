@@ -59,6 +59,16 @@ class SnippetExpanderDeviceTest {
     }
 
     @Test
+    fun triggerBesideCjkExpandsOnDevice() {
+        val snippets = listOf(Snippet("1", "my mail", "me@example.com"), Snippet("2", "地址", "221B"))
+        assertEquals("寄到me@example.com吧", SnippetExpander.expand("寄到my mail吧", snippets))
+        assertEquals("寄到my mails吧", SnippetExpander.expand("寄到my mails吧", snippets))
+        assertEquals("\uD842\uDFB7me@example.com", SnippetExpander.expand("\uD842\uDFB7my mail", snippets))
+        assertEquals("send 221B", SnippetExpander.expand("send 地址", snippets))
+        assertEquals("我的地址是", SnippetExpander.expand("我的地址是", snippets))
+    }
+
+    @Test
     fun punctuationOnlyTriggerExpandsOnDevice() {
         val snippets = listOf(Snippet("1", "->", "results in"))
         assertEquals("a results in b", SnippetExpander.expand("a -> b", snippets))
