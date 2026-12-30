@@ -1243,6 +1243,7 @@ class DictationController(
         // Whatever the warm-up did not already cover.
         if (microphoneOpen) {
             delay(CueTiming.waitMillis(cueQuietAt.get(), SystemClock.elapsedRealtime()))
+            recorder.stillHeard()
         }
         // The microphone can also be taken while the cue sounds. Told now, the
         // user has not started a sentence that nothing is recording.

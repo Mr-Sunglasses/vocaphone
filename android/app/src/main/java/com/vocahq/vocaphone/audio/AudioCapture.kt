@@ -115,6 +115,13 @@ internal inline fun heardWithin(
 }
 
 /**
+ * Whether another app's recording can be what this capture is losing to. Not
+ * one that Android is feeding zeros as well, and not one on another input.
+ */
+internal fun holdsOurInput(silenced: Boolean, device: Int?, ours: Int?): Boolean =
+    !silenced && (device == null || ours == null || device == ours)
+
+/**
  * Notices a capture that has delivered nothing but digital zeros since it
  * began, for the devices that silence an app without saying so.
  *
@@ -245,7 +252,9 @@ class AudioCapture(
                     interrupt(MicrophoneInterruption.SILENCED, silencedMessage())
                     return false
                 }
-                if (!running.get() || !stillWanted()) return false
+                // Let go of meanwhile is not withdrawn: this is recording, and a
+                // short press may already hold what was said.
+                if (!running.get()) return false
                 started = true
                 return true
             }
@@ -261,6 +270,22 @@ class AudioCapture(
             // focus and the Bluetooth route just like an ordinary failed start.
             if (!started) stop()
         }
+    }
+
+    /**
+     * Asked again once the start cue is over, as the input can be taken while
+     * it sounds and [confirmSilenced] would only say so after Listening showed.
+     * No answer counts as heard here: [start] has already waited for one.
+     */
+    suspend fun stillHeard(): Boolean {
+        val heard = heardWithin(
+            limitMillis = SILENCE_CONFIRMATION_MILLIS,
+            now = SystemClock::elapsedRealtime,
+            silenced = { running.get() && isSilenced() },
+            pause = { delay(SILENCE_CHECK_MILLIS) },
+        )
+        if (!heard) interrupt(MicrophoneInterruption.SILENCED, silencedMessage())
+        return heard
     }
 
     @Synchronized
@@ -358,8 +383,10 @@ class AudioCapture(
     private fun unavailableMicrophone(): MicrophoneInterruptedException {
         val mode = runCatching { audioManager?.mode }.getOrNull()
         val inCall = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+        // A microphone that is broken or refused is not one somebody else holds.
+        val held = inCall || anotherAppRecording()
         return MicrophoneInterruptedException(
-            MicrophoneInterruption.SILENCED,
+            if (held) MicrophoneInterruption.SILENCED else MicrophoneInterruption.CAPTURE_LOST,
             if (inCall) {
                 "The microphone is busy with a call. Try again once the call ends."
             } else {
@@ -468,12 +495,14 @@ class AudioCapture(
     }
 
     /** Android lists every recording to every app, with whose it is left out. */
-    private fun anotherAppRecording(): Boolean {
-        val session = record?.audioSessionId ?: return false
-        return runCatching {
-            audioManager?.activeRecordingConfigurations?.any { it.clientAudioSessionId != session }
-        }.getOrNull() == true
-    }
+    private fun anotherAppRecording(): Boolean = runCatching {
+        val session = record?.audioSessionId
+        val ours = record?.routedDevice?.id
+        audioManager?.activeRecordingConfigurations?.any {
+            it.clientAudioSessionId != session &&
+                holdsOurInput(silenced = it.isClientSilenced, device = it.audioDevice?.id, ours = ours)
+        }
+    }.getOrNull() == true
 
     /**
      * Android also silences every app when microphone access is switched off

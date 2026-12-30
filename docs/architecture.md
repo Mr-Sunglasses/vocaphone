@@ -1423,7 +1423,7 @@ microphone while the start cue sounds ends the dictation the same way; losing it
 later ends the capture through the recording callback, and what was heard before
 that is transcribed. For devices that silence an app without saying so, a
 capture that has sent only zeros for a second ends when another app is also
-recording. Zeros alone do not end it, because a headset with a noise gate sends
+recording from the same input. Zeros alone do not end it, because a headset with a noise gate sends
 them too.
 
 ## Learning from corrections

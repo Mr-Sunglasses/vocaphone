@@ -56,6 +56,16 @@ class SilencedStartTest {
     }
 
     @Test
+    fun `only a recording that hears our input explains the silence`() {
+        assertTrue(holdsOurInput(silenced = false, device = 7, ours = 7))
+        assertTrue(holdsOurInput(silenced = false, device = null, ours = 7))
+        assertTrue(holdsOurInput(silenced = false, device = 7, ours = null))
+        // Another microphone, or silenced too, as all are when access is off.
+        assertFalse(holdsOurInput(silenced = false, device = 3, ours = 7))
+        assertFalse(holdsOurInput(silenced = true, device = 7, ours = 7))
+    }
+
+    @Test
     fun `only zeros are looked into once a second`() {
         val start = SilentStart(everySamples = 1_000)
         val zeros = ShortArray(100)
