@@ -1896,6 +1896,7 @@ class DictationController(
                             userMessage = error.message
                                 ?: "On-device transcription failed. Download the model again and retry.",
                             recoverable = true,
+                            cause = error,
                         ),
                         wavFile,
                         configuration,
@@ -2200,7 +2201,10 @@ class DictationController(
         configuration: VocaPhoneSettings,
         generation: Int,
     ) = withContext(NonCancellable) {
-        val error = explainedBy(microphoneTaken?.takeIf { it.first == sessionId }?.second, reason)
+        val taken = microphoneTaken?.takeIf { it.first == sessionId }
+        // Once: a later Retry of this recording is not using the microphone.
+        if (taken != null) microphoneTaken = null
+        val error = explainedBy(taken?.second, reason)
         diagnostics.recordError(errorCategory(error), activeSource?.name)
         telemetry.dictationFailed(
             stage = telemetryStage(error),
@@ -2487,14 +2491,20 @@ internal fun worthTranscribing(samples: Int): Boolean =
 /**
  * What to say when a dictation whose microphone was [taken] came to nothing.
  * Without words it was usually taken before any were said, and "Nothing was
- * heard" would leave out why.
+ * heard" would leave out why. On-device transcription wraps that in a failure
+ * of its own. Whether the recording is kept is not changed.
  */
-internal fun explainedBy(taken: Throwable?, error: GatewayException): GatewayException =
-    if (taken == null || error.code != "empty_transcript") {
-        error
-    } else {
-        GatewayException("microphone_silenced", taken.message ?: error.userMessage, recoverable = false)
-    }
+internal fun explainedBy(taken: Throwable?, error: GatewayException): GatewayException {
+    val wordless = error.code == "empty_transcript" ||
+        (error.cause as? GatewayException)?.code == "empty_transcript"
+    if (taken == null || !wordless) return error
+    return GatewayException(
+        "microphone_silenced",
+        taken.message ?: error.userMessage,
+        recoverable = error.recoverable,
+        cause = error,
+    )
+}
 
 internal enum class TransientClear {
     /** A busy dictation is never dismissed. */

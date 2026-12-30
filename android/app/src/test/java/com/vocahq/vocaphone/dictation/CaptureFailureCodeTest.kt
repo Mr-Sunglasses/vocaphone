@@ -52,6 +52,21 @@ class CaptureFailureCodeTest {
     }
 
     @Test
+    fun `so does one transcribed on the phone, and its recording is kept`() {
+        val taken = MicrophoneInterruptedException(MicrophoneInterruption.SILENCED, "Another app")
+        val wrapped = GatewayException(
+            "local_transcription_failed", "", recoverable = true, cause = GatewayException.emptyTranscript(),
+        )
+        val explained = explainedBy(taken, wrapped)
+        assertEquals("microphone_silenced", explained.code)
+        assertTrue(explained.retainsAudio)
+        val broken = GatewayException(
+            "local_transcription_failed", "", recoverable = true, cause = IllegalStateException(),
+        )
+        assertSame(broken, explainedBy(taken, broken))
+    }
+
+    @Test
     fun `any other failure is left as it is`() {
         val taken = interrupted(MicrophoneInterruption.SILENCED)
         val unreachable = GatewayException("unreachable", "", recoverable = true)
