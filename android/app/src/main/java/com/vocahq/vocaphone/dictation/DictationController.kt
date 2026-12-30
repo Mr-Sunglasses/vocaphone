@@ -48,6 +48,7 @@ import com.vocahq.vocaphone.local.LocalModelManager
 import com.vocahq.vocaphone.local.LocalModelState
 import com.vocahq.vocaphone.local.LocalTranscription
 import com.vocahq.vocaphone.local.LocalIncrementalSession
+import com.vocahq.vocaphone.local.SpeechActivity
 import com.vocahq.vocaphone.settings.VocaPhoneSettings
 import com.vocahq.vocaphone.settings.SettingsRepository
 import com.vocahq.vocaphone.telemetry.Telemetry
@@ -214,6 +215,10 @@ class DictationController(
      */
     @Volatile
     private var microphoneStarting = false
+
+    /** The last dictation whose microphone was taken, and by what. See [explainedBy]. */
+    @Volatile
+    private var microphoneTaken: Pair<UUID, Throwable>? = null
 
     /**
      * What the keyboard offered to read around the cursor for the dictation it
@@ -1168,6 +1173,7 @@ class DictationController(
         val cueQuietAt = AtomicLong(0L)
         val cueOverlapSamples = AtomicInteger()
         val cuePlayed = AtomicBoolean(false)
+        val heardBeforeListening = AtomicInteger()
         fun recordBatchFallback() {
             if (batchFallbackRecorded.compareAndSet(false, true)) {
                 diagnostics.recordTiming("batch_fallback", source.name)
@@ -1191,6 +1197,9 @@ class DictationController(
                 val underCue = SystemClock.elapsedRealtime() <= cueQuietAt.get()
                 if (underCue) {
                     cueOverlapSamples.addAndGet(count)
+                }
+                if (microphoneStarting && couldBeSpeech(frame)) {
+                    heardBeforeListening.addAndGet(count)
                 }
                 // A closed channel is only a frame arriving after the capture
                 // was stopped.
@@ -1240,7 +1249,18 @@ class DictationController(
             throw CancellationException("Withdrawn before the microphone opened.")
         }
         currentCoroutineContext().ensureActive()
-        if (!microphoneOpen) {
+        // Whatever the warm-up did not already cover.
+        if (microphoneOpen) {
+            delay(CueTiming.waitMillis(cueQuietAt.get(), SystemClock.elapsedRealtime()))
+            recorder.stillHeard()
+        }
+        // The microphone can also be taken while the cue sounds. Told now, the
+        // user has not started a sentence that nothing is recording. One begun
+        // over the cue is transcribed, as when the microphone is lost later.
+        val takenAtStart = captureError.get()?.takeIf(::lostToAnotherApp)
+        val keepsStart = microphoneOpen && worthTranscribing(heardBeforeListening.get())
+        if (!microphoneOpen || (takenAtStart != null && !keepsStart)) {
+            recorder.stop()
             // This session is over; a tap on the mic from here is a new one.
             microphoneStarting = false
             sessionFinishSignal.complete(Unit)
@@ -1255,7 +1275,10 @@ class DictationController(
             fail(
                 sessionId,
                 GatewayException(
-                    "microphone_unavailable",
+                    captureFailureCode(
+                        captureError.get(),
+                        otherwise = if (recorder.opened) "audio_interrupted" else "microphone_unavailable",
+                    ),
                     captureError.get()?.message ?: "The microphone is not available right now.",
                     recoverable = false,
                 ),
@@ -1266,11 +1289,9 @@ class DictationController(
             return
         }
 
-        // Whatever the warm-up did not already cover. The haptic goes here
-        // rather than with the cue because it is the "speak now" signal, and
-        // now is when speaking starts being recorded.
-        delay(CueTiming.waitMillis(cueQuietAt.get(), SystemClock.elapsedRealtime()))
-        cues.haptic()
+        // The haptic goes here rather than with the cue because it is the
+        // "speak now" signal, and now is when speaking starts being recorded.
+        if (takenAtStart == null) cues.haptic()
         val cueAnalysisStartSample = CueTiming.conditioningStartSample(
             cueOverlapSamples = cueOverlapSamples.get(),
             frameSamples = CaptureFormat.SAMPLE_RATE / 10,
@@ -1282,7 +1303,9 @@ class DictationController(
         microphoneStarting = false
         _state.value = DictationState(
             sessionId = sessionId,
-            phase = DictationPhase.LISTENING,
+            // Already over when the microphone is gone: neither Listening nor
+            // Finishing, which both offer to finish a recording.
+            phase = if (takenAtStart == null) DictationPhase.LISTENING else DictationPhase.TRANSCRIBING,
             language = configuration.effectiveLanguage,
             style = configuration.style,
             startedAtElapsedMillis = captureStartedAt,
@@ -1427,6 +1450,7 @@ class DictationController(
 
         captureError.get()?.let { error ->
             diagnostics.recordError(audioErrorCategory(error), source.name)
+            if (lostToAnotherApp(error)) microphoneTaken = sessionId to error
             // Another app taking the microphone does not invalidate the audio
             // recorded before it did. A sentence the user already finished
             // saying is transcribed rather than thrown away; only a capture
@@ -1441,7 +1465,7 @@ class DictationController(
                 fail(
                     sessionId,
                     GatewayException(
-                        "audio_interrupted",
+                        captureFailureCode(error, otherwise = "audio_interrupted"),
                         error.message ?: "Microphone access was interrupted. Try again.",
                         recoverable = false,
                     ),
@@ -1453,7 +1477,7 @@ class DictationController(
             }
         }
 
-        _state.update { it.copy(phase = DictationPhase.FINALIZING, level = 0f) }
+        if (takenAtStart == null) _state.update { it.copy(phase = DictationPhase.FINALIZING, level = 0f) }
 
         /** Never throws: a file that cannot be read just now is kept, not deleted. */
         fun savedPart(): File? =
@@ -1874,6 +1898,7 @@ class DictationController(
                             userMessage = error.message
                                 ?: "On-device transcription failed. Download the model again and retry.",
                             recoverable = true,
+                            cause = error,
                         ),
                         wavFile,
                         configuration,
@@ -2173,11 +2198,15 @@ class DictationController(
 
     private suspend fun fail(
         sessionId: UUID,
-        error: GatewayException,
+        reason: GatewayException,
         wavFile: File?,
         configuration: VocaPhoneSettings,
         generation: Int,
     ) = withContext(NonCancellable) {
+        val taken = microphoneTaken?.takeIf { it.first == sessionId }
+        // Once: a later Retry of this recording is not using the microphone.
+        if (taken != null) microphoneTaken = null
+        val error = explainedBy(taken?.second, reason)
         diagnostics.recordError(errorCategory(error), activeSource?.name)
         telemetry.dictationFailed(
             stage = telemetryStage(error),
@@ -2448,6 +2477,40 @@ internal fun startStillPending(
  */
 internal fun startWithdrawn(cancelRequested: Boolean, finishRequested: Boolean): Boolean =
     cancelRequested || finishRequested
+
+/** Android gave the microphone to another app, so what follows would be zeros. */
+internal fun lostToAnotherApp(error: Throwable?): Boolean =
+    error is MicrophoneInterruptedException && error.interruption == MicrophoneInterruption.SILENCED
+
+/** The same code, and so the same title, whenever the conflict is found. */
+internal fun captureFailureCode(error: Throwable?, otherwise: String): String =
+    if (lostToAnotherApp(error)) "microphone_silenced" else otherwise
+
+/** Whether [frame] is louder than a room with nobody speaking. The start cue is too. */
+internal fun couldBeSpeech(frame: ShortArray): Boolean =
+    PcmConversion.level(frame, frame.size) >= SpeechActivity.NEAR_SILENCE_LEVEL
+
+/** Whether [samples] of sound that [couldBeSpeech] could hold a word. */
+internal fun worthTranscribing(samples: Int): Boolean =
+    UsableRecording.millisOf(samples.toLong()) >= UsableRecording.MINIMUM_MILLIS
+
+/**
+ * What to say when a dictation whose microphone was [taken] came to nothing.
+ * Without words it was usually taken before any were said, and "Nothing was
+ * heard" would leave out why. On-device transcription wraps that in a failure
+ * of its own. Whether the recording is kept is not changed.
+ */
+internal fun explainedBy(taken: Throwable?, error: GatewayException): GatewayException {
+    val wordless = error.code == "empty_transcript" ||
+        (error.cause as? GatewayException)?.code == "empty_transcript"
+    if (taken == null || !wordless) return error
+    return GatewayException(
+        "microphone_silenced",
+        taken.message ?: error.userMessage,
+        recoverable = error.recoverable,
+        cause = error,
+    )
+}
 
 internal enum class TransientClear {
     /** A busy dictation is never dismissed. */

@@ -1414,6 +1414,19 @@ it asks for the phone microphone when a Bluetooth headset is attached. Only an
 explicit Bluetooth headset selection enters call mode. Failed or cancelled
 capture startup releases audio focus and any communication route it acquired.
 
+Android lets a second app open the microphone and feeds it digital silence, so a
+successful start does not mean VocaPhone is being heard. `AudioCapture.start`
+asks whether Android has silenced it and, if it still has after 400 ms, ends the
+dictation with "Microphone in use" before Listening appears. Android takes a
+moment to answer (about 20 ms), and no answer is not taken for a yes. Losing the
+microphone while the start cue sounds ends the dictation the same way, except
+that 300 ms or more of sound louder than an empty room is transcribed first; losing it
+later ends the capture through the recording callback, and what was heard before
+that is transcribed. For devices that silence an app without saying so, a
+capture that has sent only zeros for a second ends when another app is also
+recording from the same input. Zeros alone do not end it, because a headset with a noise gate sends
+them too.
+
 ## Learning from corrections
 
 VocaMac re-reads a field after it types a dictation and offers the words the
