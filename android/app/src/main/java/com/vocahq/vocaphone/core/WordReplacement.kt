@@ -151,6 +151,8 @@ object WordReplacements {
     private class Form(val heard: String, val written: String) {
         val first = heard.codePointAt(0)
         val last = heard.codePointBefore(heard.length)
+        val writtenFirst = written.codePointAt(0)
+        val writtenLast = written.codePointBefore(written.length)
     }
 
     // Stable, so of two equally long forms the earlier row wins.
@@ -179,7 +181,13 @@ object WordReplacements {
             val after = text.codePointAt(end)
             if (isInsideWordMark(after) || runsOn(form.last, after)) return false
         }
-        return protected.none { it.first < end && index <= it.last }
+        return protected.none {
+            (it.first < end && index <= it.last) ||
+                // Nor may the written form run on into a trigger right beside
+                // it, which would then no longer be a word of its own.
+                (it.first == end && runsOn(text.codePointAt(end), form.writtenLast)) ||
+                (it.last + 1 == index && runsOn(letterBefore(index, text), form.writtenFirst))
+        }
     }
 
     /** Whether a form's first or last character, [edge], is still in one word with its [neighbour]. */

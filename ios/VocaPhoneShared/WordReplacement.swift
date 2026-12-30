@@ -109,6 +109,8 @@ enum WordReplacements {
                 ..< text.distance(from: text.startIndex, to: range.upperBound)
         }
 
+        // Counted in UTF-16: two characters side by side can join into one
+        // (ᄀ and ᅡ make 가), which would leave a count of characters past the end.
         var output = ""
         var written: [Range<Int>] = []
         var outputCount = 0
@@ -123,18 +125,18 @@ enum WordReplacements {
             }
             let unchanged = String(characters[copiedUpTo..<index])
             output += unchanged
-            outputCount += unchanged.count
+            outputCount += unchanged.utf16.count
             output += form.written
-            written.append(outputCount..<(outputCount + form.written.count))
-            outputCount += form.written.count
+            written.append(outputCount..<(outputCount + form.written.utf16.count))
+            outputCount += form.written.utf16.count
             index += form.heard.count
             copiedUpTo = index
         }
         guard !written.isEmpty else { return (text, []) }
         output += String(characters[copiedUpTo...])
         let ranges = written.map { range in
-            output.index(output.startIndex, offsetBy: range.lowerBound)
-                ..< output.index(output.startIndex, offsetBy: range.upperBound)
+            String.Index(utf16Offset: range.lowerBound, in: output)
+                ..< String.Index(utf16Offset: range.upperBound, in: output)
         }
         return (output, ranges)
     }
@@ -189,7 +191,15 @@ enum WordReplacements {
         for offset in 1..<form.heard.count where lowered[index + offset] != form.heard[offset] {
             return false
         }
-        return !protected.contains { $0.overlaps(index..<end) }
+        for range in protected {
+            if range.overlaps(index..<end) { return false }
+            // Nor may the written form run on into a trigger right beside it,
+            // which would then no longer be a word of its own.
+            if range.lowerBound == end, let last = form.written.last, runsOn(characters[end], last) { return false }
+            if range.upperBound == index, index > 0, let first = form.written.first,
+               runsOn(characters[index - 1], first) { return false }
+        }
+        return true
     }
 
     /// Whether a form's first or last character, `edge`, is still in one word

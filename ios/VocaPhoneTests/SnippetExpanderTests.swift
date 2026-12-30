@@ -98,6 +98,11 @@ struct SnippetExpanderTests {
         #expect(expander.expand(in: "寄到my mails吧", using: snippets) == "寄到my mails吧")
         #expect(expander.expand(in: "我的地址是", using: snippets) == "我的地址是")
         #expect(expander.expand(in: "a->b", using: snippets) == "a->b")
+        // A voicing mark written as its own character belongs to its kana.
+        #expect(expander.expand(in: "か\u{3099}->", using: snippets) == "か\u{3099}to")
+        #expect(expander.expand(in: "か\u{3099}地址", using: snippets) == "か\u{3099}地址")
+        let kana = [Snippet(trigger: "か\u{3099}", expansion: "x")]
+        #expect(expander.expand(in: "か\u{3099}き", using: kana) == "か\u{3099}き")
     }
 
     @Test func caseFoldingAppliesToNonASCIITriggers() {

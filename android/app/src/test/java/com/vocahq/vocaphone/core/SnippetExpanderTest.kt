@@ -111,6 +111,11 @@ class SnippetExpanderTest {
         assertEquals("寄到my mails吧", SnippetExpander.expand("寄到my mails吧", snippets))
         assertEquals("我的地址是", SnippetExpander.expand("我的地址是", snippets))
         assertEquals("a->b", SnippetExpander.expand("a->b", snippets))
+        // A voicing mark written as its own character belongs to its kana.
+        assertEquals("か\u3099to", SnippetExpander.expand("か\u3099->", snippets))
+        assertEquals("か\u3099地址", SnippetExpander.expand("か\u3099地址", snippets))
+        val ga = listOf(Snippet("4", "か\u3099", "x"))
+        assertEquals("か\u3099き", SnippetExpander.expand("か\u3099き", ga))
     }
 
     @Test

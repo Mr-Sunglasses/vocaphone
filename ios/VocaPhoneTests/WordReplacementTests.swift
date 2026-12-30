@@ -38,6 +38,10 @@ struct WordReplacementTests {
         #expect(replaced("か\u{3099}open code", code) == "か\u{3099}OpenCode")
         // Outside the first Unicode plane too.
         #expect(replaced("\u{20BB7}open code\u{20BB7}", code) == "\u{20BB7}OpenCode\u{20BB7}")
+        // Letters outside the common blocks, and a kanji with a variation selector.
+        #expect(replaced("〼open code", code) == "〼OpenCode")
+        #expect(replaced("\u{1AFF0}open code", code) == "\u{1AFF0}OpenCode")
+        #expect(replaced("葛\u{E0100}open code", code) == "葛\u{E0100}OpenCode")
         #expect(replaced("我用c++寫的", [WordReplacement(heard: "c++", written: "C++")]) == "我用C++寫的")
         // Still whole words only.
         #expect(replaced("我用reopen code寫的", code) == "我用reopen code寫的")
@@ -52,6 +56,29 @@ struct WordReplacementTests {
         #expect(replaced("我在臺積工作", name) == "我在臺積工作")
         // The mark belongs to the kana, which is another letter with it.
         #expect(replaced("か\u{3099}", [WordReplacement(heard: "か", written: "x")]) == "か\u{3099}")
+        #expect(replaced("か\u{3099}き", [WordReplacement(heard: "か\u{3099}", written: "x")]) == "か\u{3099}き")
+    }
+
+    /// The written form can join the character before it into one: ᄀ and ᅡ
+    /// make 가.
+    @Test func aWrittenFormThatJoinsItsNeighbourIsNotCountedPastTheEnd() {
+        let result = WordReplacements.apply(
+            "\u{1100}foo", replacements: [WordReplacement(heard: "foo", written: "\u{1161}")]
+        )
+        #expect(result.text == "\u{1100}\u{1161}")
+        #expect(result.written.count == 1)
+    }
+
+    /// "send" right before it would make "my mail" the end of a longer word.
+    @Test func aReplacementDoesNotRunOnIntoASnippetTriggerBesideIt() {
+        let mail = [Snippet(trigger: "my mail", expansion: "me@example.com")]
+        let send = WordReplacement(heard: "送", written: "send")
+        let post = WordReplacement(heard: "送", written: "寄")
+        #expect(finished("送my mail", language: "zh", snippets: mail, replacements: [send]) == "送me@example.com")
+        #expect(finished("送my mail", language: "zh", snippets: mail, replacements: [post]) == "寄me@example.com")
+        let address = [Snippet(trigger: "地址", expansion: "221B")]
+        let open = WordReplacement(heard: "open", written: "打開")
+        #expect(finished("open地址", language: "zh", snippets: address, replacements: [open]) == "Open221B")
     }
 
     @Test func acceptsSeveralHeardForms() {
