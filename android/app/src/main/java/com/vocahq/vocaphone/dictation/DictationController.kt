@@ -1240,7 +1240,14 @@ class DictationController(
             throw CancellationException("Withdrawn before the microphone opened.")
         }
         currentCoroutineContext().ensureActive()
-        if (!microphoneOpen) {
+        // Whatever the warm-up did not already cover.
+        if (microphoneOpen) {
+            delay(CueTiming.waitMillis(cueQuietAt.get(), SystemClock.elapsedRealtime()))
+        }
+        // The microphone can also be taken while the cue sounds. Told now, the
+        // user has not started a sentence that nothing is recording.
+        if (!microphoneOpen || lostToAnotherApp(captureError.get())) {
+            recorder.stop()
             // This session is over; a tap on the mic from here is a new one.
             microphoneStarting = false
             sessionFinishSignal.complete(Unit)
@@ -1255,7 +1262,7 @@ class DictationController(
             fail(
                 sessionId,
                 GatewayException(
-                    "microphone_unavailable",
+                    captureFailureCode(captureError.get(), otherwise = "microphone_unavailable"),
                     captureError.get()?.message ?: "The microphone is not available right now.",
                     recoverable = false,
                 ),
@@ -1266,10 +1273,8 @@ class DictationController(
             return
         }
 
-        // Whatever the warm-up did not already cover. The haptic goes here
-        // rather than with the cue because it is the "speak now" signal, and
-        // now is when speaking starts being recorded.
-        delay(CueTiming.waitMillis(cueQuietAt.get(), SystemClock.elapsedRealtime()))
+        // The haptic goes here rather than with the cue because it is the
+        // "speak now" signal, and now is when speaking starts being recorded.
         cues.haptic()
         val cueAnalysisStartSample = CueTiming.conditioningStartSample(
             cueOverlapSamples = cueOverlapSamples.get(),
@@ -1441,7 +1446,7 @@ class DictationController(
                 fail(
                     sessionId,
                     GatewayException(
-                        "audio_interrupted",
+                        captureFailureCode(error, otherwise = "audio_interrupted"),
                         error.message ?: "Microphone access was interrupted. Try again.",
                         recoverable = false,
                     ),
@@ -2448,6 +2453,14 @@ internal fun startStillPending(
  */
 internal fun startWithdrawn(cancelRequested: Boolean, finishRequested: Boolean): Boolean =
     cancelRequested || finishRequested
+
+/** Android gave the microphone to another app, so what follows would be zeros. */
+internal fun lostToAnotherApp(error: Throwable?): Boolean =
+    error is MicrophoneInterruptedException && error.interruption == MicrophoneInterruption.SILENCED
+
+/** The same code, and so the same title, whenever the conflict is found. */
+internal fun captureFailureCode(error: Throwable?, otherwise: String): String =
+    if (lostToAnotherApp(error)) "microphone_silenced" else otherwise
 
 internal enum class TransientClear {
     /** A busy dictation is never dismissed. */

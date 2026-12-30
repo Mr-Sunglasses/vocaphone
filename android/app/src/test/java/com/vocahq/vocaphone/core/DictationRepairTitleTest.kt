@@ -75,6 +75,7 @@ class DictationRepairTitleTest {
         assertEquals("Language not supported", failureTitle("language_unsupported"))
         assertEquals("Nothing was heard", failureTitle("empty_transcript"))
         assertEquals("Microphone interrupted", failureTitle("audio_interrupted"))
+        assertEquals("Microphone in use", failureTitle("microphone_silenced"))
         assertEquals("Couldn't start the microphone", failureTitle("microphone_service_refused"))
         assertEquals("Dictation failed", failureTitle("http_418"))
         assertEquals("Gateway unreachable", DictationFailure("gateway_unreachable", "x", true).title)
