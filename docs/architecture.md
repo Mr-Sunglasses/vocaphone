@@ -1419,7 +1419,8 @@ successful start does not mean VocaPhone is being heard. `AudioCapture.start`
 asks whether Android has silenced it and, if it still has after 400 ms, ends the
 dictation with "Microphone in use" before Listening appears. Android takes a
 moment to answer (about 20 ms), and no answer is not taken for a yes. Losing the
-microphone while the start cue sounds ends the dictation the same way; losing it
+microphone while the start cue sounds ends the dictation the same way, except
+that at least 300 ms of sound heard before that is transcribed first; losing it
 later ends the capture through the recording callback, and what was heard before
 that is transcribed. For devices that silence an app without saying so, a
 capture that has sent only zeros for a second ends when another app is also

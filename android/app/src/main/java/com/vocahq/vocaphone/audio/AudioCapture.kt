@@ -191,6 +191,11 @@ class AudioCapture(
     @Volatile
     private var thread: Thread? = null
 
+    /** Whether the microphone ever opened: until it has, nothing can interrupt it. */
+    @Volatile
+    var opened = false
+        private set
+
     /** Set only when this capture took over the communication route, so only it clears it. */
     @Volatile
     private var heldCommunicationDevice = false
@@ -223,6 +228,7 @@ class AudioCapture(
     suspend fun start(stillWanted: () -> Boolean = { true }): Boolean {
         if (!running.compareAndSet(false, true)) return true
         reported.set(null)
+        opened = false
 
         var started = false
         try {
@@ -378,6 +384,7 @@ class AudioCapture(
                 throw IllegalStateException("The microphone did not start.")
             }
             record = recorder
+            opened = true
             watchForSilencing(recorder)
             thread = Thread({ readLoop(recorder) }, "vocaphone-capture").apply {
                 priority = Thread.MAX_PRIORITY

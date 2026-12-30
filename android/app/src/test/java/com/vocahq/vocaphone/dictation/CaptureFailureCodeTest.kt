@@ -2,8 +2,10 @@ package com.vocahq.vocaphone.dictation
 
 import com.vocahq.vocaphone.audio.MicrophoneInterruptedException
 import com.vocahq.vocaphone.audio.MicrophoneInterruption
+import com.vocahq.vocaphone.gateway.GatewayException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,19 +21,42 @@ class CaptureFailureCodeTest {
     }
 
     @Test
-    fun `a capture that was cut off was interrupted, even during the start`() {
-        for (reason in listOf(MicrophoneInterruption.FOCUS_LOST, MicrophoneInterruption.CAPTURE_LOST)) {
-            val error = interrupted(reason)
+    fun `other failures keep the code for how far the start got`() {
+        for (error in listOf(
+            null,
+            IllegalStateException(),
+            interrupted(MicrophoneInterruption.FOCUS_LOST),
+            interrupted(MicrophoneInterruption.CAPTURE_LOST),
+        )) {
             assertFalse(lostToAnotherApp(error))
-            assertEquals("audio_interrupted", captureFailureCode(error, otherwise = "microphone_unavailable"))
+            for (code in listOf("audio_interrupted", "microphone_unavailable")) {
+                assertEquals(code, captureFailureCode(error, otherwise = code))
+            }
         }
     }
 
     @Test
-    fun `other failures keep their own code`() {
-        for (error in listOf(null, IllegalStateException())) {
-            assertFalse(lostToAnotherApp(error))
-            assertEquals("microphone_unavailable", captureFailureCode(error, otherwise = "microphone_unavailable"))
-        }
+    fun `a start is transcribed only when it could hold a word`() {
+        assertFalse(worthTranscribing(0))
+        assertFalse(worthTranscribing(4_799))
+        assertTrue(worthTranscribing(4_800))
+    }
+
+    @Test
+    fun `a microphone taken before any words says so, not that nothing was heard`() {
+        val taken = MicrophoneInterruptedException(MicrophoneInterruption.SILENCED, "Another app")
+        val explained = explainedBy(taken, GatewayException.emptyTranscript())
+        assertEquals("microphone_silenced", explained.code)
+        assertEquals("Another app", explained.userMessage)
+        assertFalse(explained.retainsAudio)
+    }
+
+    @Test
+    fun `any other failure is left as it is`() {
+        val taken = interrupted(MicrophoneInterruption.SILENCED)
+        val unreachable = GatewayException("unreachable", "", recoverable = true)
+        assertSame(unreachable, explainedBy(taken, unreachable))
+        val empty = GatewayException.emptyTranscript()
+        assertSame(empty, explainedBy(null, empty))
     }
 }
