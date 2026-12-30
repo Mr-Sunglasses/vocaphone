@@ -48,6 +48,7 @@ import com.vocahq.vocaphone.local.LocalModelManager
 import com.vocahq.vocaphone.local.LocalModelState
 import com.vocahq.vocaphone.local.LocalTranscription
 import com.vocahq.vocaphone.local.LocalIncrementalSession
+import com.vocahq.vocaphone.local.SpeechActivity
 import com.vocahq.vocaphone.settings.VocaPhoneSettings
 import com.vocahq.vocaphone.settings.SettingsRepository
 import com.vocahq.vocaphone.telemetry.Telemetry
@@ -1197,7 +1198,7 @@ class DictationController(
                 if (underCue) {
                     cueOverlapSamples.addAndGet(count)
                 }
-                if (microphoneStarting && SilentCapture.heardSomething(PcmConversion.peak(frame, count))) {
+                if (microphoneStarting && couldBeSpeech(frame)) {
                     heardBeforeListening.addAndGet(count)
                 }
                 // A closed channel is only a frame arriving after the capture
@@ -1302,8 +1303,9 @@ class DictationController(
         microphoneStarting = false
         _state.value = DictationState(
             sessionId = sessionId,
-            // Already over when the microphone is gone, so never Listening.
-            phase = if (takenAtStart == null) DictationPhase.LISTENING else DictationPhase.FINALIZING,
+            // Already over when the microphone is gone: neither Listening nor
+            // Finishing, which both offer to finish a recording.
+            phase = if (takenAtStart == null) DictationPhase.LISTENING else DictationPhase.TRANSCRIBING,
             language = configuration.effectiveLanguage,
             style = configuration.style,
             startedAtElapsedMillis = captureStartedAt,
@@ -1475,7 +1477,7 @@ class DictationController(
             }
         }
 
-        _state.update { it.copy(phase = DictationPhase.FINALIZING, level = 0f) }
+        if (takenAtStart == null) _state.update { it.copy(phase = DictationPhase.FINALIZING, level = 0f) }
 
         /** Never throws: a file that cannot be read just now is kept, not deleted. */
         fun savedPart(): File? =
@@ -2484,7 +2486,11 @@ internal fun lostToAnotherApp(error: Throwable?): Boolean =
 internal fun captureFailureCode(error: Throwable?, otherwise: String): String =
     if (lostToAnotherApp(error)) "microphone_silenced" else otherwise
 
-/** Whether [samples] of sound, zeros not counted, could hold a word. */
+/** Whether [frame] is louder than a room with nobody speaking. The start cue is too. */
+internal fun couldBeSpeech(frame: ShortArray): Boolean =
+    PcmConversion.level(frame, frame.size) >= SpeechActivity.NEAR_SILENCE_LEVEL
+
+/** Whether [samples] of sound that [couldBeSpeech] could hold a word. */
 internal fun worthTranscribing(samples: Int): Boolean =
     UsableRecording.millisOf(samples.toLong()) >= UsableRecording.MINIMUM_MILLIS
 

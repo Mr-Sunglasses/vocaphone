@@ -36,6 +36,14 @@ class CaptureFailureCodeTest {
     }
 
     @Test
+    fun `an empty room is not speech, and a soft voice is`() {
+        fun tone(amplitude: Int) = ShortArray(1_600) { (if (it % 2 == 0) amplitude else -amplitude).toShort() }
+        assertFalse(couldBeSpeech(tone(0)))
+        assertFalse(couldBeSpeech(tone(40)))
+        assertTrue(couldBeSpeech(tone(150)))
+    }
+
+    @Test
     fun `a start is transcribed only when it could hold a word`() {
         assertFalse(worthTranscribing(0))
         assertFalse(worthTranscribing(4_799))
