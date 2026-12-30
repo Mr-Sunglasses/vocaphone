@@ -67,8 +67,9 @@ listing is
 [Google Play](https://play.google.com/store/apps/details?id=com.vocahq.vocaphone).
 
 Add the matching `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
-with the version bump. The tag workflow publishes install instructions and a
-generated PR list; it does not automatically include release-note documents in
+with the version bump. The tag workflow sends it to Play as the release notes,
+and stops before building if it is missing or longer than the 500 characters
+Play takes. On GitHub it publishes install instructions and a generated PR list; it does not automatically include release-note documents in
 `docs/`. After the GitHub Release exists, copy the reviewed human-readable notes
 (for example, [Android 0.2.2](android-0.2.2-release-notes.md)) into its description,
 preserving the install and artifact-verification instructions. A prepared file
