@@ -1,0 +1,1 @@
+If another app is already using the microphone, VocaPhone now says so straight away instead of showing Listening and losing what you say. If a dictation has no words because another app took the microphone, the message says that too. Replacements and snippets now work right beside Chinese, Japanese and Korean text, with no space needed.
