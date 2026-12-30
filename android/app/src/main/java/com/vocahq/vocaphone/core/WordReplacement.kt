@@ -149,8 +149,10 @@ object WordReplacements {
     }
 
     private class Form(val heard: String, val written: String) {
-        val startsWithWord = isWordCodePoint(heard.codePointAt(0))
-        val endsWithWord = isWordCodePoint(heard.codePointBefore(heard.length))
+        val first = heard.codePointAt(0)
+        val last = heard.codePointBefore(heard.length)
+        val writtenFirst = written.codePointAt(0)
+        val writtenLast = written.codePointBefore(written.length)
     }
 
     // Stable, so of two equally long forms the earlier row wins.
@@ -163,6 +165,7 @@ object WordReplacements {
      * Whether [form] is heard at [index]: the same characters ignoring case,
      * starting and ending on a word boundary — or, for a form that starts or
      * ends with punctuation, on whitespace — and touching no protected range.
+     * A change to or from a [CjkText] letter is a boundary as well.
      */
     private fun matches(form: Form, index: Int, text: String, protected: List<IntRange>): Boolean {
         val end = index + form.heard.length
@@ -173,15 +176,36 @@ object WordReplacements {
         // surrogate pair's halves, or before a combining mark.
         if (index > 0 && Character.isLowSurrogate(text[index])) return false
         if (end < text.length && Character.isLowSurrogate(text[end])) return false
-        if (index > 0) {
-            val before = text.codePointBefore(index)
-            if (if (form.startsWithWord) isWordCodePoint(before) else !Character.isWhitespace(before)) return false
-        }
+        if (index > 0 && runsOn(form.first, letterBefore(index, text))) return false
         if (end < text.length) {
             val after = text.codePointAt(end)
-            if (if (form.endsWithWord) isWordCodePoint(after) else !Character.isWhitespace(after)) return false
+            if (isInsideWordMark(after) || runsOn(form.last, after)) return false
         }
-        return protected.none { it.first < end && index <= it.last }
+        return protected.none {
+            (it.first < end && index <= it.last) ||
+                // Nor may the written form run on into a trigger right beside
+                // it, which would then no longer be a word of its own.
+                (it.first == end && runsOn(text.codePointAt(end), form.writtenLast)) ||
+                (it.last + 1 == index && runsOn(letterBefore(index, text), form.writtenFirst))
+        }
+    }
+
+    /** Whether a form's first or last character, [edge], is still in one word with its [neighbour]. */
+    private fun runsOn(edge: Int, neighbour: Int): Boolean = when {
+        CjkText.isCjk(edge) -> CjkText.isCjk(neighbour)
+        CjkText.isCjk(neighbour) -> false
+        isWordCodePoint(edge) -> isWordCodePoint(neighbour)
+        else -> !Character.isWhitespace(neighbour)
+    }
+
+    /** What stands before [index], looking past the marks on it to the letter they belong to. */
+    private fun letterBefore(index: Int, text: String): Int {
+        var at = index
+        while (true) {
+            val codePoint = text.codePointBefore(at)
+            at -= Character.charCount(codePoint)
+            if (at == 0 || !isInsideWordMark(codePoint)) return codePoint
+        }
     }
 
     /**
@@ -191,8 +215,10 @@ object WordReplacements {
      * "कल" matched the start of "कला" and left its vowel sign behind. iOS
      * compares whole characters (grapheme clusters), so it never splits one.
      */
-    private fun isWordCodePoint(codePoint: Int): Boolean {
-        if (Character.isLetterOrDigit(codePoint)) return true
+    private fun isWordCodePoint(codePoint: Int): Boolean =
+        Character.isLetterOrDigit(codePoint) || isInsideWordMark(codePoint)
+
+    private fun isInsideWordMark(codePoint: Int): Boolean {
         if (codePoint == 0x200C || codePoint == 0x200D) return true
         return when (Character.getType(codePoint).toByte()) {
             Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true

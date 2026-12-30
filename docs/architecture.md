@@ -845,7 +845,10 @@ last word on a term:
   `ios/VocaPhoneShared/WordReplacement.swift`): "heard → written" pairs the user
   enters, one written form for one or more heard forms ("get hub, git hub" →
   GitHub). Whole words, ignoring case, longest heard form first, one pass, in
-  any language. A snippet trigger is never replaced, and what a replacement
+  any language. Chinese, Japanese and Korean put no space around a word in
+  another script, so a change to or from their letters ends a word too
+  ("我用open code寫的"); between two of them none is assumed. Snippet triggers
+  follow the same rule. A snippet trigger is never replaced, and what a replacement
   wrote is protected from the vocabulary pass after it. Stored next to the
   vocabulary: `localTranscriptionReplacements` (JSON) in the App Group
   defaults on iOS, `replacements` (JSON) in the settings DataStore on Android.
