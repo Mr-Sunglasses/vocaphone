@@ -66,6 +66,19 @@ class SilencedStartTest {
     }
 
     @Test
+    fun `a microphone that did not open blames another app only when there is one`() {
+        val held = microphoneNotOpened(inCall = false, anotherApp = true)
+        assertEquals(MicrophoneInterruption.SILENCED, held.interruption)
+        assertEquals(IN_USE_MESSAGE, held.message)
+        val call = microphoneNotOpened(inCall = true, anotherApp = true)
+        assertEquals(MicrophoneInterruption.SILENCED, call.interruption)
+        assertTrue(call.message!!.contains("call"))
+        val broken = microphoneNotOpened(inCall = false, anotherApp = false)
+        assertEquals(MicrophoneInterruption.CAPTURE_LOST, broken.interruption)
+        assertFalse(broken.message!!.contains("app"))
+    }
+
+    @Test
     fun `only zeros are looked into once a second`() {
         val start = SilentStart(everySamples = 1_000)
         val zeros = ShortArray(100)

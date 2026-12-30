@@ -121,6 +121,27 @@ internal inline fun heardWithin(
 internal fun holdsOurInput(silenced: Boolean, device: Int?, ours: Int?): Boolean =
     !silenced && (device == null || ours == null || device == ours)
 
+internal const val IN_USE_MESSAGE =
+    "Another app is using the microphone. Stop that recording and try again."
+
+/**
+ * "Could not start" means different things to the user depending on who else
+ * is holding the input, so the cause is read once here rather than guessed at
+ * by every surface that shows the message. A microphone that is broken or
+ * refused is not one somebody else holds, and is not said to be.
+ */
+internal fun microphoneNotOpened(inCall: Boolean, anotherApp: Boolean): MicrophoneInterruptedException = when {
+    inCall -> MicrophoneInterruptedException(
+        MicrophoneInterruption.SILENCED,
+        "The microphone is busy with a call. Try again once the call ends.",
+    )
+    anotherApp -> MicrophoneInterruptedException(MicrophoneInterruption.SILENCED, IN_USE_MESSAGE)
+    else -> MicrophoneInterruptedException(
+        MicrophoneInterruption.CAPTURE_LOST,
+        "The microphone couldn't be started. Try again in a moment.",
+    )
+}
+
 /**
  * Notices a capture that has delivered nothing but digital zeros since it
  * began, for the devices that silence an app without saying so.
@@ -375,23 +396,11 @@ class AudioCapture(
         }
     }
 
-    /**
-     * "Could not start" means different things to the user depending on who else
-     * is holding the input, so the cause is read once here rather than guessed
-     * at by every surface that shows the message.
-     */
     private fun unavailableMicrophone(): MicrophoneInterruptedException {
         val mode = runCatching { audioManager?.mode }.getOrNull()
-        val inCall = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
-        // A microphone that is broken or refused is not one somebody else holds.
-        val held = inCall || anotherAppRecording()
-        return MicrophoneInterruptedException(
-            if (held) MicrophoneInterruption.SILENCED else MicrophoneInterruption.CAPTURE_LOST,
-            if (inCall) {
-                "The microphone is busy with a call. Try again once the call ends."
-            } else {
-                IN_USE_MESSAGE
-            },
+        return microphoneNotOpened(
+            inCall = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION,
+            anotherApp = anotherAppRecording(),
         )
     }
 
@@ -652,8 +661,6 @@ class AudioCapture(
         /** How often within that a start asks whether it is still silenced. */
         const val SILENCE_CHECK_MILLIS = 20L
 
-        const val IN_USE_MESSAGE =
-            "Another app is using the microphone. Stop that recording and try again."
         const val MUTED_MESSAGE =
             "VocaPhone can't hear the microphone. Another app may be using it, " +
                 "or microphone access may be off in Quick Settings."

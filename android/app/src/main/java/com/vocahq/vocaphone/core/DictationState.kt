@@ -108,7 +108,7 @@ fun failureTitle(code: String): String = when {
     code == "local_model_integrity" -> "Voice model damaged"
     code == "local_transcription_failed" -> "Transcription failed"
     code == "microphone_silenced" -> "Microphone in use"
-    code == "microphone_service_refused" -> "Couldn't start the microphone"
+    code == "microphone_service_refused" || code == "microphone_unavailable" -> "Couldn't start the microphone"
     code.startsWith("microphone") || code.startsWith("audio") -> "Microphone interrupted"
     code == "engine_not_ready" || code == "engine_unavailable" -> "Gateway busy"
     code.startsWith("insert") -> "Couldn't insert"
