@@ -19,15 +19,19 @@ class CaptureFailureCodeTest {
     }
 
     @Test
-    fun `other failures keep their own code`() {
-        for (error in listOf(
-            null,
-            IllegalStateException(),
-            interrupted(MicrophoneInterruption.FOCUS_LOST),
-            interrupted(MicrophoneInterruption.CAPTURE_LOST),
-        )) {
+    fun `a capture that was cut off was interrupted, even during the start`() {
+        for (reason in listOf(MicrophoneInterruption.FOCUS_LOST, MicrophoneInterruption.CAPTURE_LOST)) {
+            val error = interrupted(reason)
             assertFalse(lostToAnotherApp(error))
-            assertEquals("audio_interrupted", captureFailureCode(error, otherwise = "audio_interrupted"))
+            assertEquals("audio_interrupted", captureFailureCode(error, otherwise = "microphone_unavailable"))
+        }
+    }
+
+    @Test
+    fun `other failures keep their own code`() {
+        for (error in listOf(null, IllegalStateException())) {
+            assertFalse(lostToAnotherApp(error))
+            assertEquals("microphone_unavailable", captureFailureCode(error, otherwise = "microphone_unavailable"))
         }
     }
 }

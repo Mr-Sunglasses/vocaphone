@@ -2460,8 +2460,12 @@ internal fun lostToAnotherApp(error: Throwable?): Boolean =
     error is MicrophoneInterruptedException && error.interruption == MicrophoneInterruption.SILENCED
 
 /** The same code, and so the same title, whenever the conflict is found. */
-internal fun captureFailureCode(error: Throwable?, otherwise: String): String =
-    if (lostToAnotherApp(error)) "microphone_silenced" else otherwise
+internal fun captureFailureCode(error: Throwable?, otherwise: String): String = when {
+    lostToAnotherApp(error) -> "microphone_silenced"
+    // Opened and then taken, even if the start was not over yet.
+    error is MicrophoneInterruptedException -> "audio_interrupted"
+    else -> otherwise
+}
 
 internal enum class TransientClear {
     /** A busy dictation is never dismissed. */

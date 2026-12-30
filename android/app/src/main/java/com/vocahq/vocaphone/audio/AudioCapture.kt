@@ -128,18 +128,16 @@ internal const val IN_USE_MESSAGE =
  * "Could not start" means different things to the user depending on who else
  * is holding the input, so the cause is read once here rather than guessed at
  * by every surface that shows the message. A microphone that is broken or
- * refused is not one somebody else holds, and is not said to be.
+ * refused is not one somebody else holds, so it is not said to be, and nothing
+ * had begun for it to interrupt.
  */
-internal fun microphoneNotOpened(inCall: Boolean, anotherApp: Boolean): MicrophoneInterruptedException = when {
+internal fun microphoneNotOpened(inCall: Boolean, anotherApp: Boolean): IllegalStateException = when {
     inCall -> MicrophoneInterruptedException(
         MicrophoneInterruption.SILENCED,
         "The microphone is busy with a call. Try again once the call ends.",
     )
     anotherApp -> MicrophoneInterruptedException(MicrophoneInterruption.SILENCED, IN_USE_MESSAGE)
-    else -> MicrophoneInterruptedException(
-        MicrophoneInterruption.CAPTURE_LOST,
-        "The microphone couldn't be started. Try again in a moment.",
-    )
+    else -> IllegalStateException("The microphone couldn't be started. Try again in a moment.")
 }
 
 /**
@@ -396,7 +394,7 @@ class AudioCapture(
         }
     }
 
-    private fun unavailableMicrophone(): MicrophoneInterruptedException {
+    private fun unavailableMicrophone(): IllegalStateException {
         val mode = runCatching { audioManager?.mode }.getOrNull()
         return microphoneNotOpened(
             inCall = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION,
