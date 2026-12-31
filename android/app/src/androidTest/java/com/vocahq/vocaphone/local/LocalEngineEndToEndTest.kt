@@ -69,7 +69,7 @@ class LocalEngineEndToEndTest {
      *       -Pandroid.testInstrumentationRunnerArguments.sherpaModelE2E=kanaria-ja,zipformer-ko
      */
     @Test
-    fun pinnedSherpaModelsDownloadLoadAndTranscribe() = runBlocking {
+    fun pinnedSherpaModelsDownloadLoadAndTranscribe() = runBlocking<Unit> {
         val ids = InstrumentationRegistry.getArguments().getString("sherpaModelE2E").orEmpty()
         assumeTrue("set sherpaModelE2E to sherpa model IDs, separated by commas", ids.isNotEmpty())
         val storage = File(context.cacheDir, "sherpa-model-e2e").apply { deleteRecursively() }
