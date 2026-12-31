@@ -60,6 +60,7 @@ class LocalEngineEndToEndTest {
      * Downloads pinned sherpa-onnx models, builds each recognizer and decodes
      * the sample. sherpa-onnx ends the process over a config it cannot use, so
      * a model wired up wrong shows as a crashed run rather than a failed one.
+     * A copy already in the app is deleted first, so the download is real.
      *
      *     ./gradlew :app:connectedFullDebugAndroidTest \
      *       -Pandroid.testInstrumentationRunnerArguments.sherpaModelE2E=kanaria-ja,zipformer-ko
@@ -69,16 +70,22 @@ class LocalEngineEndToEndTest {
         val ids = InstrumentationRegistry.getArguments().getString("sherpaModelE2E").orEmpty()
         assumeTrue("set sherpaModelE2E to sherpa model IDs, separated by commas", ids.isNotEmpty())
         val manager = LocalModelManager(context)
-        for (id in ids.split(',')) {
-            val model = requireNotNull(LocalModelCatalog.find(id)) { "$id is not in the catalog" }
-            require(model.engine == LocalModelEngine.SHERPA_ONNX) { "$id is not a sherpa-onnx model" }
-            manager.download(model)
-            // The sample is English, so a model for another language answers with
-            // its nearest sounds. That it answers at all is what is checked.
-            val language = model.languageCodes.singleOrNull() ?: "auto"
-            val transcript = manager.transcribe(speech(), id, language).text
-            Log.i("VocaPhoneSherpaE2E", "$id: $transcript")
-            assertTrue("empty transcript from $id", transcript.isNotBlank())
+        try {
+            for (id in ids.split(',')) {
+                val model = requireNotNull(LocalModelCatalog.find(id)) { "$id is not in the catalog" }
+                require(model.engine == LocalModelEngine.SHERPA_ONNX) { "$id is not a sherpa-onnx model" }
+                manager.delete(model)
+                manager.download(model)
+                assertTrue("$id did not download", manager.isDownloaded(id))
+                // The sample is English, so a model for another language answers
+                // with its nearest sounds. That it answers is what is checked.
+                val language = model.languageCodes.singleOrNull() ?: "auto"
+                val transcript = manager.transcribe(speech(), id, language).text
+                Log.i("VocaPhoneSherpaE2E", "$id: $transcript")
+                assertTrue("empty transcript from $id", transcript.isNotBlank())
+            }
+        } finally {
+            manager.releaseIfIdle()
         }
     }
 
