@@ -38,6 +38,19 @@ class SherpaDecodingMethodTest {
         }
     }
 
+    /**
+     * With no type, sherpa-onnx looks for one in the encoder's metadata, and
+     * answers a file without one (Kanaria's) with `exit(-1)`.
+     */
+    @Test
+    fun `every transducer family names its model type`() {
+        assertEquals("transducer", SherpaFamily.ZIPFORMER_TRANSDUCER.sherpaModelType)
+        assertEquals("nemo_transducer", SherpaFamily.NEMO_TRANSDUCER.sherpaModelType)
+        LocalModelCatalog.all
+            .filter { model -> model.files.any { it.path.startsWith("joiner") } }
+            .forEach { assertTrue(it.id, it.sherpaFamily?.sherpaModelType.orEmpty().isNotEmpty()) }
+    }
+
     @Test
     fun `parakeet enables the upstream empty-result dither workaround`() {
         assertEquals(0.00003f, SherpaFamily.NEMO_TRANSDUCER.featureDither, 0f)

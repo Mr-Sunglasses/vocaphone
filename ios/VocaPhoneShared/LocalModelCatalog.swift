@@ -19,9 +19,8 @@ enum SherpaFamily: String, Codable, Sendable {
     case moonshineV2
     case omnilingualCtc
     /// An icefall Zipformer transducer. Three graphs like NeMo's transducer,
-    /// but sherpa-onnx has to read its own metadata rather than be told it is
-    /// NeMo, and its tokens have to be joined by the bridge: see
-    /// `SherpaOnnxBridge.c`.
+    /// but under sherpa-onnx's plain "transducer" type, and its tokens have to
+    /// be joined by the bridge: see `SherpaOnnxBridge.c`.
     case zipformerTransducer
     /// Qwen3-ASR: an audio encoder feeding a Qwen3 LLM decoder, which reads a
     /// Hugging Face tokenizer directory instead of a `tokens.txt`. Its

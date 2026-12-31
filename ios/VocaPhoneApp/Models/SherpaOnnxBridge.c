@@ -180,12 +180,14 @@ VocaPhoneSherpaRecognizer VocaPhoneSherpaCreate(
             config.model_config.model_type = "nemo_transducer";
             break;
         // An icefall Zipformer transducer. Same three graphs as NeMo's, but
-        // sherpa-onnx must not be told it is NeMo: an empty model type lets it
-        // read the Zipformer metadata instead.
+        // sherpa-onnx must not be told it is NeMo. The type is always named:
+        // left empty, sherpa-onnx looks for one in the encoder's metadata and
+        // ends the process when there is none, as in Kanaria's.
         case VocaPhoneSherpaZipformerTransducer:
             config.model_config.transducer.encoder = model1;
             config.model_config.transducer.decoder = model2;
             config.model_config.transducer.joiner = model3;
+            config.model_config.model_type = "transducer";
             break;
         case VocaPhoneSherpaSenseVoice:
             config.model_config.sense_voice.model = model1;

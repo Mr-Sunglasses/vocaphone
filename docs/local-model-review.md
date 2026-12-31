@@ -166,7 +166,10 @@ whisper.cpp 1.9.6.
 Notes:
 
 - **Kanaria** loads as a Zipformer-style transducer: its decoder carries
-  sherpa-onnx's `context_size` and `vocab_size` metadata, and its features (80
+  sherpa-onnx's `context_size` and `vocab_size` metadata. Its encoder carries no
+  `model_type`, so the apps name the type; left empty, sherpa-onnx ends the
+  process, and the app with it, as it did in Android 0.2.12 and iOS builds 47
+  and 48. Its features (80
   bins, povey window, no dither) are sherpa's defaults. Its card limits a single
   utterance to about 60 s; the apps window long recordings well below that.
 - **Haas-ja v1.5** is a community int8 export (`sakurasui/...`; int8 encoder,
