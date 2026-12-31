@@ -33,7 +33,8 @@ RATE = 16_000
 # A marker detects a lost sentence, not a misheard word, so it must be one the
 # recognizers do not slip on. "milk" and "sunset" were: Whisper Small typed
 # "buy mill" in quiet_throughout and Parakeet 110M streamed "the sunet" in
-# three_windows, failing every run although both sentences were there.
+# three_windows, failing every run although both sentences were there. So was
+# "dentist": Whisper Base heard eSpeak say "an artist".
 FIRST = [
     ("The quick brown fox jumps over the lazy dog near the river bank.", "fox"),
     ("I am checking whether the opening of this dictation survives transcription.", "transcription"),
@@ -46,7 +47,7 @@ FIRST = [
 SECOND = [
     ("After lunch I returned two novels to the public library downtown.", "library"),
     ("Take an umbrella because heavy rain is expected this evening.", "umbrella"),
-    ("My appointment with the dentist was moved to next Monday.", "dentist"),
+    ("My appointment with the dentist was moved to next Monday.", "appointment"),
     ("We planted tomatoes and basil in the small garden behind the house.", "garden"),
     ("Do not forget to renew your passport before the trip in March.", "passport"),
     ("We watched the sunset from the hill before walking back to the car.", "walking"),
