@@ -33,8 +33,7 @@ RATE = 16_000
 # A marker detects a lost sentence, not a misheard word, so it must be one the
 # recognizers do not slip on. "milk" and "sunset" were: Whisper Small typed
 # "buy mill" in quiet_throughout and Parakeet 110M streamed "the sunet" in
-# three_windows, failing every run although both sentences were there. So was
-# "dentist": Whisper Base heard eSpeak say "an artist".
+# three_windows, failing every run although both sentences were there.
 FIRST = [
     ("The quick brown fox jumps over the lazy dog near the river bank.", "fox"),
     ("I am checking whether the opening of this dictation survives transcription.", "transcription"),
@@ -47,7 +46,7 @@ FIRST = [
 SECOND = [
     ("After lunch I returned two novels to the public library downtown.", "library"),
     ("Take an umbrella because heavy rain is expected this evening.", "umbrella"),
-    ("My appointment with the dentist was moved to next Monday.", "appointment"),
+    ("My appointment with the dentist was moved to next Monday.", "dentist"),
     ("We planted tomatoes and basil in the small garden behind the house.", "garden"),
     ("Do not forget to renew your passport before the trip in March.", "passport"),
     ("We watched the sunset from the hill before walking back to the car.", "walking"),
@@ -180,6 +179,10 @@ def main() -> None:
         "trailing_pause": (room(RATE // 2) + noisy(short) + room(5 * RATE // 2), SHORT[1]),
     }
 
+    # The sentence behind each marker, for a test that has to tell a lost
+    # sentence from a misheard word.
+    sentences = {word: text for text, word in FIRST + SECOND} | {word: SHORT[0] for word in SHORT[1]}
+
     manifest = []
     for name, (samples, markers) in scenarios.items():
         write_wav(out / f"{name}.wav", samples)
@@ -188,6 +191,7 @@ def main() -> None:
             "file": f"{name}.wav",
             "seconds": round(len(samples) / RATE, 1),
             "markers": markers,
+            "sentences": {word: sentences[word] for word in markers},
         })
     (out / "scenarios.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for entry in manifest:
