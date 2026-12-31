@@ -309,6 +309,9 @@ struct LocalModelDescriptor: Identifiable, Codable, Sendable, Equatable {
         return englishOnly ? ["en"] : []
     }
 
+    /// The language of a model that has only one, or empty.
+    var soleLanguage: String { languageCodes.count == 1 ? languageCodes.first ?? "" : "" }
+
     /// What the language picker may offer for this model.
     ///
     /// Almost always `languageCodes`, and empty still means "no restriction".
@@ -1251,11 +1254,18 @@ enum LocalModelCatalog {
     }
 
     /// The lightest download that still transcribes this phone's language.
+    ///
+    /// Except in English, where the 110M Parakeet stays the small model: TinyASR
+    /// saves 62 MB on it and makes about twice the errors.
     private static func smallestCovering(
         deviceMemoryGB: Int,
         language: String
     ) -> LocalModelDescriptor? {
-        fitting(deviceMemoryGB: deviceMemoryGB)
+        if language == "en",
+           let small = firstFitting(["parakeet-tdt-ctc-110m-en"], deviceMemoryGB: deviceMemoryGB) {
+            return small
+        }
+        return fitting(deviceMemoryGB: deviceMemoryGB)
             .filter { $0.covers(language) }
             .min { $0.sizeBytes < $1.sizeBytes }
     }
@@ -1266,7 +1276,14 @@ enum LocalModelCatalog {
         for language: String,
         deviceMemoryGB: Int
     ) -> LocalModelDescriptor? {
-        guard let id = starterIDs[language.lowercased()] else { return nil }
+        let code = language.lowercased()
+        // Only on an iPhone too small for the multilingual Parakeet, which is
+        // the better model for these two wherever it fits.
+        if ["it", "pt"].contains(code),
+           firstFitting(["parakeet-tdt-0.6b-ultra"], deviceMemoryGB: deviceMemoryGB) == nil {
+            return descriptor(for: "tinyasr-\(code)")
+        }
+        guard let id = starterIDs[code] else { return nil }
         guard let model = descriptor(for: id), deviceMemoryGB >= model.minimumRamGB
         else { return nil }
         return model

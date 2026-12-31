@@ -33,6 +33,8 @@ internal class SherpaRecognizer private constructor(
     private val family: SherpaFamily? = null,
     /** Built for transducer hotwords; see [SherpaSearch]. */
     private val takesTransducerHotwords: Boolean = false,
+    /** See [soleLanguage]. */
+    private val soleLanguage: String = "",
 ) {
     /**
      * Decodes the whole recording, in windows if it is longer than one decode
@@ -156,7 +158,7 @@ internal class SherpaRecognizer private constructor(
             }
             SherpaTranscript(
                 text = text.trim(),
-                language = SherpaTranscript.languageCode(result.lang),
+                language = SherpaTranscript.languageCode(result.lang).ifEmpty { soleLanguage },
             ) to result.timestamps.lastOrNull()?.toDouble()
         } finally {
             stream.release()
@@ -342,17 +344,26 @@ internal class SherpaRecognizer private constructor(
                 translating = family.acceptsLanguage && translateTo.isNotEmpty(),
                 family = family,
                 takesTransducerHotwords = search.takesHotwords,
+                soleLanguage = model.soleLanguage,
             )
         }
     }
 }
 
 /**
+ * The language of a model that has only one, which no family reports: the writing
+ * styles would otherwise guess it from the text. Empty for every other model.
+ */
+internal val LocalModelDescriptor.soleLanguage: String
+    get() = languageCodes.singleOrNull().orEmpty()
+
+/**
  * A decoded chunk, and the language the model said it was.
  *
- * Only SenseVoice fills the language in — it decodes a `<|en|>`-style tag as its
- * first token. The other families leave it empty, and the writing styles then
- * fall back to inspecting the text, exactly as they always have.
+ * SenseVoice reports one — it decodes a `<|en|>`-style tag as its first token —
+ * and a model for a single language is taken to have used it ([soleLanguage]).
+ * The rest leave it empty, and the writing styles then fall back to inspecting
+ * the text.
  */
 internal data class SherpaTranscript(val text: String, val language: String = "") {
 

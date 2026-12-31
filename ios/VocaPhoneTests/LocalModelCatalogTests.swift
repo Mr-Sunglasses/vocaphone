@@ -408,11 +408,23 @@ struct LocalModelCatalogTests {
         #expect(english.first { $0.kind == .smaller }?.model.id == "parakeet-tdt-ctc-110m-en")
     }
 
+    /// No transducer reports a language, so a model with only one names it.
+    @Test func aModelForOneLanguageNamesIt() {
+        #expect(LocalModelCatalog.descriptor(for: "tinyasr-it")?.soleLanguage == "it")
+        #expect(LocalModelCatalog.descriptor(for: "kanaria-ja")?.soleLanguage == "ja")
+        #expect(LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-ultra")?.soleLanguage == "")
+        #expect(LocalModelCatalog.descriptor(for: "openai_whisper-base")?.soleLanguage == "")
+    }
+
     /// Too little memory for the multilingual Parakeet.
     @Test func aSmallPhoneStartsItalianAndPortugueseOnTheirOwnModel() {
         for language in ["it", "pt"] {
             let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 3, languages: [language])
             #expect(choices.first?.model.id == "tinyasr-\(language)")
+            let small = LocalModelCatalog.recommendations(deviceMemoryGB: 3, language: language)
+            #expect(small.first?.model.id == "tinyasr-\(language)")
+            let larger = LocalModelCatalog.recommendations(deviceMemoryGB: 6, language: language)
+            #expect(larger.first?.model.id == "parakeet-tdt-0.6b-ultra")
         }
     }
 

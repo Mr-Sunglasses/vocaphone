@@ -13,6 +13,15 @@ import org.junit.Test
  * gateway's last engine report says nothing about the model running on the phone.
  */
 class LocalModelLanguageTest {
+
+    /** No transducer reports a language, so a model with only one names it. */
+    @Test
+    fun `a model for one language names it`() {
+        assertEquals("it", LocalModelCatalog.find("tinyasr-it")?.soleLanguage)
+        assertEquals("ja", LocalModelCatalog.find("kanaria-ja")?.soleLanguage)
+        assertEquals("", LocalModelCatalog.find("parakeet-tdt-0.6b-ultra")?.soleLanguage)
+        assertEquals("", LocalModelCatalog.find("base-q8_0")?.soleLanguage)
+    }
     @Test
     fun omnilingualHasExplicitCoverageAndUsesSafeGreedyDecoding() {
         val model = LocalModelCatalog.find("omnilingual-300m-ctc")!!
