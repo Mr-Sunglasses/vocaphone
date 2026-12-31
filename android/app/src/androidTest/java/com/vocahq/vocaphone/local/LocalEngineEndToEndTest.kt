@@ -79,6 +79,7 @@ class LocalEngineEndToEndTest {
                 assertTrue("$id did not download", manager.isDownloaded(id))
                 // The sample is English, so a model for another language answers
                 // with its nearest sounds. That it answers is what is checked.
+                // TinyASR Italian is the exception, and answers with nothing.
                 val language = model.languageCodes.singleOrNull() ?: "auto"
                 val transcript = manager.transcribe(speech(), id, language).text
                 Log.i("VocaPhoneSherpaE2E", "$id: $transcript")

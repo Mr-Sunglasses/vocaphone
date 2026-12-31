@@ -1296,7 +1296,7 @@ struct ModelMakerTile: View {
         case .huggingFace: "MakerHuggingFace"
         case .alibaba: "MakerAlibaba"
         case .usefulSensors, .sber, .meta, .nextGenKaldi, .oruk, .ai4bharat,
-             .parakeetInc, .thirdIntelligence, .reson8, .theStage: nil
+             .parakeetInc, .thirdIntelligence, .reson8, .theStage, .telegram: nil
         }
     }
 
@@ -1312,6 +1312,7 @@ struct ModelMakerTile: View {
         case .thirdIntelligence: "TI"
         case .reson8: "R8"
         case .theStage: "TS"
+        case .telegram: "TG"
         default: ""
         }
     }
@@ -1331,6 +1332,7 @@ struct ModelMakerTile: View {
         case .thirdIntelligence: Color(red: 70 / 255, green: 90 / 255, blue: 120 / 255)
         case .reson8: Color(red: 214 / 255, green: 243 / 255, blue: 102 / 255)
         case .theStage: Color(red: 120 / 255, green: 60 / 255, blue: 200 / 255)
+        case .telegram: Color(red: 34 / 255, green: 158 / 255, blue: 217 / 255)
         }
     }
 

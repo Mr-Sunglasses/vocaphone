@@ -283,7 +283,7 @@ internal class SherpaRecognizer private constructor(
                     ),
                 )
 
-                SherpaFamily.ZIPFORMER_TRANSDUCER -> OfflineModelConfig(
+                SherpaFamily.ZIPFORMER_TRANSDUCER, SherpaFamily.TINY_ASR -> OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
                         encoder = pinnedGraph("encoder"),
                         decoder = pinnedGraph("decoder"),

@@ -127,6 +127,26 @@ struct ModelPlainLanguage: Sendable, Equatable {
             summary: "Made for Vietnamese: very accurate, in a small download.",
             accuracy: 4, speed: 4
         ),
+        "tinyasr-en": .init(
+            title: "Tiny English",
+            summary: "The smallest download made for English, with punctuation. A few more mistakes than Small English.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-es": .init(
+            title: "Small Spanish",
+            summary: "Made for Spanish, with punctuation, in a small download.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-it": .init(
+            title: "Small Italian",
+            summary: "Made for Italian: accurate, with punctuation, in a small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-pt": .init(
+            title: "Small Portuguese",
+            summary: "Made for Portuguese: accurate, with punctuation, in a small download.",
+            accuracy: 3, speed: 4
+        ),
     ]
 
     /// Falls back to the upstream facts, so a row can never render blank.

@@ -184,6 +184,7 @@ VocaPhoneSherpaRecognizer VocaPhoneSherpaCreate(
         // left empty, sherpa-onnx looks for one in the encoder's metadata and
         // ends the process when there is none, as in Kanaria's.
         case VocaPhoneSherpaZipformerTransducer:
+        case VocaPhoneSherpaTinyAsr:
             config.model_config.transducer.encoder = model1;
             config.model_config.transducer.decoder = model2;
             config.model_config.transducer.joiner = model3;
@@ -263,8 +264,10 @@ VocaPhoneSherpaRecognizer VocaPhoneSherpaCreate(
     }
     result->recognizer = native;
     result->join_tokens = family == VocaPhoneSherpaZipformerTransducer
-        || family == VocaPhoneSherpaNemoTransducer;
-    result->close_up_punctuation = family == VocaPhoneSherpaNemoTransducer;
+        || family == VocaPhoneSherpaNemoTransducer
+        || family == VocaPhoneSherpaTinyAsr;
+    result->close_up_punctuation = family == VocaPhoneSherpaNemoTransducer
+        || family == VocaPhoneSherpaTinyAsr;
     result->transducer_hotwords = transducer_hotwords;
     return (VocaPhoneSherpaRecognizer)result;
 }

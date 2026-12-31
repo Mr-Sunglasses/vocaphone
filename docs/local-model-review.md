@@ -659,11 +659,48 @@ Sources: [Meta model card](https://huggingface.co/facebook/omniASR-CTC-300M),
 [Sherpa export and reference output](https://k2-fsa.github.io/sherpa/onnx/omnilingual-asr/models.html),
 [upstream language inventory](https://github.com/facebookresearch/omnilingual-asr/blob/main/src/omnilingual_asr/models/wav2vec2_llama/lang_ids.py).
 
+## Added: TinyASR English, Spanish, Italian and Portuguese (2026-12-31)
+
+Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), in
+k2-fsa's int8 sherpa-onnx packages (`csukuangfj/sherpa-onnx-tiny-asr-*-int8`),
+69 MB and one language each. A new `tinyAsr` family in both bridges: a transducer
+that writes its own capitals and punctuation and is decoded greedily.
+
+Word error rates in percent, 60 clips per language, levelled as the apps level a
+recording, on a Raspberry Pi 5 with sherpa-onnx 2.0.4 through the iOS bridge.
+English is LibriSpeech test-clean, the rest FLEURS, without clips that contain
+digits. Sixty clips do not separate differences of a point.
+
+| Language | TinyASR (69 MB) | Current pick |
+| --- | --- | --- |
+| English | 4.65 | Parakeet 110M **2.40** |
+| Spanish | 4.71 | Canary **3.31** |
+| Italian | 3.85 | Parakeet Ultra **2.92** |
+| Portuguese | 4.89 | Parakeet Ultra **3.44** |
+
+So each is the small download for its language, and none leads where the current
+pick fits. A phone too small for Parakeet Ultra now starts Italian and Portuguese
+here; on Android it started them on Whisper Tiny.
+Italian and Portuguese had no small model of their own: there it takes the place
+of Whisper Small as the smaller choice. No phone timing or memory was measured.
+
+TinyASR Italian answers English speech with nothing; that is the model, on
+every engine tried.
+
+**The other languages need a sherpa-onnx newer than 2.0.4** (k2-fsa/sherpa-onnx
+#4611 and #4641). On 2.0.4 French, German and Mandarin end the process on their
+first decode, and Japanese, Korean, Thai, Lithuanian and Latvian repeat
+syllables. Do not add them ahead of the engine.
+
+Licence: Telegram moved the repository from GPL-3.0 to Apache-2.0 on 2026-12-29;
+the sherpa-onnx packages' own READMEs still say GPL. The models were trained
+mostly on YODAS (CC BY 3.0).
+
 ## Added: Zipformer Korean and Vietnamese
 
 Two small icefall Zipformer transducers, as a new `zipformerTransducer` family
-in both bridges (three graphs like NeMo's, but with an empty `model_type` so
-sherpa-onnx reads the Zipformer metadata):
+in both bridges (three graphs like NeMo's, but sherpa-onnx's plain `transducer`
+model type):
 
 | Model | Download | Evidence | Licence |
 | --- | --- | --- | --- |

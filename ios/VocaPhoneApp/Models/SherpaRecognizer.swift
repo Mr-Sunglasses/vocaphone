@@ -100,7 +100,7 @@ final class SherpaRecognizer: @unchecked Sendable {
                 quantizedOrPlain("encoder"), quantizedOrPlain("decoder"),
                 quantizedOrPlain("joiner"), ""
             ]
-        case .zipformerTransducer:
+        case .zipformerTransducer, .tinyAsr:
             models = try [
                 icefallGraph("encoder"), icefallGraph("decoder"), icefallGraph("joiner"), ""
             ]
@@ -348,6 +348,7 @@ private extension SherpaFamily {
         case .omnilingualCtc: 8
         case .zipformerTransducer: 9
         case .qwen3Asr: 10
+        case .tinyAsr: 11
         }
     }
 }
