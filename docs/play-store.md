@@ -99,7 +99,8 @@ Fastlane stays metadata only. It does not upload binaries. Copy lives under
 - `images/icon.png` (512×512)
 - `images/featureGraphic.png` (1024×500 brand field + mark)
 - `images/phoneScreenshots/` (five phone screenshots)
-- `changelogs/<versionCode>.txt` (e.g. `changelogs/14.txt` for beta.14)
+- `changelogs/<versionCode>.txt` (e.g. `changelogs/14.txt` for beta.14), which
+  the release workflow uploads as the release notes, 500 characters at most
 
 Regenerate the feature graphic from brand assets when the mark changes:
 

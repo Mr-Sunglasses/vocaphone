@@ -50,6 +50,24 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # First, so missing notes, or notes Play would refuse, stop the release
+      # before anything is built or published.
+      - name: Prepare Play release notes
+        run: |
+          set -euo pipefail
+          version_code="$(sed -nE 's/^ *versionCode = ([0-9]+)$/\1/p' android/app/build.gradle.kts)"
+          notes="fastlane/metadata/android/en-US/changelogs/${version_code}.txt"
+          if [ ! -s "$notes" ]; then
+            echo "::error::No Play release notes for versionCode ${version_code:-(not found)}: add $notes"
+            exit 1
+          fi
+          length="$(LC_ALL=C.UTF-8 wc -m < "$notes")"
+          if [ "$length" -gt 500 ]; then
+            echo "::error file=$notes::Play takes at most 500 characters of release notes, and this has $length"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          cp "$notes" "$RUNNER_TEMP/whatsnew/whatsnew-en-US"
       - uses: ./.github/actions/setup-android
         with:
           # A cache entry saved from a tag ref is scoped to that tag and can
@@ -293,3 +311,4 @@ jobs:
           tracks: internal
           status: completed
           releaseName: ${{ steps.github-release.outputs.release_name }}
+          whatsNewDirectory: ${{ runner.temp }}/whatsnew
