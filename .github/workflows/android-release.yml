@@ -51,8 +51,10 @@ jobs:
           filter: blob:none
           persist-credentials: false
       # First, so missing notes, or notes Play would refuse, stop the release
-      # before anything is built or published.
+      # before anything is built or published. Without Play credentials nothing is
+      # sent there, so a GitHub-only release does not need them.
       - name: Prepare Play release notes
+        if: ${{ env.PLAY_SERVICE_ACCOUNT_JSON_SET == 'true' }}
         run: |
           set -euo pipefail
           version_code="$(sed -nE 's/^ *versionCode = ([0-9]+)$/\1/p' android/app/build.gradle.kts)"
