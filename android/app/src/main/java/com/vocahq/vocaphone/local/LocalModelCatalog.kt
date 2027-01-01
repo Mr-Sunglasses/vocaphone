@@ -69,12 +69,13 @@ enum class SherpaFamily(
 
     /**
      * An icefall Zipformer transducer. The same three graphs as NeMo's
-     * transducer, but with an empty model type so sherpa-onnx reads the
-     * Zipformer metadata instead of being told it is NeMo. Its transcript is
-     * rebuilt from the tokens and may need lower-casing; see [joinsTokens] and
-     * [transcribesInCapitals].
+     * transducer, under sherpa-onnx's plain "transducer" type. The type is
+     * always named: left empty, sherpa-onnx looks for one in the encoder's
+     * metadata and ends the process when there is none, as in Kanaria's. Its
+     * transcript is rebuilt from the tokens and may need lower-casing; see
+     * [joinsTokens] and [transcribesInCapitals].
      */
-    ZIPFORMER_TRANSDUCER,
+    ZIPFORMER_TRANSDUCER("transducer"),
 
     /**
      * Qwen3-ASR: an audio encoder feeding a Qwen3 LLM decoder, which reads a

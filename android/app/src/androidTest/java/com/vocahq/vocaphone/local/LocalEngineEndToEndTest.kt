@@ -1,5 +1,7 @@
 package com.vocahq.vocaphone.local
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import com.vocahq.vocaphone.audio.SpeechAudioConditioning
@@ -54,6 +56,47 @@ class LocalEngineEndToEndTest {
 
         // A second pass must reuse the loaded context rather than reloading.
         assertEquals(transcript, manager.transcribe(speech(), model.id, "en").text)
+    }
+
+    /**
+     * Downloads pinned sherpa-onnx models, builds each recognizer and decodes
+     * the sample. sherpa-onnx ends the process over a config it cannot use, so
+     * a model wired up wrong shows as a crashed run rather than a failed one.
+     * It keeps its models in the cache rather than with the app's own, so the
+     * download is real and an installed model is never touched.
+     *
+     *     ./gradlew :app:connectedFullDebugAndroidTest \
+     *       -Pandroid.testInstrumentationRunnerArguments.sherpaModelE2E=kanaria-ja,zipformer-ko
+     */
+    @Test
+    fun pinnedSherpaModelsDownloadLoadAndTranscribe() = runBlocking<Unit> {
+        val ids = InstrumentationRegistry.getArguments().getString("sherpaModelE2E").orEmpty()
+        assumeTrue("set sherpaModelE2E to sherpa model IDs, separated by commas", ids.isNotEmpty())
+        val storage = File(context.cacheDir, "sherpa-model-e2e").apply { deleteRecursively() }
+        val manager = LocalModelManager(
+            object : ContextWrapper(context) {
+                override fun getApplicationContext(): Context = this
+                override fun getFilesDir(): File = storage.apply { mkdirs() }
+            },
+        )
+        for (id in ids.split(',')) {
+            val model = requireNotNull(LocalModelCatalog.find(id)) { "$id is not in the catalog" }
+            require(model.engine == LocalModelEngine.SHERPA_ONNX) { "$id is not a sherpa-onnx model" }
+            try {
+                manager.download(model)
+                assertTrue("$id did not download", manager.isDownloaded(id))
+                // The sample is English, so a model for another language answers
+                // with its nearest sounds. That it answers is what is checked.
+                val language = model.languageCodes.singleOrNull() ?: "auto"
+                val transcript = manager.transcribe(speech(), id, language).text
+                Log.i("VocaPhoneSherpaE2E", "$id: $transcript")
+                assertTrue("empty transcript from $id", transcript.isNotBlank())
+            } finally {
+                // Lets go of the loaded model as well as its files.
+                manager.delete(model)
+            }
+        }
+        storage.deleteRecursively()
     }
 
     /**

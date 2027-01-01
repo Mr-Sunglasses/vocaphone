@@ -103,6 +103,9 @@ jobs:
         run: |
           set -euo pipefail
           # No `say` on Linux; the scenario script speaks with eSpeak instead.
+          # The runner's own package list goes stale and then names files the
+          # mirror no longer has.
+          sudo apt-get update >/dev/null
           sudo apt-get install -y --no-install-recommends espeak-ng >/dev/null
           cmake -S app/src/test/cpp -B build/host-whisper -DCMAKE_BUILD_TYPE=Release
           cmake --build build/host-whisper --parallel
@@ -119,7 +122,15 @@ jobs:
             ./gradlew :app:testFullDebugUnitTest --rerun --tests "${filter}" \
               -Dvocaphone.modelE2E="${directory}" \
               -Dvocaphone.modelE2E.model="${model}" \
-              -Dvocaphone.whisperLibrary="${PWD}/build/host-whisper" "$@"
+              -Dvocaphone.whisperLibrary="${PWD}/build/host-whisper" "$@" || {
+              # Gradle's log names the test and not the words it missed.
+              python3 - "${results}" <<'PY'
+          import sys, xml.etree.ElementTree as tree
+          for failure in tree.parse(sys.argv[1]).getroot().iter("failure"):
+              print(failure.get("message"))
+          PY
+              return 1
+            }
             python3 - "${results}" <<'PY'
           import sys, xml.etree.ElementTree as tree
           suite = tree.parse(sys.argv[1]).getroot()
