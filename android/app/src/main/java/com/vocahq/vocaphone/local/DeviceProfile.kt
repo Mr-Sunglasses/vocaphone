@@ -182,7 +182,7 @@ fun scoreModel(model: LocalModelDescriptor, profile: DeviceProfile): Int {
         SherpaFamily.MOONSHINE, SherpaFamily.MOONSHINE_V2 -> score += 80
         SherpaFamily.SENSE_VOICE, SherpaFamily.CANARY, SherpaFamily.PARAFORMER -> score += 50
         SherpaFamily.DOLPHIN_CTC, SherpaFamily.NEMO_CTC,
-        SherpaFamily.ZIPFORMER_TRANSDUCER -> score += 40
+        SherpaFamily.ZIPFORMER_TRANSDUCER, SherpaFamily.TINY_ASR -> score += 40
         SherpaFamily.NEMO_TRANSDUCER -> score += 20
         SherpaFamily.OMNILINGUAL_CTC, SherpaFamily.QWEN3_ASR -> score += 10
         null -> Unit

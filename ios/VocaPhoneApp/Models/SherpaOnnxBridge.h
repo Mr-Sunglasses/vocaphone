@@ -17,6 +17,9 @@ enum VocaPhoneSherpaFamily {
     /// Qwen3-ASR: `model1` the conv frontend, `model2` the encoder, `model3`
     /// the decoder and `model4` the tokenizer directory. No token table.
     VocaPhoneSherpaQwen3Asr = 10,
+    /// TinyASR: the Zipformer transducer's three graphs, and text that is
+    /// already cased and punctuated.
+    VocaPhoneSherpaTinyAsr = 11,
 };
 
 /// `language` is the language being spoken, and `target_language` the one to

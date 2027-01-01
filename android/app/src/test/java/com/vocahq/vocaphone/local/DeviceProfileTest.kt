@@ -111,6 +111,17 @@ class DeviceProfileTest {
     }
 
     @Test
+    fun `a small phone starts italian and portuguese on their own model`() {
+        for (language in listOf("it", "pt")) {
+            val small = LocalModelCatalog.recommended(profile(3, language = language))
+            assertEquals("tinyasr-$language", small.id)
+            // Where the multilingual Parakeet fits, it is the more accurate one.
+            val larger = LocalModelCatalog.recommended(profile(4, language = language))
+            assertEquals("parakeet-tdt-0.6b-ultra", larger.id)
+        }
+    }
+
+    @Test
     fun `the default follows the phone language`() {
         // Languages with a compact specialist keep it as the lead pick.
         assertEquals(

@@ -83,6 +83,15 @@ enum class SherpaFamily(
      * has no language field, so it always detects.
      */
     QWEN3_ASR,
+
+    /**
+     * Telegram's TinyASR, as k2-fsa exports it: one language per download, in
+     * three graphs like [ZIPFORMER_TRANSDUCER]'s. Its own constant because it
+     * writes capitals and punctuation itself, so nothing here may lower-case a
+     * one-word "NASA". sherpa-onnx 2.0.4 decodes the English, Spanish, Italian
+     * and Portuguese ones only; the rest need its #4611 and #4641.
+     */
+    TINY_ASR("transducer"),
     ;
 
     /**
@@ -99,12 +108,16 @@ enum class SherpaFamily(
      * as "to$1,200", and v2 does the same with its "$". Their tokens still
      * carry the space; see [joinTokens] for the marks it is rightly removed
      * before.
+     *
+     * TinyASR for both reasons: its Korean loses its spaces, and its
+     * punctuation is written the way Parakeet's is.
      */
-    val joinsTokens: Boolean get() = this == ZIPFORMER_TRANSDUCER || this == NEMO_TRANSDUCER
+    val joinsTokens: Boolean
+        get() = this == ZIPFORMER_TRANSDUCER || this == NEMO_TRANSDUCER || this == TINY_ASR
 
     /** [tokens] as the model spelled them; see [joinsTokens] and [joinTokens]. */
     fun joinedText(tokens: Array<String>): String =
-        joinTokens(tokens, closingUpPunctuation = this == NEMO_TRANSDUCER)
+        joinTokens(tokens, closingUpPunctuation = this == NEMO_TRANSDUCER || this == TINY_ASR)
 
     /**
      * Whether this family was trained on upper-cased transcripts.
@@ -475,7 +488,13 @@ object LocalModelCatalog {
         val english = bestEnglish(profile)
         val multilingual = bestMultilingual(profile)
         val regionalLanguage = profile.languages.firstOrNull { it != "en" } ?: profile.language
-        val regional = starterForLanguage(regionalLanguage)?.takeIf { profile.fits(it) }
+        val regional = (
+            starterForLanguage(regionalLanguage)
+                ?: smallPhoneStarter(regionalLanguage).takeUnless {
+                    multilingual?.engine == LocalModelEngine.SHERPA_ONNX &&
+                        multilingual.coversLanguage(regionalLanguage)
+                }
+            )?.takeIf { profile.fits(it) }
         val compact = smallestCovering(profile)
 
         // First role wins when two roles land on the same model, which is why
@@ -679,6 +698,18 @@ object LocalModelCatalog {
         }
         return id?.let { find(it) }
     }
+
+    /**
+     * The specialist for a phone too small for the multilingual Parakeet, which
+     * is the better model for these languages wherever it fits. Without one,
+     * such a phone started Italian and Portuguese on Whisper Tiny.
+     */
+    private fun smallPhoneStarter(language: String): LocalModelDescriptor? =
+        when (language.lowercase(Locale.ROOT)) {
+            "it" -> find("tinyasr-it")
+            "pt" -> find("tinyasr-pt")
+            else -> null
+        }
 }
 
 /**
