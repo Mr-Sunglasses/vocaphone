@@ -19,14 +19,19 @@ enum SherpaFamily: String, Codable, Sendable {
     case moonshineV2
     case omnilingualCtc
     /// An icefall Zipformer transducer. Three graphs like NeMo's transducer,
-    /// but sherpa-onnx has to read its own metadata rather than be told it is
-    /// NeMo, and its tokens have to be joined by the bridge: see
-    /// `SherpaOnnxBridge.c`.
+    /// but under sherpa-onnx's plain "transducer" type, and its tokens have to
+    /// be joined by the bridge: see `SherpaOnnxBridge.c`.
     case zipformerTransducer
     /// Qwen3-ASR: an audio encoder feeding a Qwen3 LLM decoder, which reads a
     /// Hugging Face tokenizer directory instead of a `tokens.txt`. Its
     /// sherpa-onnx config has no language field, so it always detects.
     case qwen3Asr
+    /// Telegram's TinyASR, as k2-fsa exports it: one language per download, in
+    /// three graphs like `zipformerTransducer`'s. Its own case because it
+    /// writes capitals and punctuation itself, so nothing here may lower-case a
+    /// one-word "NASA". sherpa-onnx 2.0.4 decodes the English, Spanish, Italian
+    /// and Portuguese ones only; the rest need its #4611 and #4641.
+    case tinyAsr
 
     /// Whether this family can safely use `modified_beam_search`.
     ///
@@ -303,6 +308,9 @@ struct LocalModelDescriptor: Identifiable, Codable, Sendable, Equatable {
         if !languageCodesOverride.isEmpty { return languageCodesOverride }
         return englishOnly ? ["en"] : []
     }
+
+    /// The language of a model that has only one, or empty.
+    var soleLanguage: String { languageCodes.count == 1 ? languageCodes.first ?? "" : "" }
 
     /// What the language picker may offer for this model.
     ///
@@ -787,6 +795,64 @@ enum LocalModelCatalog {
             englishOnly: false,
             languageCodesOverride: ["vi"]
         ),
+        .init(
+            id: "tinyasr-en",
+            displayName: "TinyASR English",
+            engine: .sherpaOnnx,
+            // Telegram's TinyASR (Apache-2.0), k2-fsa's int8 export; see
+            // docs/local-model-review.md for how it was measured. LibriSpeech
+            // test-clean 4.65 WER, against 2.40 for the 110M Parakeet.
+            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-en-int8",
+            revision: "d079d620f5c1f6db93c3e68cff24e9fdc3a29553",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 68_704_663,
+            minimumRamGB: 2,
+            languages: "English",
+            englishOnly: true,
+            languageCodesOverride: ["en"]
+        ),
+        .init(
+            id: "tinyasr-es",
+            displayName: "TinyASR Spanish",
+            engine: .sherpaOnnx,
+            // TinyASR. FLEURS Spanish 4.71 WER, against 3.31 for Canary.
+            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-es-int8",
+            revision: "2f8bb9676dd2a8a73799eab81b4c08d8f71f2313",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 68_704_663,
+            minimumRamGB: 2,
+            languages: "Spanish",
+            englishOnly: false,
+            languageCodesOverride: ["es"]
+        ),
+        .init(
+            id: "tinyasr-it",
+            displayName: "TinyASR Italian",
+            engine: .sherpaOnnx,
+            // TinyASR. FLEURS Italian 3.85 WER, against 2.92 for Parakeet Ultra.
+            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-it-int8",
+            revision: "f5f764b338e70575765a529a5fae8ad01572526a",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 68_704_663,
+            minimumRamGB: 2,
+            languages: "Italian",
+            englishOnly: false,
+            languageCodesOverride: ["it"]
+        ),
+        .init(
+            id: "tinyasr-pt",
+            displayName: "TinyASR Portuguese",
+            engine: .sherpaOnnx,
+            // TinyASR. FLEURS Portuguese 4.89 WER, against 3.44 for Parakeet Ultra.
+            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-pt-int8",
+            revision: "e19e528a67604ca116a5a8ec9a250135abfeff26",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 68_704_663,
+            minimumRamGB: 2,
+            languages: "Portuguese",
+            englishOnly: false,
+            languageCodesOverride: ["pt"]
+        ),
     ]
 
     static func descriptor(for id: String?) -> LocalModelDescriptor? {
@@ -1188,11 +1254,18 @@ enum LocalModelCatalog {
     }
 
     /// The lightest download that still transcribes this phone's language.
+    ///
+    /// Except in English, where the 110M Parakeet stays the small model: TinyASR
+    /// saves 62 MB on it and makes about twice the errors.
     private static func smallestCovering(
         deviceMemoryGB: Int,
         language: String
     ) -> LocalModelDescriptor? {
-        fitting(deviceMemoryGB: deviceMemoryGB)
+        if language == "en",
+           let small = firstFitting(["parakeet-tdt-ctc-110m-en"], deviceMemoryGB: deviceMemoryGB) {
+            return small
+        }
+        return fitting(deviceMemoryGB: deviceMemoryGB)
             .filter { $0.covers(language) }
             .min { $0.sizeBytes < $1.sizeBytes }
     }
@@ -1203,7 +1276,14 @@ enum LocalModelCatalog {
         for language: String,
         deviceMemoryGB: Int
     ) -> LocalModelDescriptor? {
-        guard let id = starterIDs[language.lowercased()] else { return nil }
+        let code = language.lowercased()
+        // Only on an iPhone too small for the multilingual Parakeet, which is
+        // the better model for these two wherever it fits.
+        if ["it", "pt"].contains(code),
+           firstFitting(["parakeet-tdt-0.6b-ultra"], deviceMemoryGB: deviceMemoryGB) == nil {
+            return descriptor(for: "tinyasr-\(code)")
+        }
+        guard let id = starterIDs[code] else { return nil }
         guard let model = descriptor(for: id), deviceMemoryGB >= model.minimumRamGB
         else { return nil }
         return model
@@ -1324,6 +1404,7 @@ enum ModelMaker: String, CaseIterable, Sendable {
     case thirdIntelligence
     case reson8
     case theStage
+    case telegram
 
     var displayName: String {
         switch self {
@@ -1341,6 +1422,7 @@ enum ModelMaker: String, CaseIterable, Sendable {
         case .thirdIntelligence: "Third Intelligence"
         case .reson8: "Reson8"
         case .theStage: "TheStage AI"
+        case .telegram: "Telegram"
         }
     }
 }
@@ -1359,6 +1441,7 @@ extension LocalModelDescriptor {
         if id.hasPrefix("sense-voice") || id.hasPrefix("qwen") { return .alibaba }
         if id.hasPrefix("giga-am") { return .sber }
         if id.hasPrefix("zipformer") { return .nextGenKaldi }
+        if id.hasPrefix("tinyasr") { return .telegram }
         if id.hasPrefix("indic-conformer") { return .ai4bharat }
         return .nvidia
     }

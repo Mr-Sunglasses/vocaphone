@@ -67,7 +67,7 @@ struct LocalModelCatalogTests {
 
     @Test func sherpaModelsAreAvailableAlongsideWhisperKit() {
         let sherpa = LocalModelCatalog.all.filter { $0.engine == .sherpaOnnx }
-        #expect(sherpa.count == 14)
+        #expect(sherpa.count == 18)
         #expect(sherpa.allSatisfy { $0.repository != nil && $0.revision != nil })
         #expect(sherpa.allSatisfy { $0.sherpaFamily != nil })
     }
@@ -400,9 +400,32 @@ struct LocalModelCatalogTests {
     @Test func theSmallerChoiceIsTheMostAccurateSaving() {
         let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["it"])
         let smaller = choices.first { $0.kind == .smaller }?.model
-        #expect(smaller?.id == "openai_whisper-small_216MB")
+        #expect(smaller?.id == "tinyasr-it")
+        // No small model of its own: the size-ordered list, best rated first.
+        let polish = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["pl"])
+        #expect(polish.first { $0.kind == .smaller }?.model.id == "openai_whisper-small_216MB")
         let english = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["en"])
         #expect(english.first { $0.kind == .smaller }?.model.id == "parakeet-tdt-ctc-110m-en")
+    }
+
+    /// No transducer reports a language, so a model with only one names it.
+    @Test func aModelForOneLanguageNamesIt() {
+        #expect(LocalModelCatalog.descriptor(for: "tinyasr-it")?.soleLanguage == "it")
+        #expect(LocalModelCatalog.descriptor(for: "kanaria-ja")?.soleLanguage == "ja")
+        #expect(LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-ultra")?.soleLanguage == "")
+        #expect(LocalModelCatalog.descriptor(for: "openai_whisper-base")?.soleLanguage == "")
+    }
+
+    /// Too little memory for the multilingual Parakeet.
+    @Test func aSmallPhoneStartsItalianAndPortugueseOnTheirOwnModel() {
+        for language in ["it", "pt"] {
+            let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 3, languages: [language])
+            #expect(choices.first?.model.id == "tinyasr-\(language)")
+            let small = LocalModelCatalog.recommendations(deviceMemoryGB: 3, language: language)
+            #expect(small.first?.model.id == "tinyasr-\(language)")
+            let larger = LocalModelCatalog.recommendations(deviceMemoryGB: 6, language: language)
+            #expect(larger.first?.model.id == "parakeet-tdt-0.6b-ultra")
+        }
     }
 
     /// Whisper Base is far weaker than "a few more mistakes" outside English.
@@ -448,6 +471,7 @@ struct LocalModelCatalogTests {
         #expect(maker("kanaria-ja") == .parakeetInc)
         #expect(maker("haas-ja-v1.5") == .thirdIntelligence)
         #expect(maker("giga-am-v4-ru") == .sber)
+        #expect(maker("tinyasr-en") == .telegram)
     }
 
     @Test func accuracyRankingsOnlyReferenceAvailableModels() {

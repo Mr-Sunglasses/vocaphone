@@ -273,7 +273,7 @@ struct RecognitionHintsTests {
     @Test func noOtherFamilyEverGetsBeamSearchFromAVocabulary() {
         let families: [SherpaFamily] = [
             .senseVoice, .moonshine, .dolphinCtc, .canary, .nemoCtc, .paraformer,
-            .moonshineV2, .omnilingualCtc, .zipformerTransducer, .qwen3Asr
+            .moonshineV2, .omnilingualCtc, .zipformerTransducer, .qwen3Asr, .tinyAsr
         ]
         for family in families {
             for quality in TranscriptionQuality.allCases {

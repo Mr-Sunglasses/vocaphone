@@ -179,6 +179,10 @@ def main() -> None:
         "trailing_pause": (room(RATE // 2) + noisy(short) + room(5 * RATE // 2), SHORT[1]),
     }
 
+    # The sentence behind each marker, for a test that has to tell a lost
+    # sentence from a misheard word.
+    sentences = {word: text for text, word in FIRST + SECOND} | {word: SHORT[0] for word in SHORT[1]}
+
     manifest = []
     for name, (samples, markers) in scenarios.items():
         write_wav(out / f"{name}.wav", samples)
@@ -187,6 +191,7 @@ def main() -> None:
             "file": f"{name}.wav",
             "seconds": round(len(samples) / RATE, 1),
             "markers": markers,
+            "sentences": {word: sentences[word] for word in markers},
         })
     (out / "scenarios.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for entry in manifest:

@@ -48,6 +48,10 @@ struct ModelPlainLanguageTests {
         #expect(!SherpaFamily.nemoTransducer.transcribesInCapitals)
     }
 
+    @Test func tinyAsrKeepsItsOwnCapitals() {
+        #expect(!SherpaFamily.tinyAsr.transcribesInCapitals)
+    }
+
     /// The bridge's token joining, on the tokens sherpa-onnx 1.13.8 returns.
     private static func joined(_ tokens: [String], closingUp: Bool) -> String {
         let copies = tokens.map { UnsafePointer<CChar>(strdup($0)) }

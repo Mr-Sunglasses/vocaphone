@@ -22,19 +22,24 @@ final class SherpaRecognizer: @unchecked Sendable {
     private let lowercasesCapitals: Bool
     /// Built for transducer hotwords; see `SherpaSearch`.
     private let takesHotwords: Bool
+    /// The language of a model that has only one, which no family reports: the
+    /// writing styles would otherwise guess it from the text. Empty for others.
+    private let soleLanguage: String
 
     private init(
         native: UnsafeMutableRawPointer,
         translating: Bool = false,
         featureDither: Float = 0,
         lowercasesCapitals: Bool = false,
-        takesHotwords: Bool = false
+        takesHotwords: Bool = false,
+        soleLanguage: String = ""
     ) {
         self.native = native
         self.translating = translating
         self.featureDither = featureDither
         self.lowercasesCapitals = lowercasesCapitals
         self.takesHotwords = takesHotwords
+        self.soleLanguage = soleLanguage
     }
 
     deinit {
@@ -100,7 +105,7 @@ final class SherpaRecognizer: @unchecked Sendable {
                 quantizedOrPlain("encoder"), quantizedOrPlain("decoder"),
                 quantizedOrPlain("joiner"), ""
             ]
-        case .zipformerTransducer:
+        case .zipformerTransducer, .tinyAsr:
             models = try [
                 icefallGraph("encoder"), icefallGraph("decoder"), icefallGraph("joiner"), ""
             ]
@@ -186,7 +191,8 @@ final class SherpaRecognizer: @unchecked Sendable {
             translating: family.acceptsLanguage && !translateTo.isEmpty,
             featureDither: family.featureDither,
             lowercasesCapitals: family.transcribesInCapitals,
-            takesHotwords: search.takesHotwords
+            takesHotwords: search.takesHotwords,
+            soleLanguage: model.soleLanguage
         )
     }
 
@@ -316,11 +322,12 @@ final class SherpaRecognizer: @unchecked Sendable {
         // A negative status is the engine failing to answer, and it must never
         // reach the caller looking like a model that answered nothing.
         guard result >= 0 else { return (.failed(.forStatus(result)), nil) }
+        let reported = SherpaTranscript.languageCode(Self.string(from: languageOutput))
         let transcript = SherpaTranscript(
             text: lowercasesCapitals
                 ? SherpaFamily.lowercasingCapitals(Self.string(from: output))
                 : Self.string(from: output),
-            language: SherpaTranscript.languageCode(Self.string(from: languageOutput)),
+            language: reported.isEmpty ? soleLanguage : reported,
             // A word is its least sure token, as VocaMac reads Parakeet.
             confidence: RecognitionConfidence(
                 tokenLines: Self.string(from: confidenceOutput), score: .minimum
@@ -348,6 +355,7 @@ private extension SherpaFamily {
         case .omnilingualCtc: 8
         case .zipformerTransducer: 9
         case .qwen3Asr: 10
+        case .tinyAsr: 11
         }
     }
 }
