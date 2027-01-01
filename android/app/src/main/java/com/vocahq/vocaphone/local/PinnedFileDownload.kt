@@ -5,6 +5,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.GZIPInputStream
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -105,3 +106,36 @@ private suspend fun hashInto(digest: MessageDigest, file: File) {
 }
 
 private fun MessageDigest.hex(): String = digest().joinToString("") { "%02x".format(it) }
+
+/**
+ * Unpacks [packed] into [destination] through a neighbour that is renamed at
+ * the end, so a [destination] that exists is always whole. Stops past
+ * [expectedBytes]: a gzip can hold a thousand times its own size.
+ */
+internal suspend fun unpackGzip(packed: File, destination: File, expectedBytes: Long) {
+    val partial = File(destination.path + ".unpacking")
+    try {
+        GZIPInputStream(FileInputStream(packed), 1 shl 16).use { input ->
+            FileOutputStream(partial).use { output ->
+                val buffer = ByteArray(1024 * 1024)
+                var written = 0L
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    written += count
+                    if (written > expectedBytes) {
+                        throw ModelDownloadSizeException(destination.name, written, expectedBytes)
+                    }
+                    output.write(buffer, 0, count)
+                }
+                if (written != expectedBytes) {
+                    throw ModelDownloadSizeException(destination.name, written, expectedBytes)
+                }
+            }
+        }
+        check(partial.renameTo(destination)) { "Could not unpack ${destination.name}" }
+    } finally {
+        partial.delete()
+    }
+}

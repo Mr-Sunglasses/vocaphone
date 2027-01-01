@@ -1,0 +1,252 @@
+//! A loaded model, its detector, and one decode.
+
+use std::path::Path;
+use std::sync::Mutex;
+
+use tinyasr::{Models, Transcription, lid};
+
+use crate::plan::{self, Heard, Part};
+
+/// Beam width of the decode: TinyASR's own default, the one its accuracy (and
+/// ours, in docs/local-model-review.md) was measured at.
+const BEAM: usize = 4;
+
+/// The apps hand every model one thread per fast core, up to four. TinyASR's
+/// steps are too small for that: one core does a second of speech in under a
+/// tenth of one, and its threads wait for each other by spinning.
+const MOST_THREADS: usize = 2;
+
+/// What was said, and in which of the languages asked for.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Decoded {
+    pub text: String,
+    /// The code of the language most of the text is in, as the caller named it.
+    /// Empty when nothing was said.
+    pub language: String,
+    /// Every language heard, in order, for diagnostics and tests.
+    pub languages: Vec<String>,
+}
+
+pub struct Engine {
+    models: Models,
+    /// Missing for a model with one language, which needs no detector.
+    detector: Option<lid::Model>,
+    /// The model's code for the language last decoded with certainty, for a
+    /// dictation too short to tell.
+    previous: Mutex<Option<String>>,
+}
+
+/// One language the caller allows: its own name for it, and the model's.
+struct Candidate<'a> {
+    asked: &'a str,
+    code: String,
+}
+
+impl Engine {
+    /// Loads a model (`.tzf`), Silero VAD as TinyASR reads it, and, for a model
+    /// with more than one language, tinylid.
+    pub fn load(
+        model: &Path,
+        vad: &Path,
+        detector: Option<&Path>,
+        threads: usize,
+    ) -> Result<Engine, String> {
+        let threads = threads.clamp(1, MOST_THREADS);
+        let mut models = Models::load_file(model, vad)?;
+        models.set_threads(threads);
+        let detector = match detector {
+            None => None,
+            Some(path) => {
+                let mut detector = lid::Model::from_file(path)?;
+                let vad = std::fs::read(vad).map_err(|error| error.to_string())?;
+                detector.set_vad(&vad)?;
+                detector.set_threads(threads);
+                Some(detector)
+            }
+        };
+        Ok(Engine {
+            models,
+            detector,
+            previous: Mutex::new(None),
+        })
+    }
+
+    /// The codes of the model's languages, as its file names them.
+    pub fn languages(&self) -> Vec<String> {
+        self.models.langs().into_iter().map(String::from).collect()
+    }
+
+    /// Recognizes mono 16 kHz audio in whichever of `languages` it is spoken in,
+    /// listening again after every pause. One language is not detected, only
+    /// used; an empty list, or one without any of the model's, allows them all.
+    pub fn decode(&self, audio: &[f32], languages: &[&str]) -> Result<Decoded, String> {
+        let codes = self.languages();
+        let candidates = candidates(&codes, languages);
+        let parts = self.parts(audio, &candidates);
+
+        let mut decoded = Decoded::default();
+        let mut longest = 0;
+        for part in parts {
+            let candidate = &candidates[part.language];
+            let text = self.recognize(&audio[part.start..part.end], &candidate.code)?;
+            if text.is_empty() {
+                continue;
+            }
+            if part.end - part.start > longest {
+                longest = part.end - part.start;
+                decoded.language = candidate.asked.to_string();
+            }
+            decoded.languages.push(candidate.asked.to_string());
+            if !decoded.text.is_empty() {
+                decoded.text.push(' ');
+            }
+            decoded.text.push_str(&text);
+        }
+        Ok(decoded)
+    }
+
+    fn parts(&self, audio: &[f32], candidates: &[Candidate]) -> Vec<Part> {
+        let whole = || {
+            vec![Part {
+                start: 0,
+                end: audio.len(),
+                language: 0,
+            }]
+        };
+        let Some(detector) = self.detector.as_ref().filter(|_| candidates.len() > 1) else {
+            return whole();
+        };
+        let Some(speech) = detector.speech_ranges(audio) else {
+            return whole();
+        };
+
+        let codes: Vec<&str> = candidates
+            .iter()
+            .map(|candidate| candidate.code.as_str())
+            .collect();
+        let mut previous = self
+            .previous
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let before = previous
+            .as_ref()
+            .and_then(|code| codes.iter().position(|known| known == code));
+        let mut sure = None;
+        let parts = plan::parts(audio.len(), &speech, before, |start, end| {
+            let (code, probability) = detector.detect(&audio[start..end], &codes)?;
+            let language = codes.iter().position(|known| *known == code)?;
+            if probability >= plan::sure_enough(end - start) {
+                sure = Some(language);
+            }
+            Some(Heard {
+                language,
+                probability,
+            })
+        });
+        if let Some(language) = sure {
+            *previous = Some(codes[language].to_string());
+        }
+        parts
+    }
+
+    fn recognize(&self, audio: &[f32], code: &str) -> Result<String, String> {
+        let mut recognition = Transcription::new(&self.models, code, BEAM)?;
+        recognition.push(audio);
+        recognition.finish();
+        let mut text = String::new();
+        for words in &mut recognition {
+            for word in words {
+                if !word.join && !text.is_empty() {
+                    text.push(' ');
+                }
+                text.push_str(&word.text);
+            }
+        }
+        Ok(text.trim().to_string())
+    }
+}
+
+/// Those of `languages` the model has, in the caller's order, or all of the
+/// model's when that leaves none. The app says "no" and "zh" where a model file
+/// says "no-Bokmål" and "zh-Hans": a code without a subtag takes the first it
+/// fits, and no model language is listed twice.
+fn candidates<'a>(codes: &'a [String], languages: &[&'a str]) -> Vec<Candidate<'a>> {
+    let mut out: Vec<Candidate> = Vec::new();
+    for &asked in languages {
+        let exact = codes.iter().find(|code| code.eq_ignore_ascii_case(asked));
+        let fits = |code: &&String| {
+            code.split(['-', '_'])
+                .next()
+                .is_some_and(|base| base.eq_ignore_ascii_case(asked))
+        };
+        if let Some(code) = exact.or_else(|| codes.iter().find(fits))
+            && !out.iter().any(|candidate| candidate.code == *code)
+        {
+            out.push(Candidate {
+                asked,
+                code: code.clone(),
+            });
+        }
+    }
+    if out.is_empty() {
+        out.extend(codes.iter().map(|code| Candidate {
+            asked: code,
+            code: code.clone(),
+        }));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn resolved(codes: &[&str], languages: &[&str]) -> Vec<(String, String)> {
+        let codes: Vec<String> = codes.iter().map(|code| code.to_string()).collect();
+        candidates(&codes, languages)
+            .into_iter()
+            .map(|candidate| (candidate.asked.to_string(), candidate.code))
+            .collect()
+    }
+
+    fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+        expected
+            .iter()
+            .map(|(asked, code)| (asked.to_string(), code.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn keeps_the_callers_languages_and_order() {
+        let codes = ["en", "es", "it", "pt"];
+        assert_eq!(
+            resolved(&codes, &["pt", "de", "en"]),
+            pairs(&[("pt", "pt"), ("en", "en")])
+        );
+        assert_eq!(resolved(&codes, &["es"]), pairs(&[("es", "es")]));
+    }
+
+    #[test]
+    fn allows_every_language_when_none_fits() {
+        let all = pairs(&[("lt", "lt"), ("lv", "lv")]);
+        assert_eq!(resolved(&["lt", "lv"], &[]), all);
+        assert_eq!(resolved(&["lt", "lv"], &["en"]), all);
+    }
+
+    #[test]
+    fn a_plain_code_takes_the_first_variant() {
+        let codes = ["nl", "no-Bokmål", "no-Nynorsk"];
+        assert_eq!(
+            resolved(&codes, &["no", "nl"]),
+            pairs(&[("no", "no-Bokmål"), ("nl", "nl")])
+        );
+        assert_eq!(
+            resolved(&["zh-Hans", "zh-Hant"], &["zh"]),
+            pairs(&[("zh", "zh-Hans")])
+        );
+        assert_eq!(
+            resolved(&codes, &["no-Nynorsk"]),
+            pairs(&[("no-Nynorsk", "no-Nynorsk")])
+        );
+    }
+}

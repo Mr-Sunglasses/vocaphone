@@ -1,5 +1,7 @@
 package com.vocahq.vocaphone.local
 
+import com.vocahq.vocaphone.core.TranscriptionLanguage
+
 /**
  * Where a stored selection goes when the model it names has left the catalog.
  *
@@ -102,6 +104,45 @@ object RetiredModels {
         // family and hotwords path, every language it covered, a smaller
         // download and fewer errors on its card.
         put("qwen3-asr-0.6b", listOf("rumble-2-flash"))
+        // The four single-language TinyASR builds retire onto Telegram's own
+        // file, which holds all four in about half of one's download and hears
+        // which is spoken. Their accuracy is level (docs/local-model-review.md).
+        TINY_ASR_LANGUAGES.keys.forEach { put(it, listOf("tinyasr-en-es-it-pt")) }
+    }
+
+    /** What each single-language TinyASR build heard, whatever the language setting said. */
+    private val TINY_ASR_LANGUAGES: Map<String, String>
+        get() = mapOf("tinyasr-en" to "en", "tinyasr-es" to "es", "tinyasr-it" to "it", "tinyasr-pt" to "pt")
+
+    /**
+     * The language to store with the replacement for [retired], or null to
+     * leave the setting alone.
+     *
+     * A single-language model needed no setting: TinyASR Spanish wrote Spanish
+     * on Automatic, on a phone that never mentions Spanish. Its replacement
+     * chooses among the languages it knows the user speaks ([spoken]), so for
+     * that user the choice they made by picking the model has to be written down.
+     */
+    fun languageToKeep(retired: String, selected: String, spoken: Collection<String>): String? =
+        TINY_ASR_LANGUAGES[retired]?.takeIf { language ->
+            selected == TranscriptionLanguage.AUTOMATIC.wireValue &&
+                language !in spoken.mapNotNull(::catalogLanguageCode)
+        }
+
+    /** [favourites] with every retired model replaced by what its language now uses here. */
+    fun migrateFavourites(
+        favourites: List<FavouriteLanguage>,
+        totalRamGB: Long,
+        sherpaAvailable: Boolean = LocalModelCatalog.sherpaAvailable,
+    ): List<FavouriteLanguage> = favourites.map { favourite ->
+        val outcome = resolve(
+            stored = favourite.modelId,
+            totalRamGB = totalRamGB,
+            sherpaAvailable = sherpaAvailable,
+            languages = listOf(favourite.language),
+            primaryLanguage = favourite.language,
+        )
+        if (outcome is Outcome.Replaced) favourite.copy(modelId = outcome.id) else favourite
     }
 
     /** Whether [id] names something the catalog used to ship and no longer does. */

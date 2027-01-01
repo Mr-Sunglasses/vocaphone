@@ -65,7 +65,7 @@ class SherpaRemotePathTests(unittest.TestCase):
         self.assertEqual(ios["files"][-1]["path"], "config.json")
         self.assertEqual(ios["files"][-1].get("remotePath"), "config.json")
 
-        ios_map = {f["path"]: (f["size"], f["sha256"], f.get("remotePath")) for f in ios["files"]}
+        ios_map = {f["path"]: (f["size"], f["sha256"], f.get("remotePath"), None) for f in ios["files"]}
         self.assertEqual(android["files"], ios_map)
 
     def test_a_changed_remote_path_is_caught(self):
@@ -73,10 +73,22 @@ class SherpaRemotePathTests(unittest.TestCase):
         self.assertNotEqual(mutated, SHERPA_KOTLIN)
         android = read_android(mutated)["oruk-fourier-2b"]
         ios_map = {
-            f["path"]: (f["size"], f["sha256"], f.get("remotePath"))
+            f["path"]: (f["size"], f["sha256"], f.get("remotePath"), None)
             for f in SHERPA_PINS["oruk-fourier-2b"]["files"]
         }
         self.assertNotEqual(android["files"], ios_map)
+
+
+class SherpaUnpackedPinTests(unittest.TestCase):
+    def test_what_a_packed_file_holds_is_read_on_both_platforms(self):
+        android = read_android(SHERPA_KOTLIN)["tinyasr-en-es-it-pt"]["files"]
+        ios = {f["path"]: f for f in SHERPA_PINS["tinyasr-en-es-it-pt"]["files"]}
+        self.assertEqual(set(android), set(ios))
+        for path, (size, digest, remote_path, unpacked) in android.items():
+            self.assertEqual(remote_path, f"models/{path}.gz")
+            self.assertEqual((size, digest), (ios[path]["size"], ios[path]["sha256"]))
+            self.assertEqual(unpacked, (ios[path]["unpacked"]["size"], ios[path]["unpacked"]["sha256"]))
+            self.assertNotEqual(unpacked[1], digest)
 
 
 class BpeVocabularyTests(unittest.TestCase):

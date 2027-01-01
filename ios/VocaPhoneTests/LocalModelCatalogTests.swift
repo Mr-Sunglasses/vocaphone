@@ -67,7 +67,7 @@ struct LocalModelCatalogTests {
 
     @Test func sherpaModelsAreAvailableAlongsideWhisperKit() {
         let sherpa = LocalModelCatalog.all.filter { $0.engine == .sherpaOnnx }
-        #expect(sherpa.count == 18)
+        #expect(sherpa.count == 15)
         #expect(sherpa.allSatisfy { $0.repository != nil && $0.revision != nil })
         #expect(sherpa.allSatisfy { $0.sherpaFamily != nil })
     }
@@ -400,7 +400,7 @@ struct LocalModelCatalogTests {
     @Test func theSmallerChoiceIsTheMostAccurateSaving() {
         let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["it"])
         let smaller = choices.first { $0.kind == .smaller }?.model
-        #expect(smaller?.id == "tinyasr-it")
+        #expect(smaller?.id == "tinyasr-en-es-it-pt")
         // No small model of its own: the size-ordered list, best rated first.
         let polish = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["pl"])
         #expect(polish.first { $0.kind == .smaller }?.model.id == "openai_whisper-small_216MB")
@@ -410,19 +410,45 @@ struct LocalModelCatalogTests {
 
     /// No transducer reports a language, so a model with only one names it.
     @Test func aModelForOneLanguageNamesIt() {
-        #expect(LocalModelCatalog.descriptor(for: "tinyasr-it")?.soleLanguage == "it")
+        #expect(LocalModelCatalog.descriptor(for: "zipformer-vi")?.soleLanguage == "vi")
         #expect(LocalModelCatalog.descriptor(for: "kanaria-ja")?.soleLanguage == "ja")
         #expect(LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-ultra")?.soleLanguage == "")
         #expect(LocalModelCatalog.descriptor(for: "openai_whisper-base")?.soleLanguage == "")
     }
 
+    /// Automatic chooses only among languages the user speaks, and an explicit
+    /// language is the only candidate. Mirrors `LocalModelLanguageTest.kt`.
+    @Test func tinyAsrIsToldWhichLanguagesToListenFor() throws {
+        let model = try #require(LocalModelCatalog.descriptor(for: "tinyasr-en-es-it-pt"))
+        #expect(
+            model.candidateLanguages(
+                requested: "auto", spoken: ["pt-BR", "de-DE", "en-US", "pt", "emoji"]
+            ) == ["pt", "en"]
+        )
+        // None of them: every language of the model, which an empty list means.
+        #expect(model.candidateLanguages(requested: "auto", spoken: ["de-DE"]).isEmpty)
+        #expect(model.candidateLanguages(requested: "", spoken: []).isEmpty)
+        #expect(model.candidateLanguages(requested: "es", spoken: ["en", "pt"]) == ["es"])
+        // One the model lacks is Automatic, as everywhere else.
+        #expect(model.candidateLanguages(requested: "de", spoken: ["en", "pt"]) == ["en", "pt"])
+
+        let parakeet = try #require(LocalModelCatalog.descriptor(for: "parakeet-tdt-0.6b-ultra"))
+        #expect(parakeet.candidateLanguages(requested: "es", spoken: ["en", "es"]).isEmpty)
+    }
+
+    /// Changing the language must not reload the model.
+    @Test func tinyAsrIsToldTheLanguagePerDecode() {
+        #expect(!SherpaFamily.tinyAsr.acceptsLanguage)
+        #expect(SherpaFamily.tinyAsr.choosesAmongLanguages)
+    }
+
     /// Too little memory for the multilingual Parakeet.
-    @Test func aSmallPhoneStartsItalianAndPortugueseOnTheirOwnModel() {
+    @Test func aSmallPhoneStartsItalianAndPortugueseOnTinyAsr() {
         for language in ["it", "pt"] {
             let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 3, languages: [language])
-            #expect(choices.first?.model.id == "tinyasr-\(language)")
+            #expect(choices.first?.model.id == "tinyasr-en-es-it-pt")
             let small = LocalModelCatalog.recommendations(deviceMemoryGB: 3, language: language)
-            #expect(small.first?.model.id == "tinyasr-\(language)")
+            #expect(small.first?.model.id == "tinyasr-en-es-it-pt")
             let larger = LocalModelCatalog.recommendations(deviceMemoryGB: 6, language: language)
             #expect(larger.first?.model.id == "parakeet-tdt-0.6b-ultra")
         }
@@ -471,7 +497,7 @@ struct LocalModelCatalogTests {
         #expect(maker("kanaria-ja") == .parakeetInc)
         #expect(maker("haas-ja-v1.5") == .thirdIntelligence)
         #expect(maker("giga-am-v4-ru") == .sber)
-        #expect(maker("tinyasr-en") == .telegram)
+        #expect(maker("tinyasr-en-es-it-pt") == .telegram)
     }
 
     @Test func accuracyRankingsOnlyReferenceAvailableModels() {

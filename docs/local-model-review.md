@@ -659,7 +659,54 @@ Sources: [Meta model card](https://huggingface.co/facebook/omniASR-CTC-300M),
 [Sherpa export and reference output](https://k2-fsa.github.io/sherpa/onnx/omnilingual-asr/models.html),
 [upstream language inventory](https://github.com/facebookresearch/omnilingual-asr/blob/main/src/omnilingual_asr/models/wav2vec2_llama/lang_ids.py).
 
-## Added: TinyASR English, Spanish, Italian and Portuguese (2026-12-31)
+## Changed: TinyASR on Telegram's own engine, one file for four languages (2027-01-02)
+
+The four single-language TinyASR rows below are retired onto one,
+`tinyasr-en-es-it-pt`: Telegram's own file
+([TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR),
+`en-es-it-pt.tzf`), run by Telegram's own library
+([dkaraush/tinyasr](https://github.com/dkaraush/tinyasr), Rust, Apache-2.0),
+which both apps build from `native/tinyasr`. Four languages are a 38 MB download
+where one was 69 MB. With it come `tinylid.bin`, which hears which language is
+spoken, and the library's own Silero VAD export, which it needs and the app's
+bundled one cannot replace: it has no weights in the layout the library reads.
+
+Word error rates in percent, the same 60 clips per language as below, levelled as
+the apps level a recording, on a Raspberry Pi 5:
+
+| Language | Telegram's engine, language detected | sherpa-onnx export | Current pick |
+| --- | --- | --- | --- |
+| English | 4.87 | 4.65 | Parakeet 110M **2.40** |
+| Spanish | 4.90 | 4.71 | Canary **3.31** |
+| Italian | 4.28 | 3.85 | Parakeet Ultra **2.92** |
+| Portuguese | 5.34 | 4.89 | Parakeet Ultra **3.44** |
+
+Sixty clips do not separate differences of a point, so the two engines are level.
+Detection was right on all 240 clips and cost no accuracy against naming the
+language. Peak memory was 100 MB against 259 MB. No phone was measured.
+
+**How the language is chosen** (`native/tinyasr/src/plan.rs`, shared by both
+apps). The recording is split at pauses of 0.6 s or more, and each stretch is
+heard among the languages the user speaks: the phone's, its keyboards', and the
+ones turned on in vocaphone. A language is never a candidate only because the
+model has it. Short speech is hard to place: among four languages the detector
+was right on 89.4% of one-second clips, 96.9% at two seconds, 98.1% at three and
+100% from five. So a short stretch needs a surer answer, and an unsure one stays
+in the language before it. Neighbouring stretches in one language are decoded
+together, so speech in a single language is never cut.
+
+On ten recordings of an English sentence followed by a Spanish one, choosing one
+language for the whole recording gave 29.2% WER, and choosing after each pause
+8.3%. Nine of the ten were heard right; the tenth opened with 2.5 seconds of
+English the detector was only 59% sure of, which took the language of what
+followed. A switch inside a sentence, with no pause, still comes back in one
+language.
+
+Someone who picked a single-language build and left the language on Automatic
+keeps that language: it is written into their settings when the phone itself
+does not name it (`RetiredModels.languageToKeep`).
+
+## Retired: TinyASR English, Spanish, Italian and Portuguese (added 2026-12-31)
 
 Telegram's [TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), in
 k2-fsa's int8 sherpa-onnx packages (`csukuangfj/sherpa-onnx-tiny-asr-*-int8`),

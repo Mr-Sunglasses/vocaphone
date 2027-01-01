@@ -122,9 +122,51 @@ enum RetiredLocalModels {
         // family and hotwords path, every language it covered, a smaller
         // download and fewer errors on its card.
         table["qwen3-asr-0.6b"] = ["rumble-2-flash"]
+        // The four single-language TinyASR builds retire onto Telegram's own
+        // file, which holds all four in about half of one's download and hears
+        // which is spoken. Their accuracy is level (docs/local-model-review.md).
+        for id in tinyAsrLanguages.keys { table[id] = ["tinyasr-en-es-it-pt"] }
 
         return table
     }()
+
+    /// What each single-language TinyASR build heard, whatever the language
+    /// setting said.
+    private static let tinyAsrLanguages = [
+        "tinyasr-en": "en", "tinyasr-es": "es", "tinyasr-it": "it", "tinyasr-pt": "pt",
+    ]
+
+    /// The language to store with the replacement for `retired`, or nil to
+    /// leave the setting alone.
+    ///
+    /// A single-language model needed no setting: TinyASR Spanish wrote Spanish
+    /// on Automatic, on an iPhone that never mentions Spanish. Its replacement
+    /// chooses among the languages it knows the user speaks (`spoken`), so for
+    /// that user the choice they made by picking the model has to be written
+    /// down. Mirrors `languageToKeep` in `RetiredModels.kt`.
+    static func languageToKeep(retired: String, selected: String, spoken: [String]) -> String? {
+        guard let language = tinyAsrLanguages[retired],
+              selected.isEmpty || selected == TranscriptionLanguage.automatic.rawValue,
+              !spoken.compactMap(LocalModelCatalog.normalizedLanguageCode).contains(language)
+        else { return nil }
+        return language
+    }
+
+    /// `favourites` with every retired model replaced by what its language now
+    /// uses on this iPhone.
+    static func migrateFavourites(
+        _ favourites: [FavouriteLanguage],
+        deviceMemoryGB: Int = LocalModelCatalog.deviceMemoryGB
+    ) -> [FavouriteLanguage] {
+        favourites.map { favourite in
+            let outcome = resolve(
+                favourite.modelID, deviceMemoryGB: deviceMemoryGB,
+                primaryLanguage: favourite.language, languages: [favourite.language]
+            )
+            guard case let .replaced(id) = outcome else { return favourite }
+            return FavouriteLanguage(language: favourite.language, modelID: id)
+        }
+    }
 
     /// Whether `id` names something the catalog used to ship and no longer does.
     static func isRetired(_ id: String) -> Bool { replacements[id] != nil }
@@ -242,9 +284,13 @@ enum RetiredLocalModels {
     /// the catalog out of the keyboard process, which shares this value and has
     /// no reason to know it. `defaults` stays injectable so tests can drive the
     /// write without touching the App Group.
+    ///
+    /// `spoken` is what the phone and the app say this person speaks; see
+    /// `languageToKeep`.
     static func migrateStoredSelection(
         deviceMemoryGB: Int = LocalModelCatalog.deviceMemoryGB,
         languages: [String] = [],
+        spoken: [String] = [],
         defaults: UserDefaults? = UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
     ) {
         guard let defaults,
@@ -268,6 +314,9 @@ enum RetiredLocalModels {
             // Interrupted in between, the before-recording check still covers
             // a replacement that has not been downloaded yet.
             defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelReplacementKey)
+            if let language = languageToKeep(retired: stored, selected: chosen, spoken: spoken) {
+                defaults.set(language, forKey: KeyboardPreferences.transcriptionLanguageKey)
+            }
             defaults.set(id, forKey: LocalTranscriptionPreferences.modelKey)
             // Remembered so the picker can say why the model changed and offer
             // the download.

@@ -53,6 +53,27 @@ struct ModelLanguageSupportTests {
         #expect(limited?.contains("\(asian.count) languages") == true)
     }
 
+    /// A phone only in English never hears Spanish on Automatic, and the picker
+    /// is the only place that can say so.
+    @Test func aModelToldItsLanguagesSaysWhatAutomaticListensFor() {
+        func note(_ names: [String]) -> String {
+            ModelLanguageSupport.restriction(
+                modelLanguages: ["en", "es", "it", "pt"], detectsLanguageAutomatically: false,
+                canTranslate: false, onDevice: true, automaticListensFor: names
+            ) ?? ""
+        }
+        #expect(note(["English"]).contains(
+            "Automatic listens for English only. To add another, turn on a keyboard for it"
+        ))
+        #expect(note(["English", "Spanish"]).contains(
+            "Automatic listens for English and Spanish, and can change after a pause. To add another"
+        ))
+        let all = note(["English", "Spanish", "Italian", "Portuguese"])
+        #expect(all.contains("Automatic listens for English, Spanish, Italian and Portuguese"))
+        #expect(!all.contains("To add another"))
+        #expect(!note([]).contains("Automatic"))
+    }
+
     /// The picker used to say nothing at all for an unrestricted model, which is
     /// exactly the case — a multilingual Whisper — where someone picks Russian,
     /// speaks English, and concludes the app translates. It never did: Whisper

@@ -399,6 +399,13 @@ doctor:
         echo "MISSING  xcodegen — brew install xcodegen"
         ok=1
     fi
+    # TinyASR's engine is Rust; rustup fetches the pinned compiler by itself.
+    if command -v rustup >/dev/null 2>&1 || [ -x "${CARGO_HOME:-$HOME/.cargo}/bin/rustup" ]; then
+        echo "ok       rustup"
+    else
+        echo "MISSING  rustup — install it from https://rustup.rs"
+        ok=1
+    fi
     runtimes=$(xcrun simctl list runtimes available 2>/dev/null | grep -c 'iOS ' || true)
     if [ "${runtimes}" -gt 0 ]; then
         echo "ok       ${runtimes} iOS simulator runtime(s) installed"

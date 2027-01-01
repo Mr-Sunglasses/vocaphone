@@ -140,25 +140,11 @@ data class ModelPlainLanguage(
                 "Made for Vietnamese: very accurate, in a small download.",
                 accuracy = 4, speed = 4,
             ),
-            "tinyasr-en" to ModelPlainLanguage(
-                "Tiny English",
-                "The smallest download made for English, with punctuation. A few more mistakes than Small English.",
+            "tinyasr-en-es-it-pt" to ModelPlainLanguage(
+                "Small English, Spanish, Italian, Portuguese",
+                "Four languages in the smallest download here, and tells them apart after every pause. " +
+                    "A few more mistakes than the larger models.",
                 accuracy = 2, speed = 4,
-            ),
-            "tinyasr-es" to ModelPlainLanguage(
-                "Small Spanish",
-                "Made for Spanish, with punctuation, in a small download.",
-                accuracy = 2, speed = 4,
-            ),
-            "tinyasr-it" to ModelPlainLanguage(
-                "Small Italian",
-                "Made for Italian: accurate, with punctuation, in a small download.",
-                accuracy = 3, speed = 4,
-            ),
-            "tinyasr-pt" to ModelPlainLanguage(
-                "Small Portuguese",
-                "Made for Portuguese: accurate, with punctuation, in a small download.",
-                accuracy = 3, speed = 4,
             ),
         )
 

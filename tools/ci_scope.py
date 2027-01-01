@@ -28,6 +28,9 @@ def select(paths):
             selected["android"] = True
         if path.startswith(("assets/keyboard/", "assets/speech/", "assets/dictation/")):
             selected.update(android=True, ios=True, assets=True)
+        # One Rust library, linked by both apps and tested with the shared assets.
+        if path.startswith("native/") and not path.endswith(".md"):
+            selected.update(android=True, ios=True, assets=True)
         if path.startswith(("assets/", "tools/")) or path == ".github/workflows/quality-assets.yml":
             selected["assets"] = True
         if path.startswith((".github/", "tools/")):

@@ -111,10 +111,10 @@ class DeviceProfileTest {
     }
 
     @Test
-    fun `a small phone starts italian and portuguese on their own model`() {
+    fun `a small phone starts italian and portuguese on tinyasr`() {
         for (language in listOf("it", "pt")) {
             val small = LocalModelCatalog.recommended(profile(3, language = language))
-            assertEquals("tinyasr-$language", small.id)
+            assertEquals("tinyasr-en-es-it-pt", small.id)
             // Where the multilingual Parakeet fits, it is the more accurate one.
             val larger = LocalModelCatalog.recommended(profile(4, language = language))
             assertEquals("parakeet-tdt-0.6b-ultra", larger.id)

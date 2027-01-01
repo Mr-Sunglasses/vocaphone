@@ -1,0 +1,28 @@
+[package]
+name = "vocaphone-tinyasr"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+description = "vocaphone's layer over TinyASR: which language each stretch of a dictation is in, and its text."
+publish = false
+
+[lib]
+name = "vocaphone_tinyasr"
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+tinyasr = { path = "vendor" }
+
+# Unwinding, unlike TinyASR's own profile: a panic inside the library has to
+# end as a failed decode (see `guarded` in src/ffi.rs), not as the keyboard's
+# process.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "debuginfo"
+
+# The tests decode real speech, which takes minutes unoptimized.
+[profile.test]
+opt-level = 3

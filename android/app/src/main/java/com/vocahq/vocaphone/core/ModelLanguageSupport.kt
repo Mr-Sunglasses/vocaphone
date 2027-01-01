@@ -91,12 +91,16 @@ object ModelLanguageSupport {
      * because the misreading survives being right about one model: someone who
      * learned the trick on Whisper carries it to Parakeet, where the pick is
      * discarded entirely.
+     *
+     * [automaticListensFor] names the languages Automatic chooses among, for a
+     * model that is told them, and is empty for every other.
      */
     fun restriction(
         modelLanguages: Set<String>,
         detectsLanguageAutomatically: Boolean,
         canTranslate: Boolean,
         onDevice: Boolean = false,
+        automaticListensFor: List<String> = emptyList(),
     ): String? {
         val owner = if (onDevice) "The on-device model" else "Your gateway's model"
         val coverage = if (modelLanguages.isEmpty()) {
@@ -114,7 +118,7 @@ object ModelLanguageSupport {
         val translation =
             "This is the language you are speaking, not the language you want back. $remedy"
         if (!detectsLanguageAutomatically) {
-            return listOfNotNull(coverage, translation).joinToString(" ")
+            return listOfNotNull(coverage, automaticChoice(automaticListensFor, modelLanguages.size), translation).joinToString(" ")
         }
         // Said plainly rather than by disabling the rows: this model decides the
         // language from the audio, and the pick only tells the app how to
@@ -124,5 +128,24 @@ object ModelLanguageSupport {
             "here does not pin the decoder. Your choice sets the language the transcript " +
             "is punctuated and formatted in, which is what short phrases get wrong."
         return listOfNotNull(coverage, detection, translation).joinToString(" ")
+    }
+
+    /**
+     * Which languages Automatic listens for. Without it, someone whose phone is
+     * only in English has no way to know why their Spanish comes back wrong.
+     */
+    private fun automaticChoice(names: List<String>, covered: Int): String? {
+        if (names.isEmpty()) return null
+        val listed = if (names.size == 1) {
+            "${names.single()} only"
+        } else {
+            "${names.dropLast(1).joinToString()} and ${names.last()}, and can change after a pause"
+        }
+        val more = if (names.size < covered) {
+            " To add another, turn on a keyboard for it, or pick it here."
+        } else {
+            ""
+        }
+        return "Automatic listens for $listed.$more"
     }
 }

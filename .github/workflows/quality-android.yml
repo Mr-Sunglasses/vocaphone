@@ -10,6 +10,9 @@ on:
       - 'assets/keyboard/**'
       # Dictation fixtures both apps' transcript tests read.
       - 'assets/dictation/**'
+      # TinyASR's engine, which both apps link.
+      - 'native/**'
+      - '!native/**.md'
       # Prose next to the code it documents cannot break the build.
       - '!android/**.md'
       - '.github/actions/setup-android/action.yml'

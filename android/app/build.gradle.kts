@@ -88,8 +88,11 @@ android {
             buildConfigField("String", "APTABASE_HOST", "\"$aptabaseHost\"")
             buildConfigField("String", "APTABASE_KEY", "\"$aptabaseKey\"")
             // The grammar model's JNI bridge to the ONNX Runtime above. See
-            // src/main/cpp/grammar/grammar_jni.c.
-            externalNativeBuild { cmake { arguments += "-DVOCAPHONE_GRAMMAR=ON" } }
+            // src/main/cpp/grammar/grammar_jni.c. And TinyASR, built from
+            // native/tinyasr with Rust.
+            externalNativeBuild {
+                cmake { arguments += listOf("-DVOCAPHONE_GRAMMAR=ON", "-DVOCAPHONE_TINYASR=ON") }
+            }
         }
         // The floating-mic variant: same dictation pipeline, same engines and
         // same settings, but the VocaPhone keyboard is left out and text reaches
@@ -106,7 +109,9 @@ android {
             buildConfigField("boolean", "FLOATING_INPUT", "true")
             buildConfigField("String", "APTABASE_HOST", "\"$aptabaseHost\"")
             buildConfigField("String", "APTABASE_KEY", "\"$aptabaseKey\"")
-            externalNativeBuild { cmake { arguments += "-DVOCAPHONE_GRAMMAR=ON" } }
+            externalNativeBuild {
+                cmake { arguments += listOf("-DVOCAPHONE_GRAMMAR=ON", "-DVOCAPHONE_TINYASR=ON") }
+            }
         }
         // F-Droid builds every byte it ships from source, which rules out the
         // prebuilt sherpa-onnx and ONNX Runtime libraries. This flavor drops

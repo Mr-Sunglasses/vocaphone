@@ -32,6 +32,7 @@ import com.vocahq.vocaphone.local.FavouriteLanguages
 import com.vocahq.vocaphone.local.GrammarModelConsent
 import com.vocahq.vocaphone.local.LocalModelCatalog
 import com.vocahq.vocaphone.local.LocalModelDescriptor
+import com.vocahq.vocaphone.local.automaticLanguages
 import com.vocahq.vocaphone.core.TranscriptionLanguage
 import com.vocahq.vocaphone.core.TranscriptionQuality
 import com.vocahq.vocaphone.core.WritingStyle
@@ -620,6 +621,10 @@ data class VocaPhoneSettings(
 
     val activeModelDetectsLanguage: Boolean
         get() = localModel?.detectsLanguage ?: modelDetectsLanguage
+
+    /** What Automatic listens for on this phone's model, given [spoken]; see [automaticLanguages]. */
+    fun automaticListensFor(spoken: List<String>): List<String> =
+        localModel?.automaticLanguages(spoken).orEmpty()
     val isConfigured: Boolean get() = gatewayUrl.isNotEmpty() && hasToken
     val hasLocalModelSelection: Boolean get() = localModelId.isNotEmpty()
 
@@ -868,10 +873,12 @@ class SettingsRepository(private val context: Context) {
     /**
      * Move the selection off a retired model and remember that it was the
      * migration, not the user, that chose [replacementId]. One transaction, so
-     * the notice can never name a model that is not the selection.
+     * the notice can never name a model that is not the selection. [language] is
+     * what the old model heard without being told; see [RetiredModels.languageToKeep].
      */
-    suspend fun replaceRetiredLocalModel(replacementId: String) {
+    suspend fun replaceRetiredLocalModel(replacementId: String, language: String? = null) {
         context.dataStore.edit { preferences ->
+            if (language != null) preferences[Keys.LANGUAGE] = language
             preferences[Keys.LOCAL_MODEL_ID] = replacementId
             preferences[Keys.RETIRED_MODEL_REPLACEMENT] = replacementId
         }

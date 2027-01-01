@@ -442,8 +442,12 @@ final class LocalModelManager {
     /// Stat-only pass, safe to run on the main actor during launch.
     func refresh() {
         RetiredLocalModels.migrateStoredSelection(
-            languages: RetiredLocalModels.languagesForMigration()
+            languages: RetiredLocalModels.languagesForMigration(),
+            spoken: Locale.preferredLanguages + KeyboardPreferences.enabledTypingLayouts.map(\.id)
         )
+        let favourites = FavouriteLanguages.stored
+        let migrated = RetiredLocalModels.migrateFavourites(favourites)
+        if migrated != favourites { FavouriteLanguages.stored = migrated }
         scheduleRetiredModelCleanup()
         var verified: Set<String> = []
         var needsDigestCheck: [LocalModelDescriptor] = []
@@ -1323,9 +1327,16 @@ final class LocalModelManager {
             chunks: chunks,
             recognizer: recognizer,
             hotwords: Self.sherpaHotwords(for: descriptor, contextTerms: contextTerms),
+            languages: Self.candidateLanguages(for: descriptor, requested: language),
             detector: { SileroSpeechDetector() },
             onText: onText
         )
+    }
+
+    /// The languages `descriptor` may hear this dictation in, read per
+    /// dictation like the hotwords.
+    static func candidateLanguages(for descriptor: LocalModelDescriptor, requested: String) -> [String] {
+        descriptor.candidateLanguages(requested: requested, spoken: KeyboardInputLanguages.spoken)
     }
 
     /// What a sherpa-onnx `descriptor` is told to listen for: the user's
@@ -1950,7 +1961,16 @@ final class LocalModelManager {
         try await Self.verify(
             file: temporaryFile, against: file, modelIdentifier: modelIdentifier
         )
-        try FileManager.default.moveItem(at: temporaryFile, to: destination)
+        guard file.unpacked != nil else {
+            try FileManager.default.moveItem(at: temporaryFile, to: destination)
+            return
+        }
+        try await Task.detached(priority: .userInitiated) {
+            try LocalModelIntegrity.unpack(
+                temporaryFile, to: destination, as: file, modelIdentifier: modelIdentifier
+            )
+        }.value
+        try? FileManager.default.removeItem(at: temporaryFile)
     }
 
     /// Digest work is CPU-bound file I/O over hundreds of megabytes. On the main
@@ -2450,8 +2470,9 @@ final class LocalModelManager {
                 throw error
             }
             let hotwords = Self.sherpaHotwords(for: descriptor, contextTerms: contextTerms)
+            let languages = Self.candidateLanguages(for: descriptor, requested: language)
             let outcome = await SherpaLongAudio.decodeDetached {
-                sherpaRecognizer.transcribe(samples, hotwords: hotwords)
+                sherpaRecognizer.transcribe(samples, hotwords: hotwords, languages: languages)
             }
             try Task.checkCancellation()
             // Told apart deliberately. A recognizer that would not open a stream

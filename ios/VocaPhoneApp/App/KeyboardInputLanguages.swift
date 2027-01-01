@@ -33,4 +33,14 @@ enum KeyboardInputLanguages {
     static func refresh() {
         held = enabledPrimaryLanguages
     }
+
+    /// What this person speaks, as far as the iPhone and the app say, in the
+    /// order to believe it: the iPhone's languages, the keyboards in use, the
+    /// layouts turned on in vocaphone's own, and the favourites.
+    @MainActor
+    static var spoken: [String] {
+        Locale.preferredLanguages + snapshot
+            + KeyboardPreferences.enabledTypingLayouts.map(\.id)
+            + FavouriteLanguages.stored.map(\.language)
+    }
 }

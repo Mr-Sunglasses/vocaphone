@@ -86,11 +86,15 @@ enum ModelLanguageSupport {
     /// because the misreading survives being right about one model: someone who
     /// learned the trick on Whisper carries it to Parakeet, where the pick is
     /// discarded entirely.
+    ///
+    /// `automaticListensFor` names the languages Automatic chooses among, for a
+    /// model that is told them, and is empty for every other.
     static func restriction(
         modelLanguages: Set<String>,
         detectsLanguageAutomatically: Bool,
         canTranslate: Bool,
-        onDevice: Bool = false
+        onDevice: Bool = false,
+        automaticListensFor: [String] = []
     ) -> String? {
         let owner = onDevice ? "The on-device model" : "Your gateway's model"
         var coverage: String?
@@ -112,7 +116,8 @@ enum ModelLanguageSupport {
         \(remedy)
         """
         guard detectsLanguageAutomatically else {
-            return [coverage, translation].compactMap { $0 }.joined(separator: " ")
+            let choice = automaticChoice(automaticListensFor, covered: modelLanguages.count)
+            return [coverage, choice, translation].compactMap { $0 }.joined(separator: " ")
         }
         // Said plainly rather than by disabling the rows: this model decides the
         // language from the audio, and the pick only tells the app how to
@@ -123,5 +128,18 @@ enum ModelLanguageSupport {
         and formatted in, which is what short phrases get wrong.
         """
         return [coverage, detection, translation].compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// Which languages Automatic listens for. Without it, someone whose iPhone
+    /// is only in English has no way to know why their Spanish comes back wrong.
+    private static func automaticChoice(_ names: [String], covered: Int) -> String? {
+        guard let last = names.last else { return nil }
+        let listed = names.count == 1
+            ? "\(last) only"
+            : "\(names.dropLast().joined(separator: ", ")) and \(last), and can change after a pause"
+        let more = names.count < covered
+            ? " To add another, turn on a keyboard for it, or pick it here."
+            : ""
+        return "Automatic listens for \(listed).\(more)"
     }
 }

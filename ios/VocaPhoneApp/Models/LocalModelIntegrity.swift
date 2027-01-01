@@ -70,12 +70,30 @@ enum LocalModelIntegrity {
         let size: Int64
         let sha256: String?
         let remotePath: String?
+        /// What the file holds once unpacked, for a download that is a gzip of
+        /// it. `size` and `sha256` are always the download's own.
+        let unpacked: Unpacked?
 
-        init(path: String, size: Int64, sha256: String?, remotePath: String? = nil) {
+        struct Unpacked: Decodable, Sendable {
+            let size: Int64
+            let sha256: String
+        }
+
+        init(
+            path: String, size: Int64, sha256: String?, remotePath: String? = nil,
+            unpacked: Unpacked? = nil
+        ) {
             self.path = path
             self.size = size
             self.sha256 = sha256
             self.remotePath = remotePath
+            self.unpacked = unpacked
+        }
+
+        /// The file as it is on the phone once the model is installed.
+        var installed: ManifestFile {
+            guard let unpacked else { return self }
+            return ManifestFile(path: path, size: unpacked.size, sha256: unpacked.sha256)
         }
     }
 
@@ -197,7 +215,7 @@ enum LocalModelIntegrity {
         files: [ManifestFile],
         requiringMarker: Bool = true
     ) throws {
-        for file in files {
+        for file in files.map(\.installed) {
             let url = directory.appendingPathComponent(file.path)
             guard FileManager.default.fileExists(atPath: url.path) else {
                 throw LocalModelManagerError.integrityFileMissing(file.path)
@@ -222,7 +240,7 @@ enum LocalModelIntegrity {
         try verifySizes(in: directory, files: files, requiringMarker: false)
         for file in files {
             let url = directory.appendingPathComponent(file.path)
-            try verify(file: url, against: file, modelIdentifier: modelIdentifier)
+            try verify(file: url, against: file.installed, modelIdentifier: modelIdentifier)
         }
         try writeMarker(fingerprint(of: files), in: directory)
     }
@@ -248,6 +266,24 @@ enum LocalModelIntegrity {
         }
     }
 
+    /// Writes the contents of `archive` to `destination`, or nothing at all
+    /// when they are not the pinned ones.
+    static func unpack(
+        _ archive: URL, to destination: URL, as file: ManifestFile, modelIdentifier: String? = nil
+    ) throws {
+        do {
+            switch VocaPhoneUnpackGzip(archive.path, destination.path, file.installed.size) {
+            case VocaPhoneUnpackOK: break
+            case VocaPhoneUnpackWriteFailed: throw CocoaError(.fileWriteOutOfSpace)
+            default: throw LocalModelManagerError.integritySizeMismatch(file.path)
+            }
+            try verify(file: destination, against: file.installed, modelIdentifier: modelIdentifier)
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
+    }
+
     static func sha256(of url: URL) throws -> String {
         let input = try FileHandle(forReadingFrom: url)
         defer { try? input.close() }
@@ -266,7 +302,7 @@ enum LocalModelIntegrity {
     /// that changes a pin invalidates the marker instead of trusting stale bytes.
     static func fingerprint(of files: [ManifestFile]) -> String {
         var hasher = SHA256()
-        for file in files.sorted(by: { $0.path < $1.path }) {
+        for file in files.map(\.installed).sorted(by: { $0.path < $1.path }) {
             hasher.update(data: Data("\(file.path)|\(file.size)|\(file.sha256 ?? "")\n".utf8))
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()

@@ -123,7 +123,10 @@ class AppContainer(context: Context) {
     /** App-private, no-backup storage: recordings never leave the device except to the gateway. */
     val audioDirectory = File(context.filesDir, "recordings")
 
-    val localModels = LocalModelManager(context.applicationContext)
+    val localModels = LocalModelManager(
+        context.applicationContext,
+        spokenLanguages = { KeyboardInputLanguages.spoken(appContext, settings.current()) },
+    )
 
     /**
      * The optional "Fix grammar (English)" model and the stage that runs it.
@@ -298,10 +301,21 @@ class AppContainer(context: Context) {
             totalRamGB = localModels.totalRamGB(),
             languages = languages,
             primaryLanguage = snapshot.language.wireValue,
-            replace = settings::replaceRetiredLocalModel,
+            replace = { replacement ->
+                settings.replaceRetiredLocalModel(
+                    replacement,
+                    language = RetiredModels.languageToKeep(
+                        retired = snapshot.localModelId,
+                        selected = snapshot.language.wireValue,
+                        spoken = KeyboardInputLanguages.spoken(appContext, snapshot),
+                    ),
+                )
+            },
             // No fitting replacement: turn the switch off with the selection.
             clear = settings::clearLocalModelSelection,
         )
+        val favourites = RetiredModels.migrateFavourites(snapshot.favouriteLanguages, localModels.totalRamGB())
+        if (favourites != snapshot.favouriteLanguages) settings.setFavouriteLanguages(favourites)
     }
 
     private companion object {

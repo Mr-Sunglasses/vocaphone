@@ -49,7 +49,6 @@ class SherpaDecodingMethodTest {
      */
     @Test
     fun `every transducer family names its model type`() {
-        assertEquals("transducer", SherpaFamily.TINY_ASR.sherpaModelType)
         assertEquals("transducer", SherpaFamily.ZIPFORMER_TRANSDUCER.sherpaModelType)
         assertEquals("nemo_transducer", SherpaFamily.NEMO_TRANSDUCER.sherpaModelType)
         LocalModelCatalog.all

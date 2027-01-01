@@ -358,4 +358,53 @@ struct RetiredLocalModelsTests {
         )
         #expect(sherpaRetired.isSubset(of: Set(RetiredLocalModels.replacements.keys)))
     }
+
+    @Test func theSingleLanguageTinyAsrBuildsMoveToTheOneThatHoldsAllFour() {
+        for language in ["en", "es", "it", "pt"] {
+            #expect(
+                RetiredLocalModels.resolve("tinyasr-\(language)", deviceMemoryGB: 2)
+                    == .replaced("tinyasr-en-es-it-pt")
+            )
+        }
+    }
+
+    /// TinyASR Spanish wrote Spanish on Automatic, whatever the iPhone's
+    /// language.
+    @Test func aSingleLanguageModelsLanguageIsKeptWhenTheIPhoneDoesNotSayIt() throws {
+        func kept(_ retired: String, _ selected: String, _ spoken: [String]) -> String? {
+            RetiredLocalModels.languageToKeep(retired: retired, selected: selected, spoken: spoken)
+        }
+        #expect(kept("tinyasr-es", "auto", ["en-US"]) == "es")
+        #expect(kept("tinyasr-es", "", ["en-US"]) == "es")
+        // The iPhone says Spanish, so Automatic finds it.
+        #expect(kept("tinyasr-es", "auto", ["en-US", "es-MX"]) == nil)
+        // A language already chosen stays.
+        #expect(kept("tinyasr-es", "es", ["en-US"]) == nil)
+        // Every other retired model had no language of its own to keep.
+        #expect(kept("openai_whisper-medium", "auto", ["en-US"]) == nil)
+
+        let suite = "RetiredLocalModelsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("tinyasr-es", forKey: LocalTranscriptionPreferences.modelKey)
+        RetiredLocalModels.migrateStoredSelection(deviceMemoryGB: 4, spoken: ["en-US"], defaults: defaults)
+        #expect(
+            defaults.string(forKey: LocalTranscriptionPreferences.modelKey) == "tinyasr-en-es-it-pt"
+        )
+        #expect(defaults.string(forKey: KeyboardPreferences.transcriptionLanguageKey) == "es")
+    }
+
+    @Test func favouritesFollowTheirModels() {
+        let migrated = RetiredLocalModels.migrateFavourites(
+            [
+                FavouriteLanguage(language: "es", modelID: "tinyasr-es"),
+                FavouriteLanguage(language: "ja", modelID: "kanaria-ja"),
+            ],
+            deviceMemoryGB: 8
+        )
+        #expect(migrated == [
+            FavouriteLanguage(language: "es", modelID: "tinyasr-en-es-it-pt"),
+            FavouriteLanguage(language: "ja", modelID: "kanaria-ja"),
+        ])
+    }
 }

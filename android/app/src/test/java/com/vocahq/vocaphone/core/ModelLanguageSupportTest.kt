@@ -154,4 +154,31 @@ class ModelLanguageSupportTest {
             settings.copy(modelLanguages = setOf("en", "hi")).effectiveLanguage,
         )
     }
+
+    /**
+     * A phone only in English never hears Spanish on Automatic, and the picker
+     * is the only place that can say so.
+     */
+    @Test
+    fun `a model told its languages says what automatic listens for`() {
+        fun note(vararg names: String) = ModelLanguageSupport.restriction(
+            modelLanguages = setOf("en", "es", "it", "pt"),
+            detectsLanguageAutomatically = false,
+            canTranslate = false,
+            onDevice = true,
+            automaticListensFor = names.toList(),
+        ).orEmpty()
+
+        assertTrue(
+            "Automatic listens for English only. To add another, turn on a keyboard for it" in note("English"),
+        )
+        assertTrue(
+            "Automatic listens for English and Spanish, and can change after a pause. To add another" in
+                note("English", "Spanish"),
+        )
+        val all = note("English", "Spanish", "Italian", "Portuguese")
+        assertTrue("Automatic listens for English, Spanish, Italian and Portuguese" in all)
+        assertFalse("To add another" in all)
+        assertFalse("Automatic" in note())
+    }
 }

@@ -2,6 +2,8 @@ package com.vocahq.vocaphone.ui
 
 import android.content.Context
 import android.view.inputmethod.InputMethodManager
+import com.vocahq.vocaphone.local.DeviceProfile
+import com.vocahq.vocaphone.settings.VocaPhoneSettings
 
 /**
  * The language tags of every enabled system keyboard, in the order the person
@@ -37,4 +39,13 @@ object KeyboardInputLanguages {
         }
         tags.toList()
     }.getOrDefault(emptyList())
+
+    /**
+     * What this person speaks, as far as the phone and [settings] say, in the
+     * order to believe it: the phone's languages, the keyboards in use, the
+     * layouts turned on in vocaphone's own, and the favourites.
+     */
+    fun spoken(context: Context, settings: VocaPhoneSettings): List<String> =
+        DeviceProfile.phoneLanguages() + enabled(context) +
+            settings.keyboardLayouts + settings.favouriteLanguages.map { it.language }
 }

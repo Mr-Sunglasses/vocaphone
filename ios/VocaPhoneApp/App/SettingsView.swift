@@ -1784,7 +1784,10 @@ struct TranscriptionLanguageList: View {
                 modelLanguages: modelLanguages,
                 detectsLanguageAutomatically: detectsLanguage,
                 canTranslate: ModelTranslationSupport.isSupported(translationTargets),
-                onDevice: LocalTranscriptionPreferences.enabled
+                onDevice: LocalTranscriptionPreferences.enabled,
+                automaticListensFor: KeyboardPreferences.automaticListensFor(
+                    spoken: KeyboardInputLanguages.spoken
+                )
             )
     }
 

@@ -10,6 +10,9 @@ on:
       - 'assets/keyboard/**'
       # Dictation fixtures both apps' transcript tests read.
       - 'assets/dictation/**'
+      # TinyASR's engine, which both apps link.
+      - 'native/**'
+      - '!native/**.md'
       # Prose next to the code it documents cannot break the build, and macOS
       # minutes bill at ten times the Linux rate.
       - '!ios/**.md'
@@ -188,7 +191,7 @@ jobs:
           fi
           git fetch --no-tags --depth=1 origin "${BASE_SHA}"
           changed=$(git diff --name-only "${BASE_SHA}" HEAD)
-          pattern='^(ios/VocaPhone\.xcodeproj/project\.xcworkspace/xcshareddata/swiftpm/Package\.resolved|ios/project\.yml|ios/VocaPhoneApp/Models/|ios/VocaPhoneShared/(SpeechAudioConditioning|DictatedTranscript|Transcript[A-Za-z]*|FalseStopRepair|PronounCasing|SentenceAbbreviations|CustomVocabulary|Spoken[A-Za-z]*|SentencePunctuation|ProtectedSpans|Snippet[A-Za-z]*|EmojiTable|LocalModelCatalog|ModelLanguageSupport|Sherpa[A-Za-z]*)\.swift|ios/VocaPhoneTests/(LocalModel|SherpaModel)EndToEndTests\.swift|tools/model-e2e/|\.github/workflows/quality-ios\.yml)'
+          pattern='^(ios/VocaPhone\.xcodeproj/project\.xcworkspace/xcshareddata/swiftpm/Package\.resolved|ios/project\.yml|native/|ios/VocaPhoneApp/Models/|ios/VocaPhoneShared/(SpeechAudioConditioning|DictatedTranscript|Transcript[A-Za-z]*|FalseStopRepair|PronounCasing|SentenceAbbreviations|CustomVocabulary|Spoken[A-Za-z]*|SentencePunctuation|ProtectedSpans|Snippet[A-Za-z]*|EmojiTable|LocalModelCatalog|ModelLanguageSupport|Sherpa[A-Za-z]*)\.swift|ios/VocaPhoneTests/(LocalModel|SherpaModel)EndToEndTests\.swift|tools/model-e2e/|\.github/workflows/quality-ios\.yml)'
           if printf '%s\n' "${changed}" | grep -Eq "${pattern}"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -214,32 +217,45 @@ jobs:
           dir="${PWD}/build/model-e2e"
           python3 ../tools/model-e2e/fetch_whisper.py openai_whisper-small_216MB "${dir}"
           python3 ../tools/model-e2e/fetch_sherpa.py parakeet-tdt-ctc-110m-en "${dir}"
+          python3 ../tools/model-e2e/fetch_sherpa.py tinyasr-en-es-it-pt "${dir}"
           python3 ../tools/model-e2e/make_scenarios.py "${dir}/scenarios"
+          # $1 the result bundle, $2 the sherpa model, and the suites to run.
           # xcodebuild hands TEST_RUNNER_-prefixed variables to the tests.
-          TEST_RUNNER_VOCA_MODEL_E2E_DIR="${dir}" \
-          TEST_RUNNER_VOCA_MODEL_E2E_MODEL=openai_whisper-small_216MB \
-          xcodebuild \
-            -project VocaPhone.xcodeproj \
-            -scheme VocaPhone \
-            -sdk iphonesimulator \
-            -destination "platform=iOS Simulator,id=${UDID}" \
-            -derivedDataPath "${DERIVED_DATA}" \
-            -disableAutomaticPackageResolution \
-            -resultBundlePath "${RESULT_BUNDLE}" \
-            -only-testing:VocaPhoneTests/LocalModelEndToEndTests \
-            -only-testing:VocaPhoneTests/SherpaModelEndToEndTests \
-            CODE_SIGNING_ALLOWED=NO \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            test-without-building
+          decode_with() {
+            local bundle=$1 sherpa=$2
+            shift 2
+            TEST_RUNNER_VOCA_MODEL_E2E_DIR="${dir}" \
+            TEST_RUNNER_VOCA_MODEL_E2E_MODEL=openai_whisper-small_216MB \
+            TEST_RUNNER_VOCA_MODEL_E2E_SHERPA_MODEL="${sherpa}" \
+            xcodebuild \
+              -project VocaPhone.xcodeproj \
+              -scheme VocaPhone \
+              -sdk iphonesimulator \
+              -destination "platform=iOS Simulator,id=${UDID}" \
+              -derivedDataPath "${DERIVED_DATA}" \
+              -disableAutomaticPackageResolution \
+              -resultBundlePath "${bundle}" \
+              "$@" \
+              CODE_SIGNING_ALLOWED=NO \
+              COMPILER_INDEX_STORE_ENABLE=NO \
+              test-without-building
 
-          # A suite whose input did not arrive is skipped, not failed, and a
-          # skipped suite passes. So require that tests ran and none skipped.
-          summary=$(xcrun xcresulttool get test-results summary --path "${RESULT_BUNDLE}" --compact)
-          echo "${summary}"
-          python3 -c 'import json, sys
+            # A suite whose input did not arrive is skipped, not failed, and a
+            # skipped suite passes. So require that tests ran and none skipped.
+            summary=$(xcrun xcresulttool get test-results summary --path "${bundle}" --compact)
+            echo "${summary}"
+            python3 -c 'import json, sys
           s = json.loads(sys.argv[1])
           ran, skipped = s.get("passedTests", 0) + s.get("failedTests", 0), s.get("skippedTests", 0)
           sys.exit(0 if ran > 0 and skipped == 0 else f"model tests ran {ran}, skipped {skipped}")' "${summary}"
+          }
+
+          decode_with "${RESULT_BUNDLE}" parakeet-tdt-ctc-110m-en \
+            -only-testing:VocaPhoneTests/LocalModelEndToEndTests \
+            -only-testing:VocaPhoneTests/SherpaModelEndToEndTests
+          # The same dictations on TinyASR, which has an engine of its own.
+          decode_with "${RUNNER_TEMP}/VocaPhoneTinyAsr.xcresult" tinyasr-en-es-it-pt \
+            -only-testing:VocaPhoneTests/SherpaModelEndToEndTests
 
       - name: Upload the test result bundle
         if: failure()
@@ -249,6 +265,7 @@ jobs:
           path: |
             ${{ runner.temp }}/VocaPhone.xcresult
             ${{ runner.temp }}/VocaPhoneModel.xcresult
+            ${{ runner.temp }}/VocaPhoneTinyAsr.xcresult
           retention-days: 7
           if-no-files-found: ignore
 

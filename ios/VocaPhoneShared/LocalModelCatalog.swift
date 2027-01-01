@@ -26,12 +26,17 @@ enum SherpaFamily: String, Codable, Sendable {
     /// Hugging Face tokenizer directory instead of a `tokens.txt`. Its
     /// sherpa-onnx config has no language field, so it always detects.
     case qwen3Asr
-    /// Telegram's TinyASR, as k2-fsa exports it: one language per download, in
-    /// three graphs like `zipformerTransducer`'s. Its own case because it
-    /// writes capitals and punctuation itself, so nothing here may lower-case a
-    /// one-word "NASA". sherpa-onnx 2.0.4 decodes the English, Spanish, Italian
-    /// and Portuguese ones only; the rest need its #4611 and #4641.
+    /// Telegram's TinyASR, on its own engine (`TinyAsrEngine`) instead of
+    /// sherpa-onnx: sherpa's exports hold one language each, and its 2.0.4
+    /// decodes four of them. Everything around the decode (windows, pauses,
+    /// overlaps, recovery) is shared with the sherpa families, which is why it
+    /// is one of them.
     case tinyAsr
+
+    /// Whether this family is told, per decode, which languages the speaker may
+    /// be using; see `LocalModelDescriptor.candidateLanguages`. Unlike
+    /// `acceptsLanguage`, nothing is rebuilt when the choice changes.
+    var choosesAmongLanguages: Bool { self == .tinyAsr }
 
     /// Whether this family can safely use `modified_beam_search`.
     ///
@@ -124,6 +129,38 @@ extension LocalModelDescriptor {
     /// raw setting differs from it on every family that ignores quality.
     func recognizerQuality(_ quality: TranscriptionQuality) -> TranscriptionQuality {
         sherpaFamily?.effectiveQuality(quality) ?? quality
+    }
+
+    /// The languages a dictation in `requested` may be in, for a model that is
+    /// told them (`SherpaFamily.choosesAmongLanguages`); empty for every other.
+    ///
+    /// An explicit choice is the only one. Automatic is whatever of `spoken`
+    /// (the phone's languages and keyboards, and the user's favourites, in that
+    /// order) the model has: a language is never a candidate only because the
+    /// model knows it, which would let a Spanish word turn an English sentence
+    /// Portuguese. Empty when it has none of them, which allows all of the
+    /// model's. Mirrors `candidateLanguages` in `TinyAsrEngine.kt`.
+    func candidateLanguages(requested: String, spoken: [String]) -> [String] {
+        guard sherpaFamily?.choosesAmongLanguages == true else { return [] }
+        if let chosen = LocalModelCatalog.normalizedLanguageCode(requested), covers(chosen) {
+            return [chosen]
+        }
+        return spoken.compactMap(LocalModelCatalog.normalizedLanguageCode)
+            .filter(covers)
+            .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    /// What Automatic listens for, as the language picker names it:
+    /// `candidateLanguages`, or all of the model's when the user speaks none of
+    /// them. Empty for a model that is not told its languages, and for one with
+    /// nothing to choose between.
+    func automaticLanguages(spoken: [String]) -> [String] {
+        guard sherpaFamily?.choosesAmongLanguages == true, languageCodes.count > 1 else { return [] }
+        let heard = candidateLanguages(
+            requested: TranscriptionLanguage.automatic.rawValue, spoken: spoken
+        )
+        return (heard.isEmpty ? languageCodes.sorted() : heard)
+            .compactMap { TranscriptionLanguage(rawValue: $0)?.displayName }
     }
 }
 
@@ -795,63 +832,24 @@ enum LocalModelCatalog {
             englishOnly: false,
             languageCodesOverride: ["vi"]
         ),
+        // Telegram's TinyASR (Apache-2.0): Telegram's own files, run by its own
+        // engine (native/tinyasr) rather than sherpa-onnx. A row with several
+        // languages also carries tinylid, which hears which of them is spoken.
+        // Measured in docs/local-model-review.md.
         .init(
-            id: "tinyasr-en",
-            displayName: "TinyASR English",
+            id: "tinyasr-en-es-it-pt",
+            displayName: "TinyASR English, Spanish, Italian, Portuguese",
             engine: .sherpaOnnx,
-            // Telegram's TinyASR (Apache-2.0), k2-fsa's int8 export; see
-            // docs/local-model-review.md for how it was measured. LibriSpeech
-            // test-clean 4.65 WER, against 2.40 for the 110M Parakeet.
-            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-en-int8",
-            revision: "d079d620f5c1f6db93c3e68cff24e9fdc3a29553",
+            // LibriSpeech test-clean 4.87 WER, FLEURS Spanish 4.90, Italian 4.28,
+            // Portuguese 5.34, with the language detected.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
             sherpaFamily: .tinyAsr,
-            sizeBytes: 68_704_663,
+            sizeBytes: 38_016_698,
             minimumRamGB: 2,
-            languages: "English",
-            englishOnly: true,
-            languageCodesOverride: ["en"]
-        ),
-        .init(
-            id: "tinyasr-es",
-            displayName: "TinyASR Spanish",
-            engine: .sherpaOnnx,
-            // TinyASR. FLEURS Spanish 4.71 WER, against 3.31 for Canary.
-            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-es-int8",
-            revision: "2f8bb9676dd2a8a73799eab81b4c08d8f71f2313",
-            sherpaFamily: .tinyAsr,
-            sizeBytes: 68_704_663,
-            minimumRamGB: 2,
-            languages: "Spanish",
+            languages: "English, Spanish, Italian, Portuguese",
             englishOnly: false,
-            languageCodesOverride: ["es"]
-        ),
-        .init(
-            id: "tinyasr-it",
-            displayName: "TinyASR Italian",
-            engine: .sherpaOnnx,
-            // TinyASR. FLEURS Italian 3.85 WER, against 2.92 for Parakeet Ultra.
-            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-it-int8",
-            revision: "f5f764b338e70575765a529a5fae8ad01572526a",
-            sherpaFamily: .tinyAsr,
-            sizeBytes: 68_704_663,
-            minimumRamGB: 2,
-            languages: "Italian",
-            englishOnly: false,
-            languageCodesOverride: ["it"]
-        ),
-        .init(
-            id: "tinyasr-pt",
-            displayName: "TinyASR Portuguese",
-            engine: .sherpaOnnx,
-            // TinyASR. FLEURS Portuguese 4.89 WER, against 3.44 for Parakeet Ultra.
-            repository: "csukuangfj/sherpa-onnx-tiny-asr-zipformer-pt-int8",
-            revision: "e19e528a67604ca116a5a8ec9a250135abfeff26",
-            sherpaFamily: .tinyAsr,
-            sizeBytes: 68_704_663,
-            minimumRamGB: 2,
-            languages: "Portuguese",
-            englishOnly: false,
-            languageCodesOverride: ["pt"]
+            languageCodesOverride: ["en", "es", "it", "pt"]
         ),
     ]
 
@@ -1281,7 +1279,7 @@ enum LocalModelCatalog {
         // the better model for these two wherever it fits.
         if ["it", "pt"].contains(code),
            firstFitting(["parakeet-tdt-0.6b-ultra"], deviceMemoryGB: deviceMemoryGB) == nil {
-            return descriptor(for: "tinyasr-\(code)")
+            return descriptor(for: "tinyasr-en-es-it-pt")
         }
         guard let id = starterIDs[code] else { return nil }
         guard let model = descriptor(for: id), deviceMemoryGB >= model.minimumRamGB
