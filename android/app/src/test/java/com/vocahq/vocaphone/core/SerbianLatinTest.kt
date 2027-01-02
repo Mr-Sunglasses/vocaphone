@@ -61,6 +61,40 @@ class SerbianLatinTest {
         )
     }
 
+    /** Every stage reads the model's own letters, so English beside Serbian is finished as English. */
+    @Test
+    fun `English beside Serbian keeps its own rules`() {
+        fun finished(text: String, style: WritingStyle = WritingStyle.FORMAL, snippets: List<Snippet> = emptyList()) =
+            DictatedTranscript.finished(
+                text, style = style, language = "en", repairSpeech = true, spokenPunctuation = true,
+                serbianLatin = true, snippets = snippets,
+            )
+        assertEquals(
+            "See you tomorrow, thanks. Sutra je sastanak.",
+            finished("See you tomorrow comma thanks. Сутра је састанак."),
+        )
+        assertEquals(
+            "Enter your PIN. Sutra je sastanak.",
+            finished("Enter your PIN. Сутра је састанак.", snippets = listOf(Snippet("1", "пин", "1234"))),
+        )
+        assertEquals("Ja sam. Ja sam. Ja sam.", finished("Ја сам. Ja sam. Ја сам.", WritingStyle.RAW))
+    }
+
+    @Test
+    fun `snippets saved in either alphabet expand, with digits on or off`() {
+        for (trigger in listOf("мој потпис", "moj potpis")) {
+            for (digits in listOf(true, false)) {
+                assertEquals(
+                    "Ovo je Ана.",
+                    DictatedTranscript.finished(
+                        "Ово је мој потпис.", style = WritingStyle.FORMAL, language = "sr", repairSpeech = true,
+                        numbersAsDigits = digits, serbianLatin = true, snippets = listOf(Snippet("1", trigger, "Ана")),
+                    ),
+                )
+            }
+        }
+    }
+
     /** The user's own words are spelled the way they write, so they meet the converted text. */
     @Test
     fun `custom words in Latin letters are found`() {

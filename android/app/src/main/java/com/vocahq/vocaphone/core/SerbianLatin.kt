@@ -18,48 +18,65 @@ object SerbianLatin {
      * languages. So "sr" settles it only while every letter is a Serbian one;
      * otherwise a sentence is Serbian when it has a letter only Serbian uses,
      * and none it does not. Macedonian shares those letters.
+     *
+     * Web addresses say nothing about the language and are never rewritten;
+     * neither is anything in [kept]. [finish] gets each converted part.
      */
-    fun apply(text: String, language: String): String {
+    fun apply(
+        text: String,
+        language: String,
+        kept: List<IntRange> = emptyList(),
+        finish: (String) -> String = { it },
+    ): String {
         val code = language.lowercase().substringBefore('-')
         if (code == "mk") return text
-        if (text.none(::isForeign)) {
-            return if (code == "sr" || text.any(::isOnlySerbian)) letters(text) else text
-        }
-        return sentences(text).joinToString("") { sentence ->
-            if (sentence.any(::isOnlySerbian) && sentence.none(::isForeign)) letters(sentence) else sentence
-        }
-    }
-
-    /** Every Serbian Cyrillic letter in [text] as its Latin one, except in a web address. */
-    fun letters(text: String): String = buildString(text.length) {
-        var cursor = 0
-        for (address in WEB_ADDRESS.findAll(text)) {
-            append(convert(text.substring(cursor, address.range.first))).append(address.value)
-            cursor = address.range.last + 1
-        }
-        append(convert(text.substring(cursor)))
-    }
-
-    /** Each sentence with the mark that ends it, so that joined they are [text] again. */
-    private fun sentences(text: String): List<String> {
-        val parts = mutableListOf<String>()
-        var start = 0
-        text.forEachIndexed { index, letter ->
-            val ends = letter == '\n' ||
-                (letter in SENTENCE_ENDS && text.getOrNull(index + 1)?.isWhitespace() != false)
-            if (ends) {
-                parts += text.substring(start, index + 1)
-                start = index + 1
+        val addresses = WEB_ADDRESS.findAll(text).map { it.range }.toList()
+        fun letters(part: IntRange) = part.filter { index -> addresses.none { index in it } }.map(text::get)
+        val whole = letters(text.indices).none(::isForeign)
+        val parts = if (whole) listOf(text.indices) else sentences(text, addresses)
+        return parts.joinToString("") { part ->
+            val letters = letters(part)
+            val serbian = letters.any(::isOnlySerbian) || (whole && code == "sr" && letters.any(::isSerbian))
+            if (serbian && letters.none(::isForeign)) {
+                finish(convert(text, part, addresses + kept))
+            } else {
+                text.substring(part)
             }
         }
-        return parts + text.substring(start)
     }
 
-    private fun convert(text: String): String = buildString(text.length) {
-        text.forEachIndexed { index, letter ->
+    /** Each sentence with the marks and quotes that close it; together they are all of [text]. */
+    private fun sentences(text: String, addresses: List<IntRange>): List<IntRange> {
+        val parts = mutableListOf<IntRange>()
+        var start = 0
+        var index = 0
+        while (index < text.length) {
+            var end = index + 1
+            val closes = when {
+                addresses.any { index in it } -> false
+                text[index] == '\n' -> true
+                text[index] in SENTENCE_ENDS -> {
+                    while (end < text.length && (text[end] in SENTENCE_ENDS || text[end] in CLOSERS)) end++
+                    end == text.length || text[end].isWhitespace()
+                }
+                else -> false
+            }
+            if (closes) {
+                parts += start until end
+                start = end
+            }
+            index = end
+        }
+        if (start < text.length) parts += start until text.length
+        return parts
+    }
+
+    private fun convert(text: String, part: IntRange, kept: List<IntRange>): String = buildString {
+        for (index in part) {
+            val letter = text[index]
             val latin = LETTERS[letter.lowercaseChar()]
             when {
-                latin == null -> append(letter)
+                latin == null || kept.any { index in it } -> append(letter)
                 !letter.isUpperCase() -> append(latin)
                 // Љ is "Lj" in Љубав and "LJ" in ЉУБАВ.
                 inCapitals(text, index) -> append(latin.uppercase())
@@ -74,15 +91,17 @@ object SerbianLatin {
         return text.getOrNull(index - 1)?.isUpperCase() == true
     }
 
+    private fun isSerbian(letter: Char): Boolean = letter.lowercaseChar() in LETTERS
+
     private fun isOnlySerbian(letter: Char): Boolean = letter.lowercaseChar() in "јљњђћџ"
 
-    private fun isForeign(letter: Char): Boolean =
-        letter in '\u0400'..'\u04FF' && letter.lowercaseChar() !in LETTERS
+    private fun isForeign(letter: Char): Boolean = letter in '\u0400'..'\u04FF' && !isSerbian(letter)
 
     private const val SENTENCE_ENDS = ".!?…"
+    private const val CLOSERS = "\"'”“’»)]"
 
-    /** As [TraditionalChinese] reads one: its path in other letters names another page. */
-    private val WEB_ADDRESS = Regex("(?i:https?)://\\S+")
+    /** Without the mark after it, which may end the sentence. */
+    private val WEB_ADDRESS = Regex("(?i:https?)://\\S*[^\\s.,;:!?…\"'”“’»)\\]]")
 
     private val LETTERS = mapOf(
         'а' to "a", 'б' to "b", 'в' to "v", 'г' to "g", 'д' to "d", 'ђ' to "đ",

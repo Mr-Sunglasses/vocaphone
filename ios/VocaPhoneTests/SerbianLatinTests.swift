@@ -58,6 +58,39 @@ struct SerbianLatinTests {
         #expect(result == "Ovo je Ana, za Đorđe GitHub.")
     }
 
+    /// Every stage reads the model's own letters, so English beside Serbian is finished as English.
+    @Test func englishBesideSerbianKeepsItsOwnRules() {
+        func finished(_ text: String, style: WritingStyle = .formal, snippets: [Snippet] = []) -> String {
+            DictatedTranscript.finished(
+                text, style: style, language: "en", repairSpeech: true, spokenPunctuation: true,
+                numbersAsDigits: false, spokenEmoji: false, serbianLatin: true, snippets: snippets,
+                vocabulary: [], replacements: []
+            )
+        }
+        #expect(
+            finished("See you tomorrow comma thanks. Сутра је састанак.")
+                == "See you tomorrow, thanks. Sutra je sastanak."
+        )
+        #expect(
+            finished("Enter your PIN. Сутра је састанак.", snippets: [Snippet(trigger: "пин", expansion: "1234")])
+                == "Enter your PIN. Sutra je sastanak."
+        )
+        #expect(finished("Ја сам. Ja sam. Ја сам.", style: .raw) == "Ja sam. Ja sam. Ja sam.")
+    }
+
+    @Test func snippetsSavedInEitherAlphabetExpandWithDigitsOnOrOff() {
+        for trigger in ["мој потпис", "moj potpis"] {
+            for digits in [true, false] {
+                let result = DictatedTranscript.finished(
+                    "Ово је мој потпис.", style: .formal, language: "sr", repairSpeech: true,
+                    numbersAsDigits: digits, spokenEmoji: false, serbianLatin: true,
+                    snippets: [Snippet(trigger: trigger, expansion: "Ана")], vocabulary: [], replacements: []
+                )
+                #expect(result == "Ovo je Ана.")
+            }
+        }
+    }
+
     /// The user's own words are spelled the way they write, so they meet the converted text.
     @Test func customWordsInLatinLettersAreFound() {
         #expect(finished("Зовем се ђорђе.", on: true, vocabulary: ["Đorđe"]) == "Zovem se Đorđe.")

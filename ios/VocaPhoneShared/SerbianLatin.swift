@@ -15,50 +15,74 @@ enum SerbianLatin {
     /// languages. So "sr" settles it only while every letter is a Serbian one;
     /// otherwise a sentence is Serbian when it has a letter only Serbian uses,
     /// and none it does not. Macedonian shares those letters.
-    static func apply(_ text: String, language: String) -> String {
+    ///
+    /// Web addresses say nothing about the language and are never rewritten;
+    /// neither is anything in `kept`. `finish` gets each converted part.
+    static func apply(
+        _ text: String,
+        language: String,
+        kept: [Range<String.Index>] = [],
+        finish: (String) -> String = { $0 }
+    ) -> String {
         let code = language.lowercased().prefix { $0 != "-" }
         guard code != "mk" else { return text }
-        let scalars = text.unicodeScalars
-        if !scalars.contains(where: isForeign) {
-            return code == "sr" || scalars.contains(where: isOnlySerbian) ? latin(text) : text
+        let scalars = Array(text.unicodeScalars)
+        let places = Array(text.unicodeScalars.indices)
+        let addresses = webAddress?.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text) } ?? []
+        let inAddress = places.map { place in addresses.contains { $0.contains(place) } }
+        let fixed = places.indices.map { index in
+            inAddress[index] || kept.contains { $0.contains(places[index]) }
         }
-        return sentences(text).map { sentence in
-            let serbian = sentence.unicodeScalars.contains(where: isOnlySerbian)
-                && !sentence.unicodeScalars.contains(where: isForeign)
-            return serbian ? latin(sentence) : sentence
+        func letters(_ part: Range<Int>) -> [Unicode.Scalar] {
+            part.filter { !inAddress[$0] }.map { scalars[$0] }
+        }
+        let whole = !letters(scalars.indices).contains(where: isForeign)
+        let parts = whole ? [scalars.indices] : sentences(scalars, inAddress: inAddress)
+        return parts.map { part in
+            let letters = letters(part)
+            let serbian = letters.contains(where: isOnlySerbian)
+                || (whole && code == "sr" && letters.contains(where: isSerbian))
+            guard serbian, !letters.contains(where: isForeign) else {
+                var view = String.UnicodeScalarView()
+                view.append(contentsOf: scalars[part])
+                return String(view)
+            }
+            return finish(convert(scalars, part, fixed: fixed))
         }.joined()
     }
 
-    /// Every Serbian Cyrillic letter in `text` as its Latin one, except in a web address.
-    static func latin(_ text: String) -> String {
-        let string = text as NSString
-        var output = ""
-        var cursor = 0
-        for match in webAddress?.matches(in: text, range: NSRange(location: 0, length: string.length)) ?? [] {
-            output += convert(string.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
-            output += string.substring(with: match.range)
-            cursor = match.range.location + match.range.length
+    /// Each sentence with the marks and quotes that close it; together they are all of the text.
+    private static func sentences(_ text: [Unicode.Scalar], inAddress: [Bool]) -> [Range<Int>] {
+        var parts: [Range<Int>] = []
+        var start = 0
+        var index = 0
+        while index < text.count {
+            var end = index + 1
+            var closes = text[index] == "\n"
+            if sentenceEnds.contains(text[index]) {
+                while end < text.count, sentenceEnds.contains(text[end]) || closers.contains(text[end]) { end += 1 }
+                closes = end == text.count || text[end].properties.isWhitespace
+            }
+            if inAddress[index] {
+                end = index + 1
+                closes = false
+            }
+            if closes {
+                parts.append(start..<end)
+                start = end
+            }
+            index = end
         }
-        return output + convert(string.substring(from: cursor))
+        if start < text.count { parts.append(start..<text.count) }
+        return parts
     }
 
-    /// Each sentence with the mark that ends it, so that joined they are the text again.
-    private static func sentences(_ text: String) -> [String] {
-        let scalars = Array(text.unicodeScalars)
-        var parts = [String.UnicodeScalarView()]
-        for (index, letter) in scalars.enumerated() {
-            parts[parts.count - 1].append(letter)
-            let closes = index + 1 == scalars.count || scalars[index + 1].properties.isWhitespace
-            if letter == "\n" || (sentenceEnds.contains(letter) && closes) { parts.append(.init()) }
-        }
-        return parts.map { String($0) }
-    }
-
-    private static func convert(_ string: String) -> String {
-        let text = Array(string.unicodeScalars)
+    private static func convert(_ text: [Unicode.Scalar], _ part: Range<Int>, fixed: [Bool]) -> String {
         var output = String.UnicodeScalarView()
-        for (index, letter) in text.enumerated() {
-            guard let latin = letters[lowercased(letter)] else {
+        for index in part {
+            let letter = text[index]
+            guard !fixed[index], let latin = letters[lowercased(letter)] else {
                 output.append(letter)
                 continue
             }
@@ -86,20 +110,26 @@ enum SerbianLatin {
         letter.properties.lowercaseMapping.unicodeScalars.first ?? letter
     }
 
+    private static func isSerbian(_ letter: Unicode.Scalar) -> Bool {
+        letters[lowercased(letter)] != nil
+    }
+
     private static func isOnlySerbian(_ letter: Unicode.Scalar) -> Bool {
         onlySerbian.contains(lowercased(letter))
     }
 
     private static func isForeign(_ letter: Unicode.Scalar) -> Bool {
-        (0x0400...0x04FF).contains(letter.value) && letters[lowercased(letter)] == nil
+        (0x0400...0x04FF).contains(letter.value) && !isSerbian(letter)
     }
 
     private static let onlySerbian: Set<Unicode.Scalar> = ["ј", "љ", "њ", "ђ", "ћ", "џ"]
-
     private static let sentenceEnds: Set<Unicode.Scalar> = [".", "!", "?", "…"]
+    private static let closers: Set<Unicode.Scalar> = ["\"", "'", "”", "“", "’", "»", ")", "]"]
 
-    /// As ``TraditionalChinese`` reads one: its path in other letters names another page.
-    private static let webAddress = try? NSRegularExpression(pattern: "(?i:https?)://\\S+")
+    /// Without the mark after it, which may end the sentence.
+    private static let webAddress = try? NSRegularExpression(
+        pattern: "(?i:https?)://\\S*[^\\s.,;:!?…\"'”“’»)\\]]"
+    )
 
     private static let letters: [Unicode.Scalar: String] = [
         "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ђ": "đ",

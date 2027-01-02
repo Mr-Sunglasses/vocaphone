@@ -18,9 +18,7 @@ import Foundation
 ///    that reads words, so repair, custom vocabulary and snippets all see the
 ///    characters the user writes — a custom 軟體 is never compared with the
 ///    model's 软件. Every route and every style, `raw` included: it is a
-///    choice of writing system, not an edit. Serbian in Latin letters
-///    (``SerbianLatin``), when that is on, is the same kind of choice and
-///    happens here too.
+///    choice of writing system, not an edit.
 /// 3. Repair — the one stage allowed to change the words, and only when the
 ///    user has left Clean up speech on. It runs before styling because it is
 ///    what puts the sentence boundaries *there*: styling capitalizes and
@@ -86,7 +84,13 @@ import Foundation
 ///    nine stay words unless a unit, a numbering word or a large partner makes
 ///    them a figure, and in English text a lone figure the engine wrote for
 ///    one of them becomes the word (`NumberWriting`); never for `raw`.
-/// 9. Snippet expansion, last of all. A trigger's expansion is literal text
+/// 9. Serbian in Latin letters (``SerbianLatin``), when that is on. Every route
+///    and style, `raw` included. Last before the snippets expand, because
+///    every stage above tells languages apart by their letters: Serbian "i"
+///    ("and") would pass for the English pronoun. What the user saved in
+///    Cyrillic has matched by now; what they saved in Latin letters is looked
+///    for again in the converted part only.
+/// 10. Snippet expansion, last of all. A trigger's expansion is literal text
 ///    the user wrote themselves — an email address, a signature — and must
 ///    not be run back through capitalization or digit conversion. Trigger
 ///    matching is case-insensitive, so it still fires however styling left
@@ -123,44 +127,6 @@ enum DictatedTranscript {
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
             script: chineseScript, language: language
         )
-        let latin = serbianLatin ? SerbianLatin.apply(cleaned, language: language) : cleaned
-        if latin != cleaned {
-            // What was converted is Serbian, whatever the model called it: in
-            // Latin letters "To je to i to" would pass for English below. Words
-            // the user saved in Cyrillic match it in Latin letters too.
-            return finished(
-                latin,
-                style: style,
-                language: "sr",
-                styledUpstream: styledUpstream,
-                repairSpeech: repairSpeech,
-                spokenPunctuation: spokenPunctuation,
-                spokenLists: spokenLists,
-                numbersAsDigits: numbersAsDigits,
-                smallNumbersAsWords: smallNumbersAsWords,
-                spokenEmoji: spokenEmoji,
-                snippets: snippets + snippets.compactMap { snippet in
-                    let trigger = SerbianLatin.latin(snippet.trigger)
-                    return trigger == snippet.trigger
-                        ? nil : Snippet(id: snippet.id, trigger: trigger, expansion: snippet.expansion)
-                },
-                snippetExpander: snippetExpander,
-                vocabulary: vocabulary + vocabulary.map(SerbianLatin.latin).filter { !vocabulary.contains($0) },
-                replacements: replacements + replacements.compactMap { replacement in
-                    let heard = SerbianLatin.latin(replacement.heard)
-                    return heard == replacement.heard
-                        ? nil : WordReplacement(id: replacement.id, heard: heard, written: replacement.written)
-                },
-                lowConfidenceWords: lowConfidenceWords,
-                isDictionaryWord: isDictionaryWord,
-                grammar: grammar,
-                learnedWords: learnedWords,
-                contextTerms: contextTerms,
-                pauseStopRepair: pauseStopRepair,
-                hinglish: hinglish,
-                tagger: tagger
-            )
-        }
         // Before styling, so the style applies to the Latin words. Hindi in
         // Latin letters then takes Latin punctuation (``SentencePunctuation``).
         if hinglish, HinglishRomanizer.applies(to: language) {
@@ -296,7 +262,29 @@ enum DictatedTranscript {
         // Last before the snippets expand, so no stage reads "1." as a
         // sentence or a figure, and a snippet's own lines are not items.
         let listed = layout.map { SpokenLists.mark(digited, layout: $0, keepingStops: namedStops) } ?? digited
-        return snippetExpander.expand(in: listed, using: snippets)
+        guard serbianLatin else { return snippetExpander.expand(in: listed, using: snippets) }
+        let latin = SerbianLatin.apply(
+            listed, language: language, kept: SnippetExpander.triggerRanges(in: listed, using: snippets)
+        ) { part in
+            guard style != .raw else { return part }
+            let spelled = spell(
+                part,
+                language: "sr",
+                snippets: snippets,
+                vocabulary: vocabulary,
+                replacements: replacements,
+                lowConfidenceWords: lowConfidenceWords,
+                isDictionaryWord: isDictionaryWord
+            )
+            return ContextTerms.correct(
+                spelled,
+                terms: contextTerms,
+                vocabulary: vocabulary + WordReplacements.hintTargets(replacements),
+                isDictionaryWord: isDictionaryWord,
+                protectedRanges: SnippetExpander.triggerRanges(in: spelled, using: snippets)
+            )
+        }
+        return snippetExpander.expand(in: latin, using: snippets)
     }
 
     /// Step 8, with every snippet trigger masked while the numbers are

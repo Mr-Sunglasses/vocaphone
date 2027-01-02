@@ -20,8 +20,7 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    that reads words, so repair, custom vocabulary and snippets all see the
  *    characters the user writes — a custom 軟體 is never compared with the
  *    model's 软件. Every route and every style, `RAW` included: it is a choice
- *    of writing system, not an edit. Serbian in Latin letters ([SerbianLatin]),
- *    when that is on, is the same kind of choice and happens here too.
+ *    of writing system, not an edit.
  * 3. Repair — the one stage allowed to change the words, and only when the user
  *    has left Clean up speech on. First, spoken self-corrections of the same
  *    kind ("Tuesday, um, no, Wednesday" → "Wednesday"; [SpokenCorrections]),
@@ -85,6 +84,12 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    partner makes them a figure, and in English text a lone figure the engine
  *    wrote for one of them becomes the word ([NumberWriting]); never for `RAW`. Matching snippets are protected so a number-word trigger
  *    still expands literally after digit conversion finishes.
+ * 9. Serbian in Latin letters ([SerbianLatin]), when that is on. Every route
+ *    and style, `RAW` included. Last before the snippets expand, because
+ *    every stage above tells languages apart by their letters: Serbian "i"
+ *    ("and") would pass for the English pronoun. What the user saved in
+ *    Cyrillic has matched by now; what they saved in Latin letters is looked
+ *    for again in the converted part only.
  */
 object DictatedTranscript {
     fun finished(
@@ -116,35 +121,6 @@ object DictatedTranscript {
             chineseScript,
             language,
         )
-        val latin = if (serbianLatin) SerbianLatin.apply(cleaned, language) else cleaned
-        if (latin != cleaned) {
-            // What was converted is Serbian, whatever the model called it: in
-            // Latin letters "To je to i to" would pass for English below. Words
-            // the user saved in Cyrillic match it in Latin letters too.
-            return finished(
-                latin,
-                style = style,
-                language = "sr",
-                styledUpstream = styledUpstream,
-                repairSpeech = repairSpeech,
-                spokenPunctuation = spokenPunctuation,
-                spokenLists = spokenLists,
-                numbersAsDigits = numbersAsDigits,
-                smallNumbersAsWords = smallNumbersAsWords,
-                spokenEmoji = spokenEmoji,
-                snippets = (snippets + snippets.map { it.copy(trigger = SerbianLatin.letters(it.trigger)) })
-                    .distinct(),
-                vocabulary = (vocabulary + vocabulary.map(SerbianLatin::letters)).distinct(),
-                replacements = (replacements + replacements.map { it.copy(heard = SerbianLatin.letters(it.heard)) })
-                    .distinct(),
-                lowConfidenceWords = lowConfidenceWords,
-                isDictionaryWord = isDictionaryWord,
-                grammar = grammar,
-                contextTerms = contextTerms,
-                pauseStopRepair = pauseStopRepair,
-                posTagger = posTagger,
-            )
-        }
         val pauseStops = if (pauseStopRepair) {
             // Repair runs once per dictated line; the tagger still loads once.
             val tagger = lazy(LazyThreadSafetyMode.NONE) { posTagger() }
@@ -255,25 +231,44 @@ object DictatedTranscript {
         // sentence or a figure, and a snippet's own lines are not items.
         fun listed(text: String): String =
             if (layout == null) text else SpokenLists.mark(text, layout, keepingStops = namedStops)
-        if (!numbersAsDigits) return SnippetExpander.expand(listed(emojified), snippets)
+        fun inLatin(text: String): String = SerbianLatin.apply(
+            text,
+            language,
+            kept = SnippetExpander.triggerRanges(text, snippets),
+        ) { part ->
+            if (style == WritingStyle.RAW) return@apply part
+            val respelled =
+                spell(part, "sr", snippets, vocabulary, replacements, lowConfidenceWords, isDictionaryWord)
+            ContextTerms.correct(
+                respelled,
+                contextTerms,
+                vocabulary + WordReplacements.hintTargets(replacements),
+                isDictionaryWord,
+                SnippetExpander.triggerRanges(respelled, snippets),
+            )
+        }
+        if (!numbersAsDigits) {
+            val text = listed(emojified)
+            return SnippetExpander.expand(if (serbianLatin) inLatin(text) else text, snippets)
+        }
 
         val protected = SnippetExpander.protect(emojified, snippets)
         val digited = SpokenNumbers.digitsIn(protected.text, smallNumbersAsWords)
         val newspaper = smallNumbersAsWords && style != WritingStyle.RAW &&
             TranscriptRepair.isEnglish(digited, language, isDictionaryWord)
-        return protected.restore(
-            listed(
-                if (newspaper) {
-                    // Read before styling: which words after a figure were lowercase.
-                    val lowercase = NumberWriting.lowercaseAfterFigures(cleaned)
-                    NumberWriting.wordsForFigures(digited, style != WritingStyle.VERY_CASUAL) { word ->
-                        word in lowercase && vocabulary.none { it.equals(word, ignoreCase = true) }
-                    }
-                } else {
-                    digited
-                },
-            ),
+        val text = listed(
+            if (newspaper) {
+                // Read before styling: which words after a figure were lowercase.
+                val lowercase = NumberWriting.lowercaseAfterFigures(cleaned)
+                NumberWriting.wordsForFigures(digited, style != WritingStyle.VERY_CASUAL) { word ->
+                    word in lowercase && vocabulary.none { it.equals(word, ignoreCase = true) }
+                }
+            } else {
+                digited
+            },
         )
+        // The triggers found before the digits are masked; any saved in Latin letters are not.
+        return protected.restore(if (serbianLatin) SnippetExpander.expand(inLatin(text), snippets) else text)
     }
 
     /** Step 6: the user's replacements, then their custom words. */
