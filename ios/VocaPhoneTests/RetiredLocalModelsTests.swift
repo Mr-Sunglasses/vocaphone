@@ -380,18 +380,35 @@ struct RetiredLocalModelsTests {
         #expect(kept("tinyasr-es", "auto", ["en-US", "es-MX"]) == nil)
         // A language already chosen stays.
         #expect(kept("tinyasr-es", "es", ["en-US"]) == nil)
+        // One chosen for an earlier model, which this one never listened to, goes.
+        #expect(kept("tinyasr-es", "en", ["en-US"]) == "es")
+        #expect(kept("tinyasr-es", "en", ["en-US", "es-MX"]) == "auto")
         // Every other retired model had no language of its own to keep.
         #expect(kept("openai_whisper-medium", "auto", ["en-US"]) == nil)
 
         let suite = "RetiredLocalModelsTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set("tinyasr-es", forKey: LocalTranscriptionPreferences.modelKey)
-        RetiredLocalModels.migrateStoredSelection(deviceMemoryGB: 4, spoken: ["en-US"], defaults: defaults)
-        #expect(
-            defaults.string(forKey: LocalTranscriptionPreferences.modelKey) == "tinyasr-en-es-it-pt"
-        )
-        #expect(defaults.string(forKey: KeyboardPreferences.transcriptionLanguageKey) == "es")
+        // Only while the iPhone's own models are in use: the gateway and
+        // Apple's recognition read the same language setting.
+        let routes: [(onThisIPhone: Bool, apple: Bool, language: String?)] = [
+            (false, false, nil), (true, true, nil), (true, false, "es"),
+        ]
+        for (onThisIPhone, apple, language) in routes {
+            defaults.set("tinyasr-es", forKey: LocalTranscriptionPreferences.modelKey)
+            defaults.set(onThisIPhone, forKey: LocalTranscriptionPreferences.enabledKey)
+            defaults.set(apple, forKey: AppleSpeechRoute.selectedKey)
+            RetiredLocalModels.migrateStoredSelection(
+                deviceMemoryGB: 4, spoken: ["en-US"], defaults: defaults
+            )
+            #expect(
+                defaults.string(forKey: LocalTranscriptionPreferences.modelKey) == "tinyasr-en-es-it-pt"
+            )
+            guard !apple || AppleSpeechRoute.isSupported else { continue }
+            #expect(
+                defaults.string(forKey: KeyboardPreferences.transcriptionLanguageKey) == language
+            )
+        }
     }
 
     @Test func favouritesFollowTheirModels() {

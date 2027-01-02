@@ -322,6 +322,9 @@ class RetiredModelsTest {
         assertNull(RetiredModels.languageToKeep("tinyasr-es", "auto", listOf("en-US", "es-MX")))
         // A language already chosen stays.
         assertNull(RetiredModels.languageToKeep("tinyasr-es", "es", listOf("en-US")))
+        // One chosen for an earlier model, which this one never listened to, goes.
+        assertEquals("es", RetiredModels.languageToKeep("tinyasr-es", "en", listOf("en-US")))
+        assertEquals("auto", RetiredModels.languageToKeep("tinyasr-es", "en", listOf("en-US", "es-MX")))
         // Every other retired model had no language of its own to keep.
         assertNull(RetiredModels.languageToKeep("medium-q5_0", "auto", listOf("en-US")))
     }

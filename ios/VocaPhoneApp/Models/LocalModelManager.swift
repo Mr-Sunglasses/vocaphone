@@ -443,7 +443,7 @@ final class LocalModelManager {
     func refresh() {
         RetiredLocalModels.migrateStoredSelection(
             languages: RetiredLocalModels.languagesForMigration(),
-            spoken: Locale.preferredLanguages + KeyboardPreferences.enabledTypingLayouts.map(\.id)
+            spoken: KeyboardInputLanguages.spoken
         )
         let favourites = FavouriteLanguages.stored
         let migrated = RetiredLocalModels.migrateFavourites(favourites)
@@ -1914,6 +1914,9 @@ final class LocalModelManager {
             )
         }
 
+        // Hashing and unpacking run detached and finish whatever happens to this
+        // task, so the last file says nothing about a cancel that came during it.
+        try Task.checkCancellation()
         // Every file was hashed as it landed, so all that is left is confirming
         // the set is complete and recording the marker the cheap launch path
         // reads. The whole-directory digest pass that used to run here hashed

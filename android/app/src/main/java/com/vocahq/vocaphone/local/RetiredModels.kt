@@ -122,12 +122,18 @@ object RetiredModels {
      * on Automatic, on a phone that never mentions Spanish. Its replacement
      * chooses among the languages it knows the user speaks ([spoken]), so for
      * that user the choice they made by picking the model has to be written down.
+     *
+     * It had no use for a setting either: English chosen for an earlier model
+     * stayed stored while TinyASR Spanish wrote Spanish. The replacement would
+     * obey it, so a [selected] language the old model never heard goes too.
      */
-    fun languageToKeep(retired: String, selected: String, spoken: Collection<String>): String? =
-        TINY_ASR_LANGUAGES[retired]?.takeIf { language ->
-            selected == TranscriptionLanguage.AUTOMATIC.wireValue &&
-                language !in spoken.mapNotNull(::catalogLanguageCode)
-        }
+    fun languageToKeep(retired: String, selected: String, spoken: Collection<String>): String? {
+        val heard = TINY_ASR_LANGUAGES[retired] ?: return null
+        if (selected == heard) return null
+        val automatic = TranscriptionLanguage.AUTOMATIC.wireValue
+        val kept = if (heard in spoken.mapNotNull(::catalogLanguageCode)) automatic else heard
+        return kept.takeIf { it != selected }
+    }
 
     /** [favourites] with every retired model replaced by what its language now uses here. */
     fun migrateFavourites(

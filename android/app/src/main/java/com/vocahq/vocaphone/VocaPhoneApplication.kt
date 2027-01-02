@@ -304,11 +304,17 @@ class AppContainer(context: Context) {
             replace = { replacement ->
                 settings.replaceRetiredLocalModel(
                     replacement,
-                    language = RetiredModels.languageToKeep(
-                        retired = snapshot.localModelId,
-                        selected = snapshot.language.wireValue,
-                        spoken = KeyboardInputLanguages.spoken(appContext, snapshot),
-                    ),
+                    // The gateway reads the same setting: a model that is only
+                    // kept for later must not change what it is asked for.
+                    language = if (snapshot.localTranscriptionEnabled) {
+                        RetiredModels.languageToKeep(
+                            retired = snapshot.localModelId,
+                            selected = snapshot.language.wireValue,
+                            spoken = KeyboardInputLanguages.spoken(appContext, snapshot),
+                        )
+                    } else {
+                        null
+                    },
                 )
             },
             // No fitting replacement: turn the switch off with the selection.

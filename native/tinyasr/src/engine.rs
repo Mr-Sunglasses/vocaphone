@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use tinyasr::{Models, Transcription, lid};
 
-use crate::plan::{self, Heard, Part};
+use crate::plan::{self, Heard, Part, Stretch};
 
 /// Beam width of the decode: TinyASR's own default, the one its accuracy (and
 /// ours, in docs/local-model-review.md) was measured at.
@@ -25,6 +25,36 @@ pub struct Decoded {
     pub language: String,
     /// Every language heard, in order, for diagnostics and tests.
     pub languages: Vec<String>,
+}
+
+impl From<Vec<(&str, String)>> for Decoded {
+    /// From each part's language and text, in order.
+    fn from(parts: Vec<(&str, String)>) -> Decoded {
+        let letters = |language: &str| -> usize {
+            parts
+                .iter()
+                .filter(|(other, _)| *other == language)
+                .map(|(_, text)| text.chars().count())
+                .sum()
+        };
+        // Of two languages with as much text, the first spoken.
+        let most = parts
+            .iter()
+            .rev()
+            .max_by_key(|(language, _)| letters(language));
+        Decoded {
+            language: most.map_or(String::new(), |(language, _)| language.to_string()),
+            languages: parts
+                .iter()
+                .map(|(language, _)| language.to_string())
+                .collect(),
+            text: parts
+                .iter()
+                .map(|(_, text)| text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
+    }
 }
 
 pub struct Engine {
@@ -84,25 +114,26 @@ impl Engine {
         let candidates = candidates(&codes, languages);
         let parts = self.parts(audio, &candidates);
 
-        let mut decoded = Decoded::default();
-        let mut longest = 0;
-        for part in parts {
+        let mut spoken: Vec<(&str, String)> = Vec::new();
+        for part in &parts {
             let candidate = &candidates[part.language];
-            let text = self.recognize(&audio[part.start..part.end], &candidate.code)?;
-            if text.is_empty() {
-                continue;
+            let audio = &audio[part.start..part.end];
+            let mut said = (candidate.asked, self.recognize(audio, &candidate.code)?);
+            // Speech with no words in it is most likely in another of the
+            // languages around it. Nobody else would notice: the rest of the
+            // transcript has text, so the app sees nothing missing.
+            for other in parts.iter().filter(|other| other.language != part.language) {
+                if !said.1.is_empty() {
+                    break;
+                }
+                let candidate = &candidates[other.language];
+                said = (candidate.asked, self.recognize(audio, &candidate.code)?);
             }
-            if part.end - part.start > longest {
-                longest = part.end - part.start;
-                decoded.language = candidate.asked.to_string();
+            if !said.1.is_empty() {
+                spoken.push(said);
             }
-            decoded.languages.push(candidate.asked.to_string());
-            if !decoded.text.is_empty() {
-                decoded.text.push(' ');
-            }
-            decoded.text.push_str(&text);
         }
-        Ok(decoded)
+        Ok(Decoded::from(spoken))
     }
 
     fn parts(&self, audio: &[f32], candidates: &[Candidate]) -> Vec<Part> {
@@ -132,10 +163,11 @@ impl Engine {
             .as_ref()
             .and_then(|code| codes.iter().position(|known| known == code));
         let mut sure = None;
-        let parts = plan::parts(audio.len(), &speech, before, |start, end| {
-            let (code, probability) = detector.detect(&audio[start..end], &codes)?;
+        let parts = plan::parts(audio.len(), &speech, before, |stretch: &Stretch| {
+            let (code, probability) =
+                detector.detect(&audio[stretch.start..stretch.end], &codes)?;
             let language = codes.iter().position(|known| *known == code)?;
-            if probability >= plan::sure_enough(end - start) {
+            if probability >= plan::sure_enough(stretch.speech) {
                 sure = Some(language);
             }
             Some(Heard {
@@ -214,6 +246,22 @@ mod tests {
             .iter()
             .map(|(asked, code)| (asked.to_string(), code.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn names_the_language_most_of_the_text_is_in() {
+        let decoded = Decoded::from(vec![
+            ("es", "Hola, buenos días.".to_string()),
+            ("en", "Good morning everyone.".to_string()),
+            ("es", "Empezamos ahora.".to_string()),
+        ]);
+        assert_eq!(decoded.language, "es");
+        assert_eq!(decoded.languages, ["es", "en", "es"]);
+        assert_eq!(
+            decoded.text,
+            "Hola, buenos días. Good morning everyone. Empezamos ahora."
+        );
+        assert_eq!(Decoded::from(vec![]), Decoded::default());
     }
 
     #[test]
