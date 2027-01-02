@@ -37,6 +37,8 @@ class InventoryTests(unittest.TestCase):
         theirs, both = complete(bom, apk, native, 'a' * 40)['components']
         self.assertEqual(theirs['licenses'], [{'license': {'id': 'MIT'}}])
         self.assertEqual(both['licenses'], [{'expression': 'AGPL-3.0-only AND Apache-2.0'}])
+        self.assertEqual(len(theirs['externalReferences']), 1)
+        self.assertRegex(both['externalReferences'][1]['url'], r'/tinyasr/tree/[0-9a-f]{40}$')
 
 
 if __name__ == '__main__':

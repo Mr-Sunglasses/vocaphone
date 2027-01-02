@@ -35,7 +35,9 @@ def complete(bom, apk, native, whisper_revision):
                 component.update(
                     version=provenance["version"],
                     licenses=[{"expression": license} if " AND " in license else {"license": {"id": license}}],
-                    externalReferences=[{"type": "vcs", "url": provenance["source"]}],
+                    # The second is a library compiled into ours, at its exact commit.
+                    externalReferences=[{"type": "vcs", "url": provenance[key]}
+                                        for key in ("source", "bundles") if key in provenance],
                     properties=[{"name": "vocaphone:native-project", "value": provenance["name"]}],
                 )
             else:
