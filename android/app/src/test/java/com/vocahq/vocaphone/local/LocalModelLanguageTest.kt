@@ -31,9 +31,10 @@ class LocalModelLanguageTest {
             listOf("pt", "en"),
             tinyAsr.candidateLanguages("auto", listOf("pt-BR", "de-DE", "en-US", "pt", "emoji")),
         )
-        // None of them: every language of the model, which an empty list means.
-        assertEquals(emptyList<String>(), tinyAsr.candidateLanguages("auto", listOf("de-DE")))
-        assertEquals(emptyList<String>(), tinyAsr.candidateLanguages("", emptyList()))
+        // None of them: every language the picker lists, and no other in the file.
+        val all = listOf("en", "es", "it", "pt")
+        assertEquals(all, tinyAsr.candidateLanguages("auto", listOf("de-DE")))
+        assertEquals(all, tinyAsr.candidateLanguages("", emptyList()))
     }
 
     @Test

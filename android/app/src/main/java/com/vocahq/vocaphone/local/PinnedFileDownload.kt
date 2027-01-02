@@ -3,6 +3,7 @@ package com.vocahq.vocaphone.local
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.GZIPInputStream
@@ -127,7 +128,16 @@ internal suspend fun unpackGzip(packed: File, destination: File, expectedBytes: 
                     if (written > expectedBytes) {
                         throw ModelDownloadSizeException(destination.name, written, expectedBytes)
                     }
-                    output.write(buffer, 0, count)
+                    // Writing fails for want of room. As an IOException it would
+                    // be reported as a dropped connection.
+                    try {
+                        output.write(buffer, 0, count)
+                    } catch (error: IOException) {
+                        throw LocalModelStorageException(
+                            "There is not enough free space to unpack the download. " +
+                                "Free up some space and try again.",
+                        ).apply { initCause(error) }
+                    }
                 }
                 if (written != expectedBytes) {
                     throw ModelDownloadSizeException(destination.name, written, expectedBytes)

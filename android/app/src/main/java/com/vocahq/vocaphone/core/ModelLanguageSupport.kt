@@ -142,7 +142,7 @@ object ModelLanguageSupport {
             "${names.dropLast(1).joinToString()} and ${names.last()}, and can change after a pause"
         }
         val more = if (names.size < covered) {
-            " To add another, turn on a keyboard for it, or pick it here."
+            " To add another, turn on a keyboard for it. Picking one here listens for that one only."
         } else {
             ""
         }

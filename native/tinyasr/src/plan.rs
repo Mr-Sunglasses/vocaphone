@@ -58,8 +58,10 @@ impl Heard {
 pub struct Stretch {
     pub start: usize,
     pub end: usize,
-    /// How many of them are speech. The detector hears nothing else, so it is
-    /// this that says how far to trust it, not how long the stretch lasts.
+    /// How many of them are speech, with the 200 ms the detector pads each run
+    /// by on both sides. It hears nothing else, so it is this that says how far
+    /// to trust it, not how long the stretch lasts. `SHORTEST` and `sure_enough`
+    /// were measured against this padded length.
     pub speech: usize,
 }
 

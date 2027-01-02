@@ -138,7 +138,7 @@ enum ModelLanguageSupport {
             ? "\(last) only"
             : "\(names.dropLast().joined(separator: ", ")) and \(last), and can change after a pause"
         let more = names.count < covered
-            ? " To add another, turn on a keyboard for it, or pick it here."
+            ? " To add another, turn on a keyboard for it. Picking one here listens for that one only."
             : ""
         return "Automatic listens for \(listed).\(more)"
     }

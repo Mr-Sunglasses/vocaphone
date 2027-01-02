@@ -2,6 +2,7 @@ package com.vocahq.vocaphone.local
 
 import java.io.File
 import java.security.MessageDigest
+import java.nio.file.Files
 import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -9,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class LocalModelIntegrityTest {
@@ -212,6 +214,24 @@ class LocalModelIntegrityTest {
                 assertTrue(failure.exceptionOrNull() is ModelDownloadSizeException)
                 assertEquals(listOf("weights.bin.gz"), root.list()?.toList())
             }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aFullPhoneIsNotReportedAsADroppedConnection() = runTest {
+        // Linux only: a device every write to fails for want of room.
+        assumeTrue(File("/dev/full").exists())
+        val root = directory()
+        try {
+            val packed = File(root, "weights.bin.gz")
+            GZIPOutputStream(packed.outputStream()).use { it.write(ByteArray(1_000)) }
+            Files.createSymbolicLink(File(root, "weights.bin.unpacking").toPath(), File("/dev/full").toPath())
+            val failure = runCatching { unpackGzip(packed, File(root, "weights.bin"), 1_000) }.exceptionOrNull()
+            assertTrue(failure is LocalModelStorageException)
+            assertTrue("free space" in downloadFailureMessage("TinyASR", requireNotNull(failure)))
+            assertEquals(listOf("weights.bin.gz"), root.list()?.toList())
         } finally {
             root.deleteRecursively()
         }

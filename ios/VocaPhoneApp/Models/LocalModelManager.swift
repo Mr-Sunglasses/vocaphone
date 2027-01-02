@@ -1960,6 +1960,10 @@ final class LocalModelManager {
             progressTracker: progressTracker,
             modelID: modelIdentifier
         )
+        // An archive is never installed, so nothing else would clear one away.
+        defer {
+            if file.unpacked != nil { try? FileManager.default.removeItem(at: temporaryFile) }
+        }
         try await Self.verify(
             file: temporaryFile, against: file, modelIdentifier: modelIdentifier
         )
@@ -1972,7 +1976,6 @@ final class LocalModelManager {
                 temporaryFile, to: destination, as: file, modelIdentifier: modelIdentifier
             )
         }.value
-        try? FileManager.default.removeItem(at: temporaryFile)
     }
 
     /// Digest work is CPU-bound file I/O over hundreds of megabytes. On the main

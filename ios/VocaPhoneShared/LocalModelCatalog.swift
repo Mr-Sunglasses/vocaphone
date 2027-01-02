@@ -138,29 +138,28 @@ extension LocalModelDescriptor {
     /// (the phone's languages and keyboards, and the user's favourites, in that
     /// order) the model has: a language is never a candidate only because the
     /// model knows it, which would let a Spanish word turn an English sentence
-    /// Portuguese. Empty when it has none of them, which allows all of the
-    /// model's. Mirrors `candidateLanguages` in `TinyAsrEngine.kt`.
+    /// Portuguese. When it has none of them, every language the picker lists for
+    /// it: its file may hold more. Mirrors `candidateLanguages` in `TinyAsrEngine.kt`.
     func candidateLanguages(requested: String, spoken: [String]) -> [String] {
         guard sherpaFamily?.choosesAmongLanguages == true else { return [] }
         if let chosen = LocalModelCatalog.normalizedLanguageCode(requested), covers(chosen) {
             return [chosen]
         }
-        return spoken.compactMap(LocalModelCatalog.normalizedLanguageCode)
+        let heard: [String] = spoken.compactMap(LocalModelCatalog.normalizedLanguageCode)
             .filter(covers)
             .reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+        return heard.isEmpty ? languageCodes.sorted() : heard
     }
 
     /// What Automatic listens for, as the language picker names it:
-    /// `candidateLanguages`, or all of the model's when the user speaks none of
-    /// them. Empty for a model that is not told its languages, and for one with
-    /// nothing to choose between.
+    /// `candidateLanguages`. Empty for a model that is not told its languages, and
+    /// for one with nothing to choose between.
     func automaticLanguages(spoken: [String]) -> [String] {
         guard sherpaFamily?.choosesAmongLanguages == true, languageCodes.count > 1 else { return [] }
-        let heard = candidateLanguages(
+        return candidateLanguages(
             requested: TranscriptionLanguage.automatic.rawValue, spoken: spoken
         )
-        return (heard.isEmpty ? languageCodes.sorted() : heard)
-            .compactMap { TranscriptionLanguage(rawValue: $0)?.displayName }
+        .compactMap { TranscriptionLanguage(rawValue: $0)?.displayName }
     }
 }
 

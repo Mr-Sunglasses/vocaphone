@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.inputmethod.InputMethodManager
 import com.vocahq.vocaphone.ime.KeyboardLanguages
 import com.vocahq.vocaphone.local.DeviceProfile
+import com.vocahq.vocaphone.local.RetiredModels
 import com.vocahq.vocaphone.settings.VocaPhoneSettings
 
 /**
@@ -49,7 +50,8 @@ object KeyboardInputLanguages {
      * ones count, but only while that keyboard is in use: the `x` flavor has none.
      */
     fun spoken(context: Context, settings: VocaPhoneSettings): List<String> =
-        listOf(settings.retiredModelLanguage).filter { it.isNotEmpty() } +
+        listOf(settings.retiredModelLanguage)
+            .filter { it.isNotEmpty() && RetiredModels.isReplacementThatListens(settings.localModelId) } +
             DeviceProfile.phoneLanguages() + enabled(context) +
             layouts(context, settings) +
             settings.favouriteLanguages.map { it.language }

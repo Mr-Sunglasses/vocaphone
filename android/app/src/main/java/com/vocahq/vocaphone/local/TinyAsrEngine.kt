@@ -78,23 +78,23 @@ internal class TinyAsrEngine private constructor(private var handle: Long) {
  * An explicit choice is the only one. Automatic is whatever [spoken] -- the
  * phone's languages and keyboards, and the user's favourites, in that order --
  * the model has: a language is never a candidate only because the model knows
- * it, which would let a Spanish word turn an English sentence Portuguese. Empty
- * when it has none of them, which allows all of the model's.
+ * it, which would let a Spanish word turn an English sentence Portuguese. When it
+ * has none of them, every language the picker lists for it: its file may hold more.
  */
 internal fun LocalModelDescriptor.candidateLanguages(requested: String, spoken: List<String>): List<String> = when {
     sherpaFamily?.choosesAmongLanguages != true -> emptyList()
     requested.isNotBlank() && coversLanguage(requested) -> listOf(requested)
     else -> spoken.mapNotNull(::catalogLanguageCode).distinct().filter(::coversLanguage)
+        .ifEmpty { languageCodes.toList() }
 }
 
 /**
- * What Automatic listens for, as the language picker names it: [candidateLanguages],
- * or all of the model's when the user speaks none of them. Empty for a model
- * that is not told its languages, and for one with nothing to choose between.
+ * What Automatic listens for, as the language picker names it: [candidateLanguages].
+ * Empty for a model that is not told its languages, and for one with nothing to
+ * choose between.
  */
 internal fun LocalModelDescriptor.automaticLanguages(spoken: List<String>): List<String> {
     if (sherpaFamily?.choosesAmongLanguages != true || languageCodes.size < 2) return emptyList()
     return candidateLanguages(TranscriptionLanguage.AUTOMATIC.wireValue, spoken)
-        .ifEmpty { languageCodes.toList() }
         .map { TranscriptionLanguage.fromWire(it).displayName }
 }

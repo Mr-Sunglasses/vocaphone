@@ -425,9 +425,10 @@ struct LocalModelCatalogTests {
                 requested: "auto", spoken: ["pt-BR", "de-DE", "en-US", "pt", "emoji"]
             ) == ["pt", "en"]
         )
-        // None of them: every language of the model, which an empty list means.
-        #expect(model.candidateLanguages(requested: "auto", spoken: ["de-DE"]).isEmpty)
-        #expect(model.candidateLanguages(requested: "", spoken: []).isEmpty)
+        // None of them: every language the picker lists, and no other in the file.
+        let all = ["en", "es", "it", "pt"]
+        #expect(model.candidateLanguages(requested: "auto", spoken: ["de-DE"]) == all)
+        #expect(model.candidateLanguages(requested: "", spoken: []) == all)
         #expect(model.candidateLanguages(requested: "es", spoken: ["en", "pt"]) == ["es"])
         // One the model lacks is Automatic, as everywhere else.
         #expect(model.candidateLanguages(requested: "de", spoken: ["en", "pt"]) == ["en", "pt"])

@@ -125,7 +125,7 @@ enum RetiredLocalModels {
         // The four single-language TinyASR builds retire onto Telegram's own
         // file, which holds all four in about half of one's download and hears
         // which is spoken. Their accuracy is level (docs/local-model-review.md).
-        for id in tinyAsrLanguages.keys { table[id] = ["tinyasr-en-es-it-pt"] }
+        for id in tinyAsrLanguages.keys { table[id] = [listeningReplacement] }
 
         return table
     }()
@@ -143,6 +143,10 @@ enum RetiredLocalModels {
     /// the user speaks, so this is remembered as one of them. Not as the
     /// language setting: the gateway and Apple's recognition read that too.
     static func languageHeard(_ retired: String) -> String? { tinyAsrLanguages[retired] }
+
+    /// The model what `languageHeard` said is for. It says nothing of the order
+    /// someone speaks their languages in to a model they chose themselves.
+    static let listeningReplacement = "tinyasr-en-es-it-pt"
 
     /// Whether `retired` never listened to the `selected` language: English
     /// chosen for an earlier model stayed stored while TinyASR Spanish wrote

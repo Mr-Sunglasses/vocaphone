@@ -107,7 +107,7 @@ object RetiredModels {
         // The four single-language TinyASR builds retire onto Telegram's own
         // file, which holds all four in about half of one's download and hears
         // which is spoken. Their accuracy is level (docs/local-model-review.md).
-        TINY_ASR_LANGUAGES.keys.forEach { put(it, listOf("tinyasr-en-es-it-pt")) }
+        TINY_ASR_LANGUAGES.keys.forEach { put(it, listOf(LISTENING_REPLACEMENT)) }
     }
 
     /** What each single-language TinyASR build heard, whatever the language setting said. */
@@ -123,6 +123,14 @@ object RetiredModels {
      * setting: the gateway reads that too.
      */
     fun languageHeard(retired: String): String? = TINY_ASR_LANGUAGES[retired]
+
+    /**
+     * Whether what [languageHeard] said is for [model]. It says nothing of the
+     * order someone speaks their languages in to a model they chose themselves.
+     */
+    fun isReplacementThatListens(model: String): Boolean = model == LISTENING_REPLACEMENT
+
+    private const val LISTENING_REPLACEMENT = "tinyasr-en-es-it-pt"
 
     /**
      * Whether [retired] never listened to the [selected] language: English

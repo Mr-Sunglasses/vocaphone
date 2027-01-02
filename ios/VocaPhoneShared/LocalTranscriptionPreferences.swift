@@ -87,10 +87,12 @@ enum LocalTranscriptionPreferences {
 
     static let retiredModelLanguageKey = "localTranscriptionRetiredModelLanguage"
 
-    /// The language a retired single-language model wrote, or nil. It is one the
-    /// user speaks, whatever the iPhone says; see `KeyboardInputLanguages.spoken`.
+    /// The language a retired single-language model wrote, while the model that
+    /// took its place is in use, or nil. It is one the user speaks, whatever the
+    /// iPhone says; see `KeyboardInputLanguages.spoken`.
     static var retiredModelLanguage: String? {
-        defaults?.string(forKey: retiredModelLanguageKey)
+        guard modelIdentifier == RetiredLocalModels.listeningReplacement else { return nil }
+        return defaults?.string(forKey: retiredModelLanguageKey)
     }
 
     /// The selection is a replacement the migration chose, not the user.

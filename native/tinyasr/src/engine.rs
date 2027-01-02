@@ -118,33 +118,45 @@ impl Engine {
             .and_then(|code| candidates.iter().position(|known| known.code == *code));
         let (parts, sure) = self.parts(audio, &candidates, before);
         let mut last = None;
+        let several = parts.len() > 1;
 
         let mut spoken: Vec<(&str, String)> = Vec::new();
         for part in &parts {
             let candidate = &candidates[part.language];
             let audio = &audio[part.start..part.end];
             let mut said = (candidate.asked, self.recognize(audio, &candidate.code)?);
-            // Speech with no words in it is most likely in another of the
-            // languages around it. Nobody else would notice: the rest of the
-            // transcript has text, so the app sees nothing missing.
+            // Speech with no words in it is most likely in another language: one
+            // of those around it, or else any the user speaks. Nobody else would
+            // notice: the rest of the transcript has text, so the app sees
+            // nothing missing. It does when this is all there is.
             let mut language = part.language;
-            for other in parts.iter().filter(|other| other.language != part.language) {
-                if !said.1.is_empty() {
+            let around = parts.iter().map(|other| other.language);
+            let mut tried = vec![part.language];
+            for other in around.chain(0..candidates.len()) {
+                if !several || !said.1.is_empty() {
                     break;
                 }
-                let candidate = &candidates[other.language];
-                language = other.language;
+                if tried.contains(&other) {
+                    continue;
+                }
+                tried.push(other);
+                let candidate = &candidates[other];
+                language = other;
                 said = (candidate.asked, self.recognize(audio, &candidate.code)?);
             }
-            if !said.1.is_empty() {
-                last = Some(language);
+            // Without words, what the detector heard is all there is to go by.
+            last = if said.1.is_empty() {
+                Some((part.language, false))
+            } else {
                 spoken.push(said);
-            }
+                Some((language, true))
+            };
         }
         // The apps hand over a long dictation in windows, so this is also what
-        // the next one continues in. A mere guess is not worth remembering.
-        if let Some(last) = last
-            && (sure || before.is_some_and(|before| before != last))
+        // the next one continues in, and what a retry of an empty one starts in.
+        // A mere guess is not worth remembering.
+        if let Some((last, written)) = last
+            && (sure || written && before.is_some_and(|before| before != last))
         {
             *self.previous() = Some(candidates[last].code.clone());
         }
