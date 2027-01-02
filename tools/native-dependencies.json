@@ -18,9 +18,9 @@
     "license": "AGPL-3.0-only"
   },
   "libvocaphone_tinyasr.so": {
-    "name": "tinyasr",
-    "version": "82df8aaa266baacd80f54f80459028dd24e55b31",
-    "source": "https://github.com/dkaraush/tinyasr/tree/82df8aaa266baacd80f54f80459028dd24e55b31",
-    "license": "Apache-2.0"
+    "name": "vocaphone-tinyasr, with tinyasr 82df8aaa266baacd80f54f80459028dd24e55b31",
+    "version": "in-tree",
+    "source": "https://github.com/VocaHQ/vocaphone/tree/main/native/tinyasr",
+    "license": "AGPL-3.0-only AND Apache-2.0"
   }
 }

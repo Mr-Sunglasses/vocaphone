@@ -30,9 +30,11 @@ def complete(bom, apk, native, whisper_revision):
                 "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(archive.read(path)).hexdigest()}],
             }
             if provenance:
+                # Our own code and a library in one binary is an SPDX expression.
+                license = provenance["license"]
                 component.update(
                     version=provenance["version"],
-                    licenses=[{"license": {"id": provenance["license"]}}],
+                    licenses=[{"expression": license} if " AND " in license else {"license": {"id": license}}],
                     externalReferences=[{"type": "vcs", "url": provenance["source"]}],
                     properties=[{"name": "vocaphone:native-project", "value": provenance["name"]}],
                 )

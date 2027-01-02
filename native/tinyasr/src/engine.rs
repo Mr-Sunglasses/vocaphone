@@ -116,7 +116,7 @@ impl Engine {
             .previous()
             .as_ref()
             .and_then(|code| candidates.iter().position(|known| known.code == *code));
-        let (parts, sure) = self.parts(audio, &candidates, before);
+        let (parts, certain) = self.parts(audio, &candidates, before);
         let mut last = None;
         let several = parts.len() > 1;
 
@@ -156,7 +156,10 @@ impl Engine {
         // the next one continues in, and what a retry of an empty one starts in.
         // A mere guess is not worth remembering.
         if let Some((last, written)) = last
-            && (sure || written && before.is_some_and(|before| before != last))
+            && match written {
+                true => certain.of_any || before.is_some_and(|before| before != last),
+                false => certain.of_the_last,
+            }
         {
             *self.previous() = Some(candidates[last].code.clone());
         }
@@ -169,20 +172,20 @@ impl Engine {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// The parts to decode, and whether the detector was certain of any.
+    /// The parts to decode, and what the detector was certain of.
     fn parts(
         &self,
         audio: &[f32],
         candidates: &[Candidate],
         before: Option<usize>,
-    ) -> (Vec<Part>, bool) {
+    ) -> (Vec<Part>, Certain) {
         let whole = || {
             let part = Part {
                 start: 0,
                 end: audio.len(),
                 language: 0,
             };
-            (vec![part], false)
+            (vec![part], Certain::default())
         };
         let Some(detector) = self.detector.as_ref().filter(|_| candidates.len() > 1) else {
             return whole();
@@ -195,13 +198,14 @@ impl Engine {
             .iter()
             .map(|candidate| candidate.code.as_str())
             .collect();
-        let mut sure = false;
+        let mut certain = Certain::default();
         let parts = plan::parts(audio.len(), &speech, before, |stretch: &Stretch| {
             let heard = hear(detector, &audio[stretch.start..stretch.end], &codes)?;
-            sure |= heard.sure(stretch.speech).is_some();
+            certain.of_the_last = heard.sure(stretch.speech).is_some();
+            certain.of_any |= certain.of_the_last;
             Some(heard)
         });
-        (parts, sure)
+        (parts, certain)
     }
 
     fn recognize(&self, audio: &[f32], code: &str) -> Result<String, String> {
@@ -223,6 +227,13 @@ impl Engine {
         }
         Ok(composing_sara_am(text.trim()))
     }
+}
+
+/// Which stretches of a recording the detector was sure of by themselves.
+#[derive(Default)]
+struct Certain {
+    of_any: bool,
+    of_the_last: bool,
 }
 
 /// How likely each of `codes` is the language of `audio`. What the library's own
