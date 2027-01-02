@@ -163,7 +163,7 @@ data class ModelPlainLanguage(
             ),
             "tinyasr-bg-sr-hr-sl" to ModelPlainLanguage(
                 "Small Bulgarian, Serbian, Croatian, Slovenian",
-                "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download.",
+                "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic.",
                 accuracy = 4, speed = 4,
             ),
             "tinyasr-ro" to ModelPlainLanguage(
@@ -208,27 +208,27 @@ data class ModelPlainLanguage(
             ),
             "tinyasr-he" to ModelPlainLanguage(
                 "Small Hebrew",
-                "Made for Hebrew, in a very small download. Less accurate than the larger models.",
+                "Made for Hebrew, in a very small download. Expect more mistakes than in most other languages.",
                 accuracy = 2, speed = 4,
             ),
             "tinyasr-hi-mr-ur" to ModelPlainLanguage(
                 "Small Hindi, Marathi, Urdu",
-                "Made for Hindi, Marathi and Urdu, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+                "Made for Hindi, Marathi and Urdu, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
                 accuracy = 2, speed = 4,
             ),
             "tinyasr-bn" to ModelPlainLanguage(
                 "Small Bengali",
-                "Made for Bengali, in a very small download. Less accurate than the larger models.",
-                accuracy = 2, speed = 4,
+                "Made for Bengali, in a very small download.",
+                accuracy = 3, speed = 4,
             ),
             "tinyasr-gu-pa" to ModelPlainLanguage(
                 "Small Gujarati, Punjabi",
-                "Made for Gujarati and Punjabi, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+                "Made for Gujarati and Punjabi, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
                 accuracy = 2, speed = 4,
             ),
             "tinyasr-ta-te-kn-ml" to ModelPlainLanguage(
                 "Small Tamil, Telugu, Kannada, Malayalam",
-                "Made for Tamil, Telugu, Kannada and Malayalam, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+                "Made for Tamil, Telugu, Kannada and Malayalam, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
                 accuracy = 2, speed = 4,
             ),
             "tinyasr-id-ms" to ModelPlainLanguage(

@@ -150,7 +150,7 @@ struct ModelPlainLanguage: Sendable, Equatable {
         ),
         "tinyasr-bg-sr-hr-sl": .init(
             title: "Small Bulgarian, Serbian, Croatian, Slovenian",
-            summary: "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download.",
+            summary: "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic.",
             accuracy: 4, speed: 4
         ),
         "tinyasr-ro": .init(
@@ -195,27 +195,27 @@ struct ModelPlainLanguage: Sendable, Equatable {
         ),
         "tinyasr-he": .init(
             title: "Small Hebrew",
-            summary: "Made for Hebrew, in a very small download. Less accurate than the larger models.",
+            summary: "Made for Hebrew, in a very small download. Expect more mistakes than in most other languages.",
             accuracy: 2, speed: 4
         ),
         "tinyasr-hi-mr-ur": .init(
             title: "Small Hindi, Marathi, Urdu",
-            summary: "Made for Hindi, Marathi and Urdu, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+            summary: "Made for Hindi, Marathi and Urdu, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
             accuracy: 2, speed: 4
         ),
         "tinyasr-bn": .init(
             title: "Small Bengali",
-            summary: "Made for Bengali, in a very small download. Less accurate than the larger models.",
-            accuracy: 2, speed: 4
+            summary: "Made for Bengali, in a very small download.",
+            accuracy: 3, speed: 4
         ),
         "tinyasr-gu-pa": .init(
             title: "Small Gujarati, Punjabi",
-            summary: "Made for Gujarati and Punjabi, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+            summary: "Made for Gujarati and Punjabi, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
             accuracy: 2, speed: 4
         ),
         "tinyasr-ta-te-kn-ml": .init(
             title: "Small Tamil, Telugu, Kannada, Malayalam",
-            summary: "Made for Tamil, Telugu, Kannada and Malayalam, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+            summary: "Made for Tamil, Telugu, Kannada and Malayalam, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
             accuracy: 2, speed: 4
         ),
         "tinyasr-id-ms": .init(
