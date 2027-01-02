@@ -12,16 +12,44 @@ const PAUSE: usize = SAMPLE_RATE / 5;
 /// 1.5 s the detector is right nine times in ten, and sure far less often.
 const SHORTEST: usize = SAMPLE_RATE * 3 / 2;
 
-/// Under this probability the detector's answer is not used at all.
+/// With less than this for all the candidates together, the speech is most
+/// likely in none of them and the detector's answer is not used at all.
 const LAST_RESORT: f32 = 0.4;
 
-/// A language heard in some audio, and how sure the detector is of it among the
-/// candidates.
+/// How likely each candidate is the language of some audio.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heard {
-    /// Place among the candidates.
-    pub language: usize,
-    pub probability: f32,
+    /// By place among the candidates. What is missing to 1 is other languages'.
+    pub shares: Vec<f32>,
+}
+
+impl Heard {
+    /// The likeliest, and the first of two as likely.
+    pub fn best(&self) -> usize {
+        (0..self.shares.len())
+            .rev()
+            .max_by(|&a, &b| self.shares[a].total_cmp(&self.shares[b]))
+            .unwrap_or(0)
+    }
+
+    /// The likeliest, when it is likely enough after `samples` of speech.
+    pub fn sure(&self, samples: usize) -> Option<usize> {
+        let best = self.best();
+        (self.shares.get(best)? >= &sure_enough(samples)).then_some(best)
+    }
+
+    /// The likeliest, when it is likely enough against `current` alone. Croatian
+    /// is often half Serbian to the detector: too close to be sure of either,
+    /// and no reason to stay in Bulgarian.
+    fn instead_of(&self, current: usize, samples: usize) -> Option<usize> {
+        let best = self.best();
+        let (new, old) = (self.shares.get(best)?, self.shares.get(current)?);
+        (self.in_one_of_them() && new / (new + old) >= sure_enough(samples)).then_some(best)
+    }
+
+    fn in_one_of_them(&self) -> bool {
+        self.shares.iter().sum::<f32>() >= LAST_RESORT
+    }
 }
 
 /// Speech between two pauses: samples `start..end` of the recording.
@@ -86,10 +114,10 @@ pub fn stretches(speech: &[(usize, usize)]) -> Vec<Stretch> {
 /// The language of each stretch, joined where neighbours agree, covering the
 /// whole of `length` samples: cuts fall in the middle of the pauses.
 ///
-/// `hear` answers for a stretch of the recording. A stretch the detector is not sure of
-/// takes the language of the one before it; before any is sure, that is
-/// `previous` (what the last dictation was in), then the best guess for the
-/// whole recording, then the first candidate.
+/// `hear` answers for a stretch of the recording. A stretch stays in the language
+/// of the one before it unless the detector is sure it is in another rather than
+/// that one. Before any is sure, that is `previous` (what the last dictation was
+/// in), then the best guess for the whole recording, then the first candidate.
 pub fn parts(
     length: usize,
     speech: &[(usize, usize)],
@@ -101,8 +129,7 @@ pub fn parts(
     let sure = |k: usize| {
         answers[k]
             .as_ref()
-            .filter(|heard| heard.probability >= sure_enough(stretches[k].speech))
-            .map(|heard| heard.language)
+            .and_then(|heard| heard.sure(stretches[k].speech))
     };
 
     // What an unsure opening is taken to be in. The first sure stretch comes
@@ -124,14 +151,17 @@ pub fn parts(
                 }),
             };
             whole
-                .filter(|heard| heard.probability >= LAST_RESORT)
-                .map_or(0, |heard| heard.language)
+                .filter(Heard::in_one_of_them)
+                .map_or(0, |heard| heard.best())
         });
 
     let mut parts: Vec<Part> = Vec::new();
     let mut language = opening;
-    for (k, &Stretch { start, end, .. }) in stretches.iter().enumerate() {
-        language = sure(k).unwrap_or(language);
+    for (k, &Stretch { start, end, speech }) in stretches.iter().enumerate() {
+        language = answers[k]
+            .as_ref()
+            .and_then(|heard| heard.instead_of(language, speech))
+            .unwrap_or(language);
         match parts.last_mut() {
             Some(last) if last.language == language => last.end = end,
             _ => parts.push(Part {
@@ -171,11 +201,37 @@ mod tests {
 
     const S: usize = SAMPLE_RATE;
 
+    /// `language` at `probability`, and the rest spread over the other two.
     fn heard(language: usize, probability: f32) -> Option<Heard> {
-        Some(Heard {
+        let mut shares = vec![(1.0 - probability) / 2.0; 3];
+        shares[language] = probability;
+        Some(Heard { shares })
+    }
+
+    fn whole(samples: usize, language: usize) -> [Part; 1] {
+        [Part {
+            start: 0,
+            end: samples,
             language,
-            probability,
-        })
+        }]
+    }
+
+    #[test]
+    fn two_close_languages_do_not_keep_a_third() {
+        let speech = [(0, 6 * S)];
+        let torn = |shares: [f32; 3]| {
+            parts(6 * S, &speech, Some(2), |_| {
+                Some(Heard {
+                    shares: shares.to_vec(),
+                })
+            })
+        };
+        // Croatian or Serbian, but not the Bulgarian of the last dictation.
+        assert_eq!(torn([0.48, 0.45, 0.02]), whole(6 * S, 0));
+        // The last dictation's language is one of the two: nothing says it changed.
+        assert_eq!(torn([0.48, 0.02, 0.45]), whole(6 * S, 2));
+        // None of the three.
+        assert_eq!(torn([0.2, 0.05, 0.01]), whole(6 * S, 2));
     }
 
     #[test]
@@ -222,10 +278,10 @@ mod tests {
         let speech = [(0, S), (6 * S, 7 * S), (8 * S, 12 * S)];
         let language = |probability| {
             parts(12 * S, &speech, None, |stretch| {
-                heard(
-                    usize::from(stretch.start == 0),
-                    if stretch.start == 0 { probability } else { 0.9 },
-                )
+                let second = if stretch.start == 0 { probability } else { 0.1 };
+                Some(Heard {
+                    shares: vec![1.0 - second, second],
+                })
             })[0]
                 .language
         };
@@ -312,16 +368,16 @@ mod tests {
     #[test]
     fn nothing_sure_falls_back_to_the_last_dictation_then_the_best_guess() {
         let speech = [(0, S)];
-        let whole = |language| {
-            [Part {
-                start: 0,
-                end: 2 * S,
-                language,
-            }]
-        };
-        assert_eq!(parts(2 * S, &speech, Some(2), |_| heard(1, 0.7)), whole(2));
+        let whole = |language| whole(2 * S, language);
+        assert_eq!(parts(2 * S, &speech, Some(2), |_| heard(1, 0.6)), whole(2));
         assert_eq!(parts(2 * S, &speech, None, |_| heard(1, 0.7)), whole(1));
-        assert_eq!(parts(2 * S, &speech, None, |_| heard(1, 0.3)), whole(0));
+        let none_of_them = Heard {
+            shares: vec![0.0, 0.3, 0.0],
+        };
+        assert_eq!(
+            parts(2 * S, &speech, None, |_| Some(none_of_them.clone())),
+            whole(0)
+        );
         assert_eq!(parts(2 * S, &[], None, |_| None), whole(0));
     }
 }

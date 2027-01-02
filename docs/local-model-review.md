@@ -692,14 +692,16 @@ ones turned on in vocaphone. A language is never a candidate only because the
 model has it. Short speech is hard to place: among four languages the detector
 was right on 89.4% of one-second clips, 96.9% at two seconds, 98.1% at three and
 100% from five. So a short stretch needs a surer answer, and an unsure one stays
-in the language before it. Neighbouring stretches in one language are decoded
-together, so speech in a single language is never cut.
+in the language before it. Unsure means against that language alone: speech that
+could be Spanish or Portuguese does not stay in English. Neighbouring stretches in
+one language are decoded together, so speech in a single language is never cut.
 
-On ten recordings of an English sentence followed by a Spanish one, choosing one
-language for the whole recording gave 29.2% WER, and choosing after each pause
-8.3%. Nine of the ten were heard right; the tenth opened with 2.5 seconds of
-English the detector was only 59% sure of, which took the language of what
-followed. A switch inside a sentence, with no pause, still comes back in one
+With the four languages taking turns, one clip each, the right one was heard on
+135 of 160 two-second clips and 151 of 160 at three and a half seconds; in runs of
+ten clips of one language, 153 and 160. On ten recordings of an English sentence
+followed by a Spanish one, choosing one language for the whole recording gave
+29.2% WER, and choosing after each pause 5.4%, with both languages heard in all
+ten. A switch inside a sentence, with no pause, still comes back in one
 language.
 
 Someone who picked a single-language build speaks that language, whatever the

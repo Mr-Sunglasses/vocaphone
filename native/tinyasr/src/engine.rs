@@ -164,16 +164,9 @@ impl Engine {
             .and_then(|code| codes.iter().position(|known| known == code));
         let mut sure = None;
         let parts = plan::parts(audio.len(), &speech, before, |stretch: &Stretch| {
-            let (code, probability) =
-                detector.detect(&audio[stretch.start..stretch.end], &codes)?;
-            let language = codes.iter().position(|known| *known == code)?;
-            if probability >= plan::sure_enough(stretch.speech) {
-                sure = Some(language);
-            }
-            Some(Heard {
-                language,
-                probability,
-            })
+            let heard = hear(detector, &audio[stretch.start..stretch.end], &codes)?;
+            sure = heard.sure(stretch.speech).or(sure);
+            Some(heard)
         });
         if let Some(language) = sure {
             *previous = Some(codes[language].to_string());
@@ -196,6 +189,28 @@ impl Engine {
         }
         Ok(text.trim().to_string())
     }
+}
+
+/// How likely each of `codes` is the language of `audio`. What the library's own
+/// `detect` does, which only tells the likeliest.
+fn hear(detector: &lid::Model, audio: &[f32], codes: &[&str]) -> Option<Heard> {
+    let speech = detector.speech(audio).filter(|speech| !speech.is_empty())?;
+    let all = detector.predict_parallel(&speech, lid::Mode::Fast);
+    let allowed = detector.restrict(&all, codes);
+    let base = |code: &str| code.split(['-', '_']).next().map(str::to_lowercase);
+    let shares = codes
+        .iter()
+        .map(|code| {
+            detector
+                .languages()
+                .iter()
+                .zip(&allowed)
+                .filter(|(known, _)| base(known) == base(code))
+                .map(|(_, share)| share)
+                .sum()
+        })
+        .collect();
+    Some(Heard { shares })
 }
 
 /// Those of `languages` the model has, in the caller's order, or all of the
