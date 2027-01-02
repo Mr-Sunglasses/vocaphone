@@ -1,7 +1,7 @@
 //! A loaded model, its detector, and one decode.
 
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 
 use tinyasr::{Models, Transcription, lid};
 
@@ -112,7 +112,12 @@ impl Engine {
     pub fn decode(&self, audio: &[f32], languages: &[&str]) -> Result<Decoded, String> {
         let codes = self.languages();
         let candidates = candidates(&codes, languages);
-        let parts = self.parts(audio, &candidates);
+        let before = self
+            .previous()
+            .as_ref()
+            .and_then(|code| candidates.iter().position(|known| known.code == *code));
+        let (parts, sure) = self.parts(audio, &candidates, before);
+        let mut last = None;
 
         let mut spoken: Vec<(&str, String)> = Vec::new();
         for part in &parts {
@@ -122,27 +127,50 @@ impl Engine {
             // Speech with no words in it is most likely in another of the
             // languages around it. Nobody else would notice: the rest of the
             // transcript has text, so the app sees nothing missing.
+            let mut language = part.language;
             for other in parts.iter().filter(|other| other.language != part.language) {
                 if !said.1.is_empty() {
                     break;
                 }
                 let candidate = &candidates[other.language];
+                language = other.language;
                 said = (candidate.asked, self.recognize(audio, &candidate.code)?);
             }
             if !said.1.is_empty() {
+                last = Some(language);
                 spoken.push(said);
             }
+        }
+        // The apps hand over a long dictation in windows, so this is also what
+        // the next one continues in. A mere guess is not worth remembering.
+        if let Some(last) = last
+            && (sure || before.is_some_and(|before| before != last))
+        {
+            *self.previous() = Some(candidates[last].code.clone());
         }
         Ok(Decoded::from(spoken))
     }
 
-    fn parts(&self, audio: &[f32], candidates: &[Candidate]) -> Vec<Part> {
+    fn previous(&self) -> MutexGuard<'_, Option<String>> {
+        self.previous
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// The parts to decode, and whether the detector was certain of any.
+    fn parts(
+        &self,
+        audio: &[f32],
+        candidates: &[Candidate],
+        before: Option<usize>,
+    ) -> (Vec<Part>, bool) {
         let whole = || {
-            vec![Part {
+            let part = Part {
                 start: 0,
                 end: audio.len(),
                 language: 0,
-            }]
+            };
+            (vec![part], false)
         };
         let Some(detector) = self.detector.as_ref().filter(|_| candidates.len() > 1) else {
             return whole();
@@ -155,27 +183,13 @@ impl Engine {
             .iter()
             .map(|candidate| candidate.code.as_str())
             .collect();
-        let mut previous = self
-            .previous
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let before = previous
-            .as_ref()
-            .and_then(|code| codes.iter().position(|known| known == code));
         let mut sure = false;
         let parts = plan::parts(audio.len(), &speech, before, |stretch: &Stretch| {
             let heard = hear(detector, &audio[stretch.start..stretch.end], &codes)?;
             sure |= heard.sure(stretch.speech).is_some();
             Some(heard)
         });
-        // The apps hand over a long dictation in windows, so this is also what
-        // the next one continues in. A mere guess is not worth remembering.
-        if let Some(last) = parts.last()
-            && (sure || before.is_some_and(|before| before != last.language))
-        {
-            *previous = Some(codes[last.language].to_string());
-        }
-        parts
+        (parts, sure)
     }
 
     fn recognize(&self, audio: &[f32], code: &str) -> Result<String, String> {
