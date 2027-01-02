@@ -773,9 +773,8 @@ fun SettingsScreen(
                     }
                     // With Automatic, only for someone who has Serbian on this
                     // phone: nobody else has a use for the row.
-                    val speaksSerbian = remember(settings) {
-                        KeyboardInputLanguages.spoken(context, settings)
-                            .any { catalogLanguageCode(it) == TranscriptionLanguage.SERBIAN.wireValue }
+                    val speaksSerbian = deviceLanguages.any {
+                        catalogLanguageCode(it) == TranscriptionLanguage.SERBIAN.wireValue
                     }
                     if (
                         settings.effectiveLanguage == TranscriptionLanguage.SERBIAN ||

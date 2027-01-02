@@ -10,36 +10,52 @@ import Foundation
 /// writing style, `raw` included. The Android port is `SerbianLatin.kt`; both
 /// read `assets/dictation/serbian_latin.json`.
 enum SerbianLatin {
-    /// `text` in Latin letters. `language` is the language it is written in:
-    /// another language is never converted, and with Automatic neither is a
-    /// sentence holding a Cyrillic letter Serbian does not have, which is
-    /// Russian, Ukrainian, Bulgarian or Macedonian.
+    /// `text` with its Serbian in Latin letters. `language` is the one the model
+    /// or the user named, which is wrong for part of a recording that switches
+    /// languages. So "sr" settles it only while every letter is a Serbian one;
+    /// otherwise a sentence is Serbian when it has a letter only Serbian uses,
+    /// and none it does not. Macedonian shares those letters.
     static func apply(_ text: String, language: String) -> String {
-        let scalars = Array(text.unicodeScalars)
-        switch language.lowercased().prefix(while: { $0 != "-" }) {
-        case "sr":
-            return convert(scalars)
-        case "", "auto":
-            return sentences(scalars).map { sentence in
-                let foreign = sentence.contains { isCyrillic($0) && letters[lowercased($0)] == nil }
-                return foreign ? string(sentence) : convert(sentence)
-            }.joined()
-        default:
-            return text
+        let code = language.lowercased().prefix { $0 != "-" }
+        guard code != "mk" else { return text }
+        let scalars = text.unicodeScalars
+        if !scalars.contains(where: isForeign) {
+            return code == "sr" || scalars.contains(where: isOnlySerbian) ? latin(text) : text
         }
+        return sentences(text).map { sentence in
+            let serbian = sentence.unicodeScalars.contains(where: isOnlySerbian)
+                && !sentence.unicodeScalars.contains(where: isForeign)
+            return serbian ? latin(sentence) : sentence
+        }.joined()
+    }
+
+    /// Every Serbian Cyrillic letter in `text` as its Latin one, except in a web address.
+    static func latin(_ text: String) -> String {
+        let string = text as NSString
+        var output = ""
+        var cursor = 0
+        for match in webAddress?.matches(in: text, range: NSRange(location: 0, length: string.length)) ?? [] {
+            output += convert(string.substring(with: NSRange(location: cursor, length: match.range.location - cursor)))
+            output += string.substring(with: match.range)
+            cursor = match.range.location + match.range.length
+        }
+        return output + convert(string.substring(from: cursor))
     }
 
     /// Each sentence with the mark that ends it, so that joined they are the text again.
-    private static func sentences(_ text: [Unicode.Scalar]) -> [[Unicode.Scalar]] {
-        var parts: [[Unicode.Scalar]] = [[]]
-        for letter in text {
+    private static func sentences(_ text: String) -> [String] {
+        let scalars = Array(text.unicodeScalars)
+        var parts = [String.UnicodeScalarView()]
+        for (index, letter) in scalars.enumerated() {
             parts[parts.count - 1].append(letter)
-            if sentenceEnds.contains(letter) { parts.append([]) }
+            let closes = index + 1 == scalars.count || scalars[index + 1].properties.isWhitespace
+            if letter == "\n" || (sentenceEnds.contains(letter) && closes) { parts.append(.init()) }
         }
-        return parts
+        return parts.map { String($0) }
     }
 
-    private static func convert(_ text: [Unicode.Scalar]) -> String {
+    private static func convert(_ string: String) -> String {
+        let text = Array(string.unicodeScalars)
         var output = String.UnicodeScalarView()
         for (index, letter) in text.enumerated() {
             guard let latin = letters[lowercased(letter)] else {
@@ -70,17 +86,20 @@ enum SerbianLatin {
         letter.properties.lowercaseMapping.unicodeScalars.first ?? letter
     }
 
-    private static func string(_ scalars: [Unicode.Scalar]) -> String {
-        var view = String.UnicodeScalarView()
-        view.append(contentsOf: scalars)
-        return String(view)
+    private static func isOnlySerbian(_ letter: Unicode.Scalar) -> Bool {
+        onlySerbian.contains(lowercased(letter))
     }
 
-    private static func isCyrillic(_ letter: Unicode.Scalar) -> Bool {
-        (0x0400...0x04FF).contains(letter.value)
+    private static func isForeign(_ letter: Unicode.Scalar) -> Bool {
+        (0x0400...0x04FF).contains(letter.value) && letters[lowercased(letter)] == nil
     }
 
-    private static let sentenceEnds: Set<Unicode.Scalar> = [".", "!", "?", "…", "\n"]
+    private static let onlySerbian: Set<Unicode.Scalar> = ["ј", "љ", "њ", "ђ", "ћ", "џ"]
+
+    private static let sentenceEnds: Set<Unicode.Scalar> = [".", "!", "?", "…"]
+
+    /// As ``TraditionalChinese`` reads one: its path in other letters names another page.
+    private static let webAddress = try? NSRegularExpression(pattern: "(?i:https?)://\\S+")
 
     private static let letters: [Unicode.Scalar: String] = [
         "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ђ": "đ",

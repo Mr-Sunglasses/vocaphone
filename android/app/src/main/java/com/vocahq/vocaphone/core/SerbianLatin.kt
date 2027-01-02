@@ -13,26 +13,41 @@ package com.vocahq.vocaphone.core
  */
 object SerbianLatin {
     /**
-     * [text] in Latin letters. [language] is the language it is written in:
-     * another language is never converted, and with Automatic neither is a
-     * sentence holding a Cyrillic letter Serbian does not have, which is
-     * Russian, Ukrainian, Bulgarian or Macedonian.
+     * [text] with its Serbian in Latin letters. [language] is the one the model
+     * or the user named, which is wrong for part of a recording that switches
+     * languages. So "sr" settles it only while every letter is a Serbian one;
+     * otherwise a sentence is Serbian when it has a letter only Serbian uses,
+     * and none it does not. Macedonian shares those letters.
      */
-    fun apply(text: String, language: String): String =
-        when (language.lowercase().substringBefore('-')) {
-            "sr" -> convert(text)
-            "", "auto" -> sentences(text).joinToString("") { sentence ->
-                if (sentence.any { isCyrillic(it) && it.lowercaseChar() !in LETTERS }) sentence else convert(sentence)
-            }
-            else -> text
+    fun apply(text: String, language: String): String {
+        val code = language.lowercase().substringBefore('-')
+        if (code == "mk") return text
+        if (text.none(::isForeign)) {
+            return if (code == "sr" || text.any(::isOnlySerbian)) letters(text) else text
         }
+        return sentences(text).joinToString("") { sentence ->
+            if (sentence.any(::isOnlySerbian) && sentence.none(::isForeign)) letters(sentence) else sentence
+        }
+    }
+
+    /** Every Serbian Cyrillic letter in [text] as its Latin one, except in a web address. */
+    fun letters(text: String): String = buildString(text.length) {
+        var cursor = 0
+        for (address in WEB_ADDRESS.findAll(text)) {
+            append(convert(text.substring(cursor, address.range.first))).append(address.value)
+            cursor = address.range.last + 1
+        }
+        append(convert(text.substring(cursor)))
+    }
 
     /** Each sentence with the mark that ends it, so that joined they are [text] again. */
     private fun sentences(text: String): List<String> {
         val parts = mutableListOf<String>()
         var start = 0
         text.forEachIndexed { index, letter ->
-            if (letter in SENTENCE_ENDS) {
+            val ends = letter == '\n' ||
+                (letter in SENTENCE_ENDS && text.getOrNull(index + 1)?.isWhitespace() != false)
+            if (ends) {
                 parts += text.substring(start, index + 1)
                 start = index + 1
             }
@@ -59,9 +74,15 @@ object SerbianLatin {
         return text.getOrNull(index - 1)?.isUpperCase() == true
     }
 
-    private fun isCyrillic(letter: Char): Boolean = letter in '\u0400'..'\u04FF'
+    private fun isOnlySerbian(letter: Char): Boolean = letter.lowercaseChar() in "јљњђћџ"
 
-    private const val SENTENCE_ENDS = ".!?…\n"
+    private fun isForeign(letter: Char): Boolean =
+        letter in '\u0400'..'\u04FF' && letter.lowercaseChar() !in LETTERS
+
+    private const val SENTENCE_ENDS = ".!?…"
+
+    /** As [TraditionalChinese] reads one: its path in other letters names another page. */
+    private val WEB_ADDRESS = Regex("(?i:https?)://\\S+")
 
     private val LETTERS = mapOf(
         'а' to "a", 'б' to "b", 'в' to "v", 'г' to "g", 'д' to "d", 'ђ' to "đ",

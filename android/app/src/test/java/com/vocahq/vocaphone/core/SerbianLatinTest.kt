@@ -28,6 +28,39 @@ class SerbianLatinTest {
         }
     }
 
+    /** "i" is "and", and "to", "sad" and "on" are English words too. */
+    @Test
+    fun `converted Serbian is never taken for English`() {
+        val english = setOf("to", "i", "sad", "on", "je")
+        for ((text, expected) in listOf(
+            "То је то и то је то." to "To je to i to je to.",
+            "Сад је и он." to "Sad je i on.",
+        )) {
+            for (upstream in listOf(true, false)) {
+                assertEquals(
+                    expected,
+                    DictatedTranscript.finished(
+                        text, style = WritingStyle.FORMAL, styledUpstream = upstream, repairSpeech = true,
+                        serbianLatin = true, isDictionaryWord = { it.lowercase() in english },
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `snippets, words and replacements saved in Cyrillic still match`() {
+        assertEquals(
+            "Ovo je Ana, za Đorđe GitHub.",
+            DictatedTranscript.finished(
+                "Ово је мој потпис, за ђорђе гит хаб.", style = WritingStyle.FORMAL, repairSpeech = true,
+                serbianLatin = true, snippets = listOf(Snippet("1", "мој потпис", "Ana")),
+                vocabulary = listOf("Ђорђе"),
+                replacements = listOf(WordReplacement(heard = "гит хаб", written = "GitHub")),
+            ),
+        )
+    }
+
     /** The user's own words are spelled the way they write, so they meet the converted text. */
     @Test
     fun `custom words in Latin letters are found`() {

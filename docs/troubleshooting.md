@@ -340,9 +340,11 @@ its languages or keyboards.
 
 - The conversion is letter for letter, on the phone, and applies to every writing
   style, Raw included.
-- With Automatic, a sentence holding a letter Serbian does not have is left alone,
-  so Russian, Ukrainian and Bulgarian stay as they are. A short sentence without
-  one ("Да.") is converted. Any other pinned language is never converted.
+- Russian, Ukrainian and Bulgarian stay as they are. Where the model does not say
+  which language it heard, text is Serbian when it has one of ј љ њ ђ ћ џ, so a
+  short reply without one ("Добро.") can stay in Cyrillic: choose Serbian as the
+  Language to convert everything.
+- Snippets, custom words and replacements saved in Cyrillic keep working.
 - The words shown while you speak are the model's own. The conversion runs
   once, on the finished transcript.
 

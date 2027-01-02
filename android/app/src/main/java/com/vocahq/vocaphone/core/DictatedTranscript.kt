@@ -111,12 +111,40 @@ object DictatedTranscript {
         pauseStopRepair: Boolean = true,
         posTagger: () -> PosTagger? = { null },
     ): String {
-        val modelScript = TraditionalChinese.apply(
+        val cleaned = TraditionalChinese.apply(
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech, language),
             chineseScript,
             language,
         )
-        val cleaned = if (serbianLatin) SerbianLatin.apply(modelScript, language) else modelScript
+        val latin = if (serbianLatin) SerbianLatin.apply(cleaned, language) else cleaned
+        if (latin != cleaned) {
+            // What was converted is Serbian, whatever the model called it: in
+            // Latin letters "To je to i to" would pass for English below. Words
+            // the user saved in Cyrillic match it in Latin letters too.
+            return finished(
+                latin,
+                style = style,
+                language = "sr",
+                styledUpstream = styledUpstream,
+                repairSpeech = repairSpeech,
+                spokenPunctuation = spokenPunctuation,
+                spokenLists = spokenLists,
+                numbersAsDigits = numbersAsDigits,
+                smallNumbersAsWords = smallNumbersAsWords,
+                spokenEmoji = spokenEmoji,
+                snippets = (snippets + snippets.map { it.copy(trigger = SerbianLatin.letters(it.trigger)) })
+                    .distinct(),
+                vocabulary = (vocabulary + vocabulary.map(SerbianLatin::letters)).distinct(),
+                replacements = (replacements + replacements.map { it.copy(heard = SerbianLatin.letters(it.heard)) })
+                    .distinct(),
+                lowConfidenceWords = lowConfidenceWords,
+                isDictionaryWord = isDictionaryWord,
+                grammar = grammar,
+                contextTerms = contextTerms,
+                pauseStopRepair = pauseStopRepair,
+                posTagger = posTagger,
+            )
+        }
         val pauseStops = if (pauseStopRepair) {
             // Repair runs once per dictated line; the tagger still loads once.
             val tagger = lazy(LazyThreadSafetyMode.NONE) { posTagger() }

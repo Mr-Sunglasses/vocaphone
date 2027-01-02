@@ -123,8 +123,43 @@ enum DictatedTranscript {
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
             script: chineseScript, language: language
         )
-        if serbianLatin {
-            cleaned = SerbianLatin.apply(cleaned, language: language)
+        let latin = serbianLatin ? SerbianLatin.apply(cleaned, language: language) : cleaned
+        if latin != cleaned {
+            // What was converted is Serbian, whatever the model called it: in
+            // Latin letters "To je to i to" would pass for English below. Words
+            // the user saved in Cyrillic match it in Latin letters too.
+            return finished(
+                latin,
+                style: style,
+                language: "sr",
+                styledUpstream: styledUpstream,
+                repairSpeech: repairSpeech,
+                spokenPunctuation: spokenPunctuation,
+                spokenLists: spokenLists,
+                numbersAsDigits: numbersAsDigits,
+                smallNumbersAsWords: smallNumbersAsWords,
+                spokenEmoji: spokenEmoji,
+                snippets: snippets + snippets.compactMap { snippet in
+                    let trigger = SerbianLatin.latin(snippet.trigger)
+                    return trigger == snippet.trigger
+                        ? nil : Snippet(id: snippet.id, trigger: trigger, expansion: snippet.expansion)
+                },
+                snippetExpander: snippetExpander,
+                vocabulary: vocabulary + vocabulary.map(SerbianLatin.latin).filter { !vocabulary.contains($0) },
+                replacements: replacements + replacements.compactMap { replacement in
+                    let heard = SerbianLatin.latin(replacement.heard)
+                    return heard == replacement.heard
+                        ? nil : WordReplacement(id: replacement.id, heard: heard, written: replacement.written)
+                },
+                lowConfidenceWords: lowConfidenceWords,
+                isDictionaryWord: isDictionaryWord,
+                grammar: grammar,
+                learnedWords: learnedWords,
+                contextTerms: contextTerms,
+                pauseStopRepair: pauseStopRepair,
+                hinglish: hinglish,
+                tagger: tagger
+            )
         }
         // Before styling, so the style applies to the Latin words. Hindi in
         // Latin letters then takes Latin punctuation (``SentencePunctuation``).

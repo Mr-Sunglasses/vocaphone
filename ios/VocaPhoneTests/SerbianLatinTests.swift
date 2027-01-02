@@ -30,6 +30,34 @@ struct SerbianLatinTests {
         }
     }
 
+    /// "i" is "and", and "to", "sad" and "on" are English words too.
+    @Test func convertedSerbianIsNeverTakenForEnglish() {
+        let english: Set<String> = ["to", "i", "sad", "on", "je"]
+        for (text, expected) in [
+            ("То је то и то је то.", "To je to i to je to."),
+            ("Сад је и он.", "Sad je i on."),
+        ] {
+            for upstream in [true, false] {
+                let result = DictatedTranscript.finished(
+                    text, style: .formal, styledUpstream: upstream, repairSpeech: true, numbersAsDigits: false,
+                    spokenEmoji: false, serbianLatin: true, snippets: [], vocabulary: [], replacements: [],
+                    isDictionaryWord: { english.contains($0.lowercased()) }
+                )
+                #expect(result == expected)
+            }
+        }
+    }
+
+    @Test func snippetsWordsAndReplacementsSavedInCyrillicStillMatch() {
+        let result = DictatedTranscript.finished(
+            "Ово је мој потпис, за ђорђе гит хаб.", style: .formal, repairSpeech: true, numbersAsDigits: false,
+            spokenEmoji: false, serbianLatin: true,
+            snippets: [Snippet(trigger: "мој потпис", expansion: "Ana")], vocabulary: ["Ђорђе"],
+            replacements: [WordReplacement(heard: "гит хаб", written: "GitHub")]
+        )
+        #expect(result == "Ovo je Ana, za Đorđe GitHub.")
+    }
+
     /// The user's own words are spelled the way they write, so they meet the converted text.
     @Test func customWordsInLatinLettersAreFound() {
         #expect(finished("Зовем се ђорђе.", on: true, vocabulary: ["Đorđe"]) == "Zovem se Đorđe.")
