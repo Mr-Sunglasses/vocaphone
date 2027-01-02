@@ -866,12 +866,19 @@ class SettingsRepository(private val context: Context) {
     /**
      * Any selection that is not the retired-model migration's own clears its
      * marker: from then on the model is one the person chose, and "Your voice
-     * model was updated" would be a false explanation if it went missing.
+     * model was updated" would be a false explanation if it went missing. The
+     * language of the retired model goes only with a different model: choosing
+     * the replacement again is how it is downloaded.
      */
+    private fun MutablePreferences.chooseLocalModel(modelId: String) {
+        if (this[Keys.LOCAL_MODEL_ID] != modelId) remove(Keys.RETIRED_MODEL_LANGUAGE)
+        this[Keys.LOCAL_MODEL_ID] = modelId
+        remove(Keys.RETIRED_MODEL_REPLACEMENT)
+    }
+
     suspend fun setLocalModel(modelId: String) {
         context.dataStore.edit { preferences ->
-            preferences[Keys.LOCAL_MODEL_ID] = modelId
-            preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
+            preferences.chooseLocalModel(modelId)
         }
     }
 
@@ -911,6 +918,7 @@ class SettingsRepository(private val context: Context) {
             preferences[Keys.LOCAL_MODEL_ID] = ""
             preferences[Keys.LOCAL_TRANSCRIPTION_ENABLED] = false
             preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
+            preferences.remove(Keys.RETIRED_MODEL_LANGUAGE)
         }
     }
 
@@ -925,8 +933,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun useFavouriteLanguage(favourite: FavouriteLanguage) {
         context.dataStore.edit { preferences ->
             preferences[Keys.LANGUAGE] = favourite.language
-            preferences[Keys.LOCAL_MODEL_ID] = favourite.modelId
-            preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
+            preferences.chooseLocalModel(favourite.modelId)
         }
     }
 
@@ -1379,10 +1386,7 @@ class SettingsRepository(private val context: Context) {
             }
             preferences[Keys.SNIPPETS] = Snippet.encode(next.snippets)
             preferences[Keys.REPLACEMENTS] = WordReplacement.encode(next.replacements)
-            if (next.localModelId != current.localModelId) {
-                preferences[Keys.LOCAL_MODEL_ID] = next.localModelId
-                preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
-            }
+            if (next.localModelId != current.localModelId) preferences.chooseLocalModel(next.localModelId)
             preferences[Keys.LOCAL_TRANSCRIPTION_ENABLED] = next.localTranscriptionEnabled
         }
     }

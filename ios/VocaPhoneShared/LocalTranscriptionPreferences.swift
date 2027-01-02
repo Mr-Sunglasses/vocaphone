@@ -24,13 +24,20 @@ enum LocalTranscriptionPreferences {
     /// Setting it also clears `retiredModelReplacement`: every write except the
     /// migration's is a model the person chose, and "Your voice model was
     /// updated" would be a false explanation if that model later went missing.
-    /// The migration writes its marker straight after.
+    /// The migration writes its marker straight after. `retiredModelLanguage`
+    /// goes only with a different model: choosing the replacement again is how
+    /// it is downloaded.
     static var modelIdentifier: String? {
         get { defaults?.string(forKey: modelKey) }
-        set {
-            defaults?.set(newValue, forKey: modelKey)
-            defaults?.removeObject(forKey: retiredModelReplacementKey)
+        set { defaults.map { chooseModel(newValue, in: $0) } }
+    }
+
+    static func chooseModel(_ id: String?, in defaults: UserDefaults) {
+        if id != defaults.string(forKey: modelKey) {
+            defaults.removeObject(forKey: retiredModelLanguageKey)
         }
+        defaults.set(id, forKey: modelKey)
+        defaults.removeObject(forKey: retiredModelReplacementKey)
     }
 
     static let selectedModelUnavailableKey = "localTranscriptionSelectedModelUnavailable"

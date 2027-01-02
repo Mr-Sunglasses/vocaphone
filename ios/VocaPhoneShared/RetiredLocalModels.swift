@@ -338,6 +338,7 @@ enum RetiredLocalModels {
             defaults.set(false, forKey: LocalTranscriptionPreferences.enabledKey)
             defaults.removeObject(forKey: LocalTranscriptionPreferences.modelKey)
             defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelReplacementKey)
+            defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelLanguageKey)
         }
     }
 }

@@ -406,6 +406,22 @@ struct RetiredLocalModelsTests {
         }
     }
 
+    /// It belongs to the replacement: choosing that again is how it is
+    /// downloaded, and another model ends it.
+    @Test func theRememberedLanguageGoesWithADifferentModel() throws {
+        let suite = "RetiredLocalModelsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let language = LocalTranscriptionPreferences.retiredModelLanguageKey
+        defaults.set("tinyasr-en-es-it-pt", forKey: LocalTranscriptionPreferences.modelKey)
+        defaults.set("es", forKey: language)
+
+        LocalTranscriptionPreferences.chooseModel("tinyasr-en-es-it-pt", in: defaults)
+        #expect(defaults.string(forKey: language) == "es")
+        LocalTranscriptionPreferences.chooseModel("canary-180m-flash", in: defaults)
+        #expect(defaults.string(forKey: language) == nil)
+    }
+
     @Test func favouritesFollowTheirModels() {
         let migrated = RetiredLocalModels.migrateFavourites(
             [
