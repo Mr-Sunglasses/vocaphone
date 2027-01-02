@@ -46,7 +46,6 @@ packages:
 # never does: it runs no model.
 aggregateTargets:
   TinyASR:
-    platform: iOS
     buildScripts:
       - name: Build native/tinyasr
         path: tools/build-tinyasr.sh
