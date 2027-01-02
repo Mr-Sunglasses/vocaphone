@@ -66,6 +66,15 @@ class LocalModelLanguageTest {
     }
 
     /** Changing the language must not reload the model. */
+    /** Its file holds Lao too, which the picker does not offer. */
+    @Test
+    fun `a row for one language is always told it`() {
+        val thai = requireNotNull(LocalModelCatalog.find("tinyasr-th"))
+        for (requested in listOf("auto", "th", "en")) {
+            assertEquals(listOf("th"), thai.candidateLanguages(requested, listOf("en-US")))
+        }
+    }
+
     @Test
     fun `tinyasr is told the language per decode`() {
         assertFalse(SherpaFamily.TINY_ASR.acceptsLanguage)

@@ -133,6 +133,126 @@ struct ModelPlainLanguage: Sendable, Equatable {
                 + "A few more mistakes than the larger models.",
             accuracy: 2, speed: 4
         ),
+        "tinyasr-lt-lv": .init(
+            title: "Small Lithuanian, Latvian",
+            summary: "Made for Lithuanian and Latvian, and tells them apart after every pause: accurate, in a very small download.",
+            accuracy: 4, speed: 4
+        ),
+        "tinyasr-pl-cs-sk": .init(
+            title: "Small Polish, Czech, Slovak",
+            summary: "Made for Polish, Czech and Slovak, and tells them apart after every pause: accurate, in a very small download.",
+            accuracy: 4, speed: 4
+        ),
+        "tinyasr-hu-fi-et": .init(
+            title: "Small Hungarian, Finnish, Estonian",
+            summary: "Made for Hungarian, Finnish and Estonian, and tells them apart after every pause: accurate, in a very small download.",
+            accuracy: 4, speed: 4
+        ),
+        "tinyasr-bg-sr-hr-sl": .init(
+            title: "Small Bulgarian, Serbian, Croatian, Slovenian",
+            summary: "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic.",
+            accuracy: 4, speed: 4
+        ),
+        "tinyasr-ro": .init(
+            title: "Small Romanian",
+            summary: "Made for Romanian, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-el": .init(
+            title: "Small Greek",
+            summary: "Made for Greek, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-nl-sv-no-da": .init(
+            title: "Small Dutch, Swedish, Norwegian, Danish",
+            summary: "Made for Dutch, Swedish, Norwegian and Danish, and tells them apart after every pause, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-en-ru-uk": .init(
+            title: "Small English, Russian, Ukrainian",
+            summary: "Made for English, Russian and Ukrainian, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-fr-de": .init(
+            title: "Small French, German",
+            summary: "Made for French and German, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-tr": .init(
+            title: "Small Turkish",
+            summary: "Made for Turkish, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-ar": .init(
+            title: "Small Arabic",
+            summary: "Made for Arabic, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-fa": .init(
+            title: "Small Persian",
+            summary: "Made for Persian, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-he": .init(
+            title: "Small Hebrew",
+            summary: "Made for Hebrew, in a very small download. Expect more mistakes than in most other languages.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-hi-mr-ur": .init(
+            title: "Small Hindi, Marathi, Urdu",
+            summary: "Made for Hindi, Marathi and Urdu, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-bn": .init(
+            title: "Small Bengali",
+            summary: "Made for Bengali, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-gu-pa": .init(
+            title: "Small Gujarati, Punjabi",
+            summary: "Made for Gujarati and Punjabi, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-ta-te-kn-ml": .init(
+            title: "Small Tamil, Telugu, Kannada, Malayalam",
+            summary: "Made for Tamil, Telugu, Kannada and Malayalam, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-id-ms": .init(
+            title: "Small Indonesian, Malay",
+            summary: "Made for Indonesian and Malay, and tells them apart after every pause, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-th": .init(
+            title: "Small Thai",
+            summary: "Made for Thai: accurate, in a very small download.",
+            accuracy: 4, speed: 4
+        ),
+        "tinyasr-vi": .init(
+            title: "Small Vietnamese",
+            summary: "Made for Vietnamese, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-ko": .init(
+            title: "Accurate small Korean",
+            summary: "Made for Korean: accurate, in a very small download.",
+            accuracy: 3, speed: 4
+        ),
+        "tinyasr-ja": .init(
+            title: "Small Japanese",
+            summary: "Made for Japanese, in a very small download. Less accurate than the larger models.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-zh": .init(
+            title: "Small Mandarin Chinese",
+            summary: "Made for Mandarin Chinese, in a very small download. Less accurate than the larger models.",
+            accuracy: 2, speed: 4
+        ),
+        "tinyasr-yue": .init(
+            title: "Small Cantonese",
+            summary: "Made for Cantonese, in a very small download. Less accurate than the larger models.",
+            accuracy: 2, speed: 4
+        ),
     ]
 
     /// Falls back to the upstream facts, so a row can never render blank.

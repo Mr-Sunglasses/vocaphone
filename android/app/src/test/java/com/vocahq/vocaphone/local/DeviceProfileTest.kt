@@ -121,6 +121,40 @@ class DeviceProfileTest {
         }
     }
 
+    /** Its measured lead is at least 30% fewer errors; see TINY_ASR_LEADS. */
+    @Test
+    fun `tinyasr leads where it makes far fewer errors`() {
+        for ((language, id) in mapOf(
+            "lt" to "tinyasr-lt-lv", "cs" to "tinyasr-pl-cs-sk", "fi" to "tinyasr-hu-fi-et",
+            "hr" to "tinyasr-bg-sr-hr-sl", "el" to "tinyasr-el", "th" to "tinyasr-th",
+        )) {
+            assertEquals(id, LocalModelCatalog.recommended(profile(8, language = language)).id)
+        }
+        // Polish is too close to call, so the larger model keeps it.
+        assertEquals(
+            "parakeet-tdt-0.6b-ultra",
+            LocalModelCatalog.recommended(profile(8, language = "pl")).id,
+        )
+    }
+
+    /** No Parakeet covers these, so the alternative is a small Whisper. */
+    @Test
+    fun `languages outside parakeet start on tinyasr`() {
+        for ((language, id) in mapOf("tr" to "tinyasr-tr", "fa" to "tinyasr-fa", "sr" to "tinyasr-bg-sr-hr-sl")) {
+            assertEquals(id, LocalModelCatalog.recommended(profile(8, language = language)).id)
+        }
+    }
+
+    /** Two of its rows are a little larger than Whisper Tiny, and far better. */
+    @Test
+    fun `the smallest download is never whisper tiny where tinyasr has the language`() {
+        val tiny = requireNotNull(LocalModelCatalog.find("tiny-q8_0"))
+        val nordic = requireNotNull(LocalModelCatalog.find("tinyasr-nl-sv-no-da"))
+        assertTrue(tiny.sizeBytes < nordic.sizeBytes)
+        assertEquals(nordic, LocalModelCatalog.smallest(listOf(tiny, nordic)))
+        assertEquals(tiny, LocalModelCatalog.smallest(listOf(tiny)))
+    }
+
     @Test
     fun `the default follows the phone language`() {
         // Languages with a compact specialist keep it as the lead pick.
@@ -149,7 +183,7 @@ class DeviceProfileTest {
             LocalModelCatalog.recommended(profile(8, language = "ja")).id,
         )
         assertEquals(
-            "sense-voice",
+            "tinyasr-ko",
             LocalModelCatalog.recommended(profile(8, language = "ko")).id,
         )
         assertEquals(

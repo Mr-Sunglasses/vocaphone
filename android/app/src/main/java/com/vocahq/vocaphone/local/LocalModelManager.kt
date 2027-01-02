@@ -714,13 +714,15 @@ class LocalModelManager(
                 var completed = 0L
                 model.files.forEach { pinned ->
                     val installed = File(staging, pinned.path)
+                    val archive = File(staging, "${pinned.path}.gz")
                     // Unpacked by an attempt that was interrupted later on. The
                     // digest pass below still reads every byte of it.
                     if (pinned.unpacked != null && installed.length() == pinned.unpacked.sizeBytes) {
+                        archive.delete()
                         completed += pinned.sizeBytes
                         return@forEach
                     }
-                    val destination = if (pinned.unpacked == null) installed else File(staging, "${pinned.path}.gz")
+                    val destination = if (pinned.unpacked == null) installed else archive
                     destination.parentFile?.mkdirs()
                     val actual = downloadFile(
                         url = LocalModelCatalog.downloadUrl(model, pinned),

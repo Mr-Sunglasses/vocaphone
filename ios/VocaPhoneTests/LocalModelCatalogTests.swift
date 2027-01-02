@@ -67,7 +67,7 @@ struct LocalModelCatalogTests {
 
     @Test func sherpaModelsAreAvailableAlongsideWhisperKit() {
         let sherpa = LocalModelCatalog.all.filter { $0.engine == .sherpaOnnx }
-        #expect(sherpa.count == 15)
+        #expect(sherpa.count == 39)
         #expect(sherpa.allSatisfy { $0.repository != nil && $0.revision != nil })
         #expect(sherpa.allSatisfy { $0.sherpaFamily != nil })
     }
@@ -305,7 +305,7 @@ struct LocalModelCatalogTests {
         #expect(LocalModelCatalog.recommended(deviceMemoryGB: 3, language: "hi").covers("hi"))
         let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["hi"])
         #expect(choices.first?.model.id == "indic-conformer-hi")
-        #expect(choices.first { $0.kind == .smaller }?.model.id == "openai_whisper-small_216MB")
+        #expect(choices.first { $0.kind == .smaller }?.model.id == "tinyasr-hi-mr-ur")
     }
 
     /// The page leads with the chosen language's model. A Croatian speaker
@@ -316,8 +316,10 @@ struct LocalModelCatalogTests {
             deviceMemoryGB: 6,
             languages: ["hr", "en", "hi"]
         )
-        #expect(picks.first?.model.id == "parakeet-tdt-0.6b-ultra")
-        #expect(picks.first.map { $0.model.covers("hr") } == true)
+        #expect(picks.first?.model.id == "tinyasr-bg-sr-hr-sl")
+        // The one that hears English too stays on the page.
+        let two = LocalModelCatalog.onboardingRecommendations(deviceMemoryGB: 6, languages: ["hr", "en"])
+        #expect(two.contains { $0.model.id == "parakeet-tdt-0.6b-ultra" })
     }
 
     /// Parakeet Unified replaced v2 as the English answer: the same download
@@ -385,12 +387,12 @@ struct LocalModelCatalogTests {
         }
     }
 
-    /// Nothing ranked for Croatian fits in 3 GB, but Whisper does. The page
+    /// Nothing ranked for Maltese fits in 3 GB, but Whisper does. The page
     /// must offer it rather than say no model understands the language.
     @Test func choicesFallBackToWhatFitsWhenNothingRankedDoes() {
-        let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 3, languages: ["hr"])
+        let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 3, languages: ["mt"])
         #expect(choices.first?.model.id == "openai_whisper-small_216MB")
-        #expect(choices.allSatisfy { $0.model.covers("hr") && $0.model.minimumRamGB <= 3 })
+        #expect(choices.allSatisfy { $0.model.covers("mt") && $0.model.minimumRamGB <= 3 })
     }
 
     /// Size never outranks accuracy among the smaller choices. Italian's
@@ -402,8 +404,8 @@ struct LocalModelCatalogTests {
         let smaller = choices.first { $0.kind == .smaller }?.model
         #expect(smaller?.id == "tinyasr-en-es-it-pt")
         // No small model of its own: the size-ordered list, best rated first.
-        let polish = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["pl"])
-        #expect(polish.first { $0.kind == .smaller }?.model.id == "openai_whisper-small_216MB")
+        let maltese = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["mt"])
+        #expect(maltese.first { $0.kind == .smaller }?.model.id == "openai_whisper-small_216MB")
         let english = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["en"])
         #expect(english.first { $0.kind == .smaller }?.model.id == "parakeet-tdt-ctc-110m-en")
     }
@@ -437,6 +439,32 @@ struct LocalModelCatalogTests {
         #expect(parakeet.candidateLanguages(requested: "es", spoken: ["en", "es"]).isEmpty)
     }
 
+    /// Its file holds Lao too, which the picker does not offer.
+    @Test func aRowForOneLanguageIsAlwaysToldIt() throws {
+        let thai = try #require(LocalModelCatalog.descriptor(for: "tinyasr-th"))
+        for requested in ["auto", "th", "en"] {
+            #expect(thai.candidateLanguages(requested: requested, spoken: ["en-US"]) == ["th"])
+        }
+    }
+
+    /// Its measured lead is at least 30% fewer errors; see `tinyAsrLeads`.
+    @Test func tinyAsrLeadsWhereItMakesFarFewerErrors() {
+        let rows = [
+            "lt": "tinyasr-lt-lv", "cs": "tinyasr-pl-cs-sk", "fi": "tinyasr-hu-fi-et",
+            "hr": "tinyasr-bg-sr-hr-sl", "el": "tinyasr-el", "th": "tinyasr-th",
+        ]
+        for (language, id) in rows {
+            let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: [language])
+            #expect(choices.first?.model.id == id)
+            let starts = LocalModelCatalog.recommendations(deviceMemoryGB: 6, language: language)
+            #expect(starts.first?.model.id == id)
+        }
+        // Polish is too close to call, so the larger model keeps it.
+        let polish = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["pl"])
+        #expect(polish.first?.model.id == "parakeet-tdt-0.6b-ultra")
+        #expect(polish.first { $0.kind == .smaller }?.model.id == "tinyasr-pl-cs-sk")
+    }
+
     /// Changing the language must not reload the model.
     @Test func tinyAsrIsToldTheLanguagePerDecode() {
         #expect(!SherpaFamily.tinyAsr.acceptsLanguage)
@@ -461,8 +489,8 @@ struct LocalModelCatalogTests {
         #expect(!choices.contains { $0.model.id == "openai_whisper-base" })
     }
 
-    @Test func croatianIsOfferedTheEuropeanModelFirst() {
-        let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["hr", "hi"])
+    @Test func polishIsOfferedTheEuropeanModelFirst() {
+        let choices = LocalModelCatalog.modelChoices(deviceMemoryGB: 6, languages: ["pl", "hi"])
         #expect(choices.first?.model.id == "parakeet-tdt-0.6b-ultra")
     }
 

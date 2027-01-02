@@ -50,6 +50,8 @@ internal fun keepsPartialDownload(error: Throwable?, cancelReason: DownloadCance
     cancelReason != null -> cancelReason == DownloadCancelReason.TIME_LIMIT
     error is LocalModelIntegrityException || error is ModelDownloadSizeException -> false
     error is ModelDownloadHttpException -> error.code == 429 || error.code >= 500
+    // Downloaded and checked; only unpacking it ran out of room.
+    error is LocalModelStorageException -> true
     error is IOException -> true
     else -> false
 }

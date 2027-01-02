@@ -13,8 +13,8 @@ enum class ModelGuidancePriority(
         detail = "The best all-round match for this phone and your language.",
     ),
     LIGHTER(
-        title = "Smallest download",
-        detail = "Least data and storage. Best on a metered connection.",
+        title = "Small download",
+        detail = "Little data and storage. Best on a metered connection.",
     ),
     MULTILINGUAL(
         title = "Works across languages",
@@ -100,10 +100,7 @@ object ModelGuidance {
             ).first()
         val selected = when (intent.priority) {
             ModelGuidancePriority.BALANCED -> balanced
-            ModelGuidancePriority.LIGHTER ->
-                candidates.minWith(compareBy<LocalModelDescriptor> { it.sizeBytes }
-                    .thenBy { it.minimumRamGB }
-                    .thenBy { it.id })
+            ModelGuidancePriority.LIGHTER -> LocalModelCatalog.smallest(candidates) ?: balanced
             ModelGuidancePriority.MULTILINGUAL -> {
                 val preferred = LocalModelCatalog.bestMultilingual(rankingProfile)
                     ?.takeIf { it in candidates }
@@ -139,7 +136,7 @@ object ModelGuidance {
             ModelGuidancePriority.BALANCED ->
                 "A balanced match that fits this phone and covers $languageName."
             ModelGuidancePriority.LIGHTER ->
-                "The smallest compatible download that covers $languageName."
+                "A small download that covers $languageName."
             ModelGuidancePriority.MULTILINGUAL ->
                 if (selected.id == balanced.id) {
                     "The balanced match already covers several languages on this phone."

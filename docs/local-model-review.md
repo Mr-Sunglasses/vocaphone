@@ -659,6 +659,101 @@ Sources: [Meta model card](https://huggingface.co/facebook/omniASR-CTC-300M),
 [Sherpa export and reference output](https://k2-fsa.github.io/sherpa/onnx/omnilingual-asr/models.html),
 [upstream language inventory](https://github.com/facebookresearch/omnilingual-asr/blob/main/src/omnilingual_asr/models/wav2vec2_llama/lang_ids.py).
 
+## Added: TinyASR for 44 more languages (2027-01-02)
+
+Twenty-four more of Telegram's files as rows of their own, on the engine described
+below. Each holds languages that are close to each other, 33 to 45 MB with the
+detector and the VAD it needs. A row lists only the languages the picker offers:
+the Thai file also holds Lao, and is always told Thai.
+
+Word error rates in percent on 60 FLEURS clips per language without digits
+(character error rates where marked), levelled as the apps level a recording, on a
+Raspberry Pi 5, with the language named, except for Dutch, Norwegian, Slovak,
+Finnish and Estonian, which were detected among their row's. English is
+LibriSpeech test-clean. "Before" is the model the app led with for that language,
+on the same clips. Sixty clips do not separate differences of a point, FLEURS is
+clean read speech, and nothing was measured on a phone.
+
+| Row | Language | TinyASR | Before |
+| --- | --- | --- | --- |
+| `tinyasr-lt-lv` (43 MB) | Lithuanian | **7.30** | Parakeet Ultra 25.35 |
+|  | Latvian | **5.54** | Parakeet Ultra 25.12 |
+| `tinyasr-pl-cs-sk` (38 MB) | Polish | **8.71** | Parakeet Ultra 10.11 |
+|  | Czech | **6.81** | Parakeet Ultra 10.98 |
+|  | Slovak | **4.92** | Parakeet Ultra 10.66 |
+| `tinyasr-hu-fi-et` (44 MB) | Hungarian | **12.20** | Parakeet Ultra 20.87 |
+|  | Finnish | **7.81** | Parakeet Ultra 14.48 |
+|  | Estonian | **9.29** | Parakeet Ultra 15.92 |
+| `tinyasr-bg-sr-hr-sl` (43 MB) | Bulgarian | **7.73** | Parakeet Ultra 11.52 |
+|  | Serbian | **5.44** | Whisper Small 30.69, 15 clips where TinyASR has 6.93 |
+|  | Croatian | **5.98** | Parakeet Ultra 13.19 |
+|  | Slovenian | **12.09** | Parakeet Ultra 23.59 |
+| `tinyasr-ro` (43 MB) | Romanian | **10.25** | Parakeet Ultra 15.06 |
+| `tinyasr-el` (38 MB) | Greek | **10.22** | Parakeet Ultra 46.08 |
+| `tinyasr-nl-sv-no-da` (44 MB) | Dutch | 11.89 | Parakeet Ultra **8.97** |
+|  | Swedish | **13.81** | Parakeet Ultra 17.12 |
+|  | Norwegian | **7.33** | Whisper Small 25.51, 15 clips where TinyASR has 7.32 |
+|  | Danish | **15.40** | Parakeet Ultra 19.56 |
+| `tinyasr-en-ru-uk` (39 MB) | English | 4.21 | Parakeet 110M **2.40** |
+|  | Russian | 5.58 | GigaAM **3.69** |
+|  | Ukrainian | **5.80** | Parakeet Ultra 7.89 |
+| `tinyasr-fr-de` (38 MB) | French | 8.58 | Canary **7.82** |
+|  | German | 6.40 | Canary **5.17** |
+| `tinyasr-tr` (37 MB) | Turkish | **5.83** | Whisper Small 15.23, 15 clips where TinyASR has 6.58 |
+| `tinyasr-ar` (33 MB) | Arabic | **9.56** | Whisper Small 31.80, 15 clips where TinyASR has 8.48 |
+| `tinyasr-fa` (38 MB) | Persian | **7.63** | Whisper Small 51.67, 15 clips where TinyASR has 5.56 |
+| `tinyasr-he` (40 MB) | Hebrew | **19.92** | Whisper Small 53.60, 15 clips where TinyASR has 21.22 |
+| `tinyasr-hi-mr-ur` (38 MB) | Hindi | **10.30** | IndicConformer 10.77 |
+|  | Marathi | 18.83 | not measured |
+|  | Urdu | **14.55** | Whisper Small 36.10, 15 clips where TinyASR has 13.90 |
+| `tinyasr-bn` (38 MB) | Bengali | **11.30** | Whisper Small 107.20, 15 clips where TinyASR has 9.85 |
+| `tinyasr-gu-pa` (44 MB) | Gujarati | **15.62** | Whisper Small 107.88, 15 clips where TinyASR has 17.47 |
+|  | Punjabi | 16.05 | not measured |
+| `tinyasr-ta-te-kn-ml` (45 MB) | Tamil | 32.85 | not measured |
+|  | Telugu | 19.26 | not measured |
+|  | Kannada | 15.18 | not measured |
+|  | Malayalam | 19.55 | not measured |
+| `tinyasr-id-ms` (37 MB) | Indonesian | **4.92** | Whisper Small 15.02, 15 clips where TinyASR has 4.15 |
+|  | Malay | 6.32 | not measured |
+| `tinyasr-th` (39 MB) | Thai (CER) | **3.39** | Omnilingual 9.90 |
+| `tinyasr-vi` (39 MB) | Vietnamese | **5.04** | Zipformer 7.45 |
+| `tinyasr-ko` (40 MB) | Korean (CER) | **5.15** | SenseVoice 7.45 |
+| `tinyasr-ja` (41 MB) | Japanese (CER) | 6.31 | Kanaria **4.58** |
+| `tinyasr-zh` (39 MB) | Mandarin Chinese (CER) | 7.98 | SenseVoice **6.61** |
+| `tinyasr-yue` (42 MB) | Cantonese (CER) | 10.67 | SenseVoice **7.53** |
+
+Serbian and Cantonese are compared in one script: Whisper Small writes Serbian in
+Latin letters, where TinyASR writes only Cyrillic, and SenseVoice writes simplified
+characters. Whisper Small writes Bengali in Latin letters and Gujarati in
+Devanagari, which is counted as the errors it is.
+
+**Which rows lead.** TinyASR is the first suggestion where it made at least 30%
+fewer errors than the multilingual Parakeet: Bulgarian, Croatian, Czech, Estonian,
+Finnish, Greek, Hungarian, Latvian, Lithuanian, Romanian, Slovak and Slovenian;
+for Thai, where it made a third of Omnilingual's; and for Korean, 31% fewer than
+SenseVoice, which also kept none of the 13 English words in those clips in Latin
+letters where TinyASR kept four. Greek is the clearest:
+Parakeet has no token for the final sigma and writes `<unk>` for it. Where no
+Parakeet covers the language and the alternative is a small Whisper (Turkish,
+Arabic, Persian, Hebrew, Indonesian, Malay, Serbian, Norwegian, Bengali and the
+other Indic languages but Hindi), TinyASR goes first too, except that an iPhone
+with the memory for Whisper Large keeps that, which was not compared. Everywhere else it
+is the small download: Vietnamese and Hindi because one read-speech set is not
+enough to move a specialist.
+
+**Telling close languages apart.** With the languages of one file taking turns,
+full-length clips: 39 of 45 right among Polish, Czech and Slovak, 50 of 60 among
+Bulgarian, Serbian, Croatian and Slovenian. Only the languages the user speaks are
+candidates, so this matters to someone who uses several of them.
+
+**Two repairs in the shared layer.** TinyASR writes Thai's sara am as its two
+halves, every time; it is joined into the one character a keyboard types. The file
+for Tamil, Telugu, Kannada and Malayalam ends nearly every recording with an
+apostrophe where the full stop belongs; it becomes one.
+
+**Left out.** Assamese, which the Gujarati and Punjabi file also holds, was not
+measured. TinyASR has no Catalan, Maltese, Nepali, Swahili or Filipino.
+
 ## Changed: TinyASR on Telegram's own engine, one file for four languages (2027-01-02)
 
 The four single-language TinyASR rows below are retired onto one,

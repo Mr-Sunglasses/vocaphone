@@ -146,6 +146,126 @@ data class ModelPlainLanguage(
                     "A few more mistakes than the larger models.",
                 accuracy = 2, speed = 4,
             ),
+            "tinyasr-lt-lv" to ModelPlainLanguage(
+                "Small Lithuanian, Latvian",
+                "Made for Lithuanian and Latvian, and tells them apart after every pause: accurate, in a very small download.",
+                accuracy = 4, speed = 4,
+            ),
+            "tinyasr-pl-cs-sk" to ModelPlainLanguage(
+                "Small Polish, Czech, Slovak",
+                "Made for Polish, Czech and Slovak, and tells them apart after every pause: accurate, in a very small download.",
+                accuracy = 4, speed = 4,
+            ),
+            "tinyasr-hu-fi-et" to ModelPlainLanguage(
+                "Small Hungarian, Finnish, Estonian",
+                "Made for Hungarian, Finnish and Estonian, and tells them apart after every pause: accurate, in a very small download.",
+                accuracy = 4, speed = 4,
+            ),
+            "tinyasr-bg-sr-hr-sl" to ModelPlainLanguage(
+                "Small Bulgarian, Serbian, Croatian, Slovenian",
+                "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic.",
+                accuracy = 4, speed = 4,
+            ),
+            "tinyasr-ro" to ModelPlainLanguage(
+                "Small Romanian",
+                "Made for Romanian, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-el" to ModelPlainLanguage(
+                "Small Greek",
+                "Made for Greek, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-nl-sv-no-da" to ModelPlainLanguage(
+                "Small Dutch, Swedish, Norwegian, Danish",
+                "Made for Dutch, Swedish, Norwegian and Danish, and tells them apart after every pause, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-en-ru-uk" to ModelPlainLanguage(
+                "Small English, Russian, Ukrainian",
+                "Made for English, Russian and Ukrainian, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-fr-de" to ModelPlainLanguage(
+                "Small French, German",
+                "Made for French and German, and tells them apart after every pause, in a very small download. Less accurate than the larger models.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-tr" to ModelPlainLanguage(
+                "Small Turkish",
+                "Made for Turkish, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-ar" to ModelPlainLanguage(
+                "Small Arabic",
+                "Made for Arabic, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-fa" to ModelPlainLanguage(
+                "Small Persian",
+                "Made for Persian, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-he" to ModelPlainLanguage(
+                "Small Hebrew",
+                "Made for Hebrew, in a very small download. Expect more mistakes than in most other languages.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-hi-mr-ur" to ModelPlainLanguage(
+                "Small Hindi, Marathi, Urdu",
+                "Made for Hindi, Marathi and Urdu, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-bn" to ModelPlainLanguage(
+                "Small Bengali",
+                "Made for Bengali, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-gu-pa" to ModelPlainLanguage(
+                "Small Gujarati, Punjabi",
+                "Made for Gujarati and Punjabi, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-ta-te-kn-ml" to ModelPlainLanguage(
+                "Small Tamil, Telugu, Kannada, Malayalam",
+                "Made for Tamil, Telugu, Kannada and Malayalam, and tells them apart after every pause, in a very small download. Expect more mistakes than in most other languages.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-id-ms" to ModelPlainLanguage(
+                "Small Indonesian, Malay",
+                "Made for Indonesian and Malay, and tells them apart after every pause, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-th" to ModelPlainLanguage(
+                "Small Thai",
+                "Made for Thai: accurate, in a very small download.",
+                accuracy = 4, speed = 4,
+            ),
+            "tinyasr-vi" to ModelPlainLanguage(
+                "Small Vietnamese",
+                "Made for Vietnamese, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-ko" to ModelPlainLanguage(
+                "Accurate small Korean",
+                "Made for Korean: accurate, in a very small download.",
+                accuracy = 3, speed = 4,
+            ),
+            "tinyasr-ja" to ModelPlainLanguage(
+                "Small Japanese",
+                "Made for Japanese, in a very small download. Less accurate than the larger models.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-zh" to ModelPlainLanguage(
+                "Small Mandarin Chinese",
+                "Made for Mandarin Chinese, in a very small download. Less accurate than the larger models.",
+                accuracy = 2, speed = 4,
+            ),
+            "tinyasr-yue" to ModelPlainLanguage(
+                "Small Cantonese",
+                "Made for Cantonese, in a very small download. Less accurate than the larger models.",
+                accuracy = 2, speed = 4,
+            ),
         )
 
         /** Falls back to the upstream facts, so a row can never render blank. */

@@ -33,6 +33,7 @@ class ModelDownloadFailureTest {
     fun interruptionsKeepThePartialDownloadAndBadBytesDoNot() {
         assertTrue(keepsPartialDownload(IOException("reset"), null))
         assertTrue(keepsPartialDownload(SocketTimeoutException(), null))
+        assertTrue(keepsPartialDownload(LocalModelStorageException("full"), null))
         assertTrue(keepsPartialDownload(ModelDownloadHttpException(503), null))
         assertTrue(keepsPartialDownload(null, DownloadCancelReason.TIME_LIMIT))
         assertFalse(keepsPartialDownload(null, DownloadCancelReason.USER))
