@@ -163,7 +163,7 @@ data class ModelPlainLanguage(
             ),
             "tinyasr-bg-sr-hr-sl" to ModelPlainLanguage(
                 "Small Bulgarian, Serbian, Croatian, Slovenian",
-                "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic.",
+                "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic, which Settings can turn into Latin letters.",
                 accuracy = 4, speed = 4,
             ),
             "tinyasr-ro" to ModelPlainLanguage(

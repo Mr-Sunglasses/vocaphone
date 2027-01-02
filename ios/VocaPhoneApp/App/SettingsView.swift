@@ -722,6 +722,10 @@ struct DictationSettingsView: View {
         store: KeyboardPreferences.defaults
     ) private var hinglish = false
     @AppStorage(
+        KeyboardPreferences.serbianLatinKey,
+        store: KeyboardPreferences.defaults
+    ) private var serbianLatin = false
+    @AppStorage(
         KeyboardPreferences.microphonePreferenceKey,
         store: KeyboardPreferences.defaults
     ) private var microphonePreferenceRawValue = MicrophonePreference.default.rawValue
@@ -1024,6 +1028,14 @@ struct DictationSettingsView: View {
                     }
                 }
             }
+            if showsSerbianLatin {
+                Toggle(isOn: $serbianLatin) {
+                    SettingLabel(
+                        "Serbian in Latin letters",
+                        detail: "\"Добар дан\" comes out as \"Dobar dan\"."
+                    )
+                }
+            }
             if selectedLanguage == .hindi {
                 Toggle(isOn: $hinglish) {
                     SettingLabel(
@@ -1180,6 +1192,15 @@ struct DictationSettingsView: View {
     private var showsChineseScript: Bool {
         [.automatic, .mandarinChinese, .cantonese].contains(selectedLanguage)
             || selectedChineseScript != .unchanged
+    }
+
+    /// With Automatic, only for someone who has Serbian on this iPhone: nobody
+    /// else has a use for the row.
+    private var showsSerbianLatin: Bool {
+        selectedLanguage == .serbian || serbianLatin
+            || (selectedLanguage == .automatic && KeyboardInputLanguages.spoken.contains {
+                LocalModelCatalog.normalizedLanguageCode($0) == "sr"
+            })
     }
 
     /// The stored target, before resolving: `ModelTranslationSupport.summary`

@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.vocahq.vocaphone.core.ChineseScript
+import com.vocahq.vocaphone.core.SerbianLatin
 import com.vocahq.vocaphone.core.DictationTone
 import com.vocahq.vocaphone.core.FloatingMicApps
 import com.vocahq.vocaphone.core.MaximumRecordingLength
@@ -348,6 +349,8 @@ data class VocaPhoneSettings(
     val spokenLists: Boolean = false,
     /** Which characters Chinese dictation is written in. See [ChineseScript]. */
     val chineseScript: ChineseScript = ChineseScript.DEFAULT,
+    /** Whether Serbian dictation is written in Latin letters. See [SerbianLatin]. */
+    val serbianLatin: Boolean = false,
     val dictationTone: DictationTone = DictationTone.DEFAULT,
     val microphone: MicrophonePreference = MicrophonePreference.DEFAULT,
     val audioRetention: AudioRetention = AudioRetention.DEFAULT,
@@ -996,6 +999,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setChineseScript(script: ChineseScript) = put(Keys.CHINESE_SCRIPT, script.storedValue)
 
+    suspend fun setSerbianLatin(enabled: Boolean) = put(Keys.SERBIAN_LATIN, enabled)
+
     suspend fun setStopAfterPause(enabled: Boolean) = put(Keys.STOP_AFTER_PAUSE, enabled)
 
     suspend fun setTranscribeWhileRecording(enabled: Boolean) = put(Keys.TRANSCRIBE_WHILE_RECORDING, enabled)
@@ -1333,6 +1338,7 @@ class SettingsRepository(private val context: Context) {
             preferences[Keys.STOP_AFTER_PAUSE] = next.stopAfterPause
             preferences[Keys.MAXIMUM_RECORDING_MINUTES] = next.maximumRecordingLength.minutes
             preferences[Keys.CHINESE_SCRIPT] = next.chineseScript.storedValue
+            preferences[Keys.SERBIAN_LATIN] = next.serbianLatin
             preferences[Keys.USE_NEARBY_TEXT] = next.useNearbyText
             preferences[Keys.TRANSCRIPTION_QUALITY] = next.transcriptionQuality.storedValue
             preferences[Keys.GRAMMAR_SURE_ONLY] = next.grammarSureOnly
@@ -1517,6 +1523,7 @@ class SettingsRepository(private val context: Context) {
         spokenPunctuation = this[Keys.SPOKEN_PUNCTUATION] ?: false,
         spokenLists = this[Keys.SPOKEN_LISTS] ?: false,
         chineseScript = ChineseScript.fromStored(this[Keys.CHINESE_SCRIPT]),
+        serbianLatin = this[Keys.SERBIAN_LATIN] ?: false,
         numberRowEnabled = this[Keys.NUMBER_ROW] ?: false,
         keyboardHeight = KeyboardHeight.fromStored(this[Keys.KEYBOARD_HEIGHT]),
         splitKeyboard = SplitKeyboard.fromStored(this[Keys.SPLIT_KEYBOARD]),
@@ -1623,6 +1630,7 @@ class SettingsRepository(private val context: Context) {
         val NUMBERS_AS_DIGITS = booleanPreferencesKey("numbers_as_digits")
         val SMALL_NUMBERS_AS_WORDS = booleanPreferencesKey("small_numbers_as_words")
         val CHINESE_SCRIPT = stringPreferencesKey("chinese_script")
+        val SERBIAN_LATIN = booleanPreferencesKey("serbian_latin")
         val STOP_AFTER_PAUSE = booleanPreferencesKey("stop_after_pause")
         val TRANSCRIBE_WHILE_RECORDING = booleanPreferencesKey("transcribe_while_recording")
         val MAXIMUM_RECORDING_MINUTES = intPreferencesKey("maximum_recording_minutes")

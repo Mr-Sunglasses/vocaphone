@@ -346,6 +346,7 @@ enum BackupSettings {
             }
         ),
         choice("chineseScript", Keys.chineseScriptKey, ChineseScript.unchanged),
+        bool("serbianLatin", Keys.serbianLatinKey, false),
         bool("useNearbyText", Local.nearbyTextKey, true),
         choice("transcriptionQuality", Local.qualityKey, TranscriptionQuality.default),
         bool("learnFromCorrections", CorrectionLearningPreferences.enabledKey, true),

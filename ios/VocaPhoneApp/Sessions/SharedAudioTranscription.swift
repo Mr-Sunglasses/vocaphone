@@ -194,6 +194,7 @@ final class SharedAudioTranscription {
         let smallNumbersAsWords = KeyboardPreferences.smallNumbersAsWords
         let spokenEmoji = KeyboardPreferences.spokenEmoji
         let chineseScript = KeyboardPreferences.chineseScript
+        let serbianLatin = KeyboardPreferences.serbianLatin
         let snippets = SnippetStore.snippets
         let vocabulary = CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary)
         let replacements = LocalTranscriptionPreferences.replacements
@@ -213,6 +214,7 @@ final class SharedAudioTranscription {
                 smallNumbersAsWords: smallNumbersAsWords,
                 spokenEmoji: spokenEmoji,
                 chineseScript: chineseScript,
+                serbianLatin: serbianLatin,
                 snippets: snippets,
                 vocabulary: vocabulary,
                 replacements: replacements,
@@ -265,6 +267,7 @@ final class SharedAudioTranscription {
                 smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
                 spokenEmoji: KeyboardPreferences.spokenEmoji,
                 chineseScript: KeyboardPreferences.chineseScript,
+                serbianLatin: KeyboardPreferences.serbianLatin,
                 tagger: { PosTagger.appShared }
             )
         }

@@ -730,6 +730,7 @@ enum KeyboardPreferences {
     static let transcriptionLanguageKey = "transcriptionLanguage"
     static let translateToKey = "translateTo"
     static let chineseScriptKey = "chineseScript"
+    static let serbianLatinKey = "serbianLatin"
     static let microphonePreferenceKey = "microphonePreference"
     static let recordingSoundsKey = "recordingSoundsEnabled"
     static let stopAfterPauseKey = "stopAfterPause"
@@ -1530,6 +1531,12 @@ enum KeyboardPreferences {
         set {
             defaults?.set(newValue.rawValue, forKey: chineseScriptKey)
         }
+    }
+
+    /// Whether Serbian dictation is written in Latin letters. See ``SerbianLatin``.
+    static var serbianLatin: Bool {
+        get { boolean(serbianLatinKey, default: false) }
+        set { defaults?.set(newValue, forKey: serbianLatinKey) }
     }
 
     /// Languages the active model can translate into; empty when it cannot.

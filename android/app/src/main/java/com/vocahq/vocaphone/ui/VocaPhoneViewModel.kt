@@ -555,6 +555,9 @@ class VocaPhoneViewModel @JvmOverloads constructor(
             }
         }
 
+    fun setSerbianLatin(enabled: Boolean) =
+        viewModelScope.launch { container.settings.setSerbianLatin(enabled) }
+
     fun setDictationTone(tone: DictationTone) {
         previewJob?.cancel()
         _tonePreviewListening.value = false

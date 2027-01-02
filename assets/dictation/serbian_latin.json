@@ -1,0 +1,24 @@
+{
+  "_about": "Serbian in Latin letters. Read by SerbianLatinTest.kt and SerbianLatinTests.swift. Language is auto unless a case names one.",
+  "convert": [
+    {"text": "Љубазни фењерџија чађавог лица хоће да ми покаже штос.", "expected": "Ljubazni fenjerdžija čađavog lica hoće da mi pokaže štos."},
+    {"text": "абвгдђежзијклљмнњопрстћуфхцчџш", "expected": "abvgdđežzijklljmnnjoprstćufhcčdžš"},
+    {"text": "АБВГДЂЕЖЗИЈКЛМНОПРСТЋУФХЦЧШ", "expected": "ABVGDĐEŽZIJKLMNOPRSTĆUFHCČŠ"},
+    {"text": "Добар дан. Како сте?", "language": "sr", "expected": "Dobar dan. Kako ste?"},
+    {"text": "Добар дан.", "language": "sr-RS", "expected": "Dobar dan."},
+    {"text": "Његош, Џеј и Љиља", "language": "sr", "expected": "Njegoš, Džej i Ljilja"},
+    {"text": "ЉУБАВ И КОЊ", "language": "sr", "expected": "LJUBAV I KONJ"},
+    {"text": "Њ", "language": "sr", "expected": "Nj"},
+    {"text": "Пошаљи ми link на WhatsApp у 15:30.", "expected": "Pošalji mi link na WhatsApp u 15:30."},
+    {"text": "Први ред\nДруги ред", "expected": "Prvi red\nDrugi red"},
+    {"text": "Сутра је састанак 👍🏽", "expected": "Sutra je sastanak 👍🏽"},
+    {"text": "Dobar dan, kako ste?", "expected": "Dobar dan, kako ste?"},
+    {"text": "Здравствуйте, как дела?", "expected": "Здравствуйте, как дела?"},
+    {"text": "Добър ден, как сте?", "expected": "Добър ден, как сте?"},
+    {"text": "Ќе одам дома.", "expected": "Ќе одам дома."},
+    {"text": "Он је рекао здраво. Это было вчера. Хвала!", "expected": "On je rekao zdravo. Это было вчера. Hvala!"},
+    {"text": "Добар дан.", "language": "ru", "expected": "Добар дан."},
+    {"text": "Добар дан.", "language": "bg", "expected": "Добар дан."},
+    {"text": "", "expected": ""}
+  ]
+}

@@ -773,6 +773,7 @@ final class KeyboardDictation {
             smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
             spokenEmoji: KeyboardPreferences.spokenEmoji,
             chineseScript: KeyboardPreferences.chineseScript,
+            serbianLatin: KeyboardPreferences.serbianLatin,
             // Spelling in this process only: the terms are never sent.
             contextTerms: current.contextTerms
         )

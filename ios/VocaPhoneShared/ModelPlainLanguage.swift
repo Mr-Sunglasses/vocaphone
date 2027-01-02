@@ -150,7 +150,7 @@ struct ModelPlainLanguage: Sendable, Equatable {
         ),
         "tinyasr-bg-sr-hr-sl": .init(
             title: "Small Bulgarian, Serbian, Croatian, Slovenian",
-            summary: "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic.",
+            summary: "Made for Bulgarian, Serbian, Croatian and Slovenian, and tells them apart after every pause: accurate, in a very small download. Writes Serbian in Cyrillic, which Settings can turn into Latin letters.",
             accuracy: 4, speed: 4
         ),
         "tinyasr-ro": .init(

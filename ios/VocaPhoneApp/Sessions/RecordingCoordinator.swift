@@ -2310,6 +2310,7 @@ final class RecordingCoordinator {
                 smallNumbersAsWords: KeyboardPreferences.smallNumbersAsWords,
                 spokenEmoji: KeyboardPreferences.spokenEmoji,
                 chineseScript: KeyboardPreferences.chineseScript,
+                serbianLatin: KeyboardPreferences.serbianLatin,
                 contextTerms: nearbyTerms,
                 tagger: { PosTagger.appShared }
             )
@@ -2474,6 +2475,7 @@ final class RecordingCoordinator {
             let smallNumbersAsWords = KeyboardPreferences.smallNumbersAsWords
             let spokenEmoji = KeyboardPreferences.spokenEmoji
             let chineseScript = KeyboardPreferences.chineseScript
+            let serbianLatin = KeyboardPreferences.serbianLatin
             let snippets = SnippetStore.snippets
             let vocabulary = CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary)
             let replacements = LocalTranscriptionPreferences.replacements
@@ -2496,6 +2498,7 @@ final class RecordingCoordinator {
                     smallNumbersAsWords: smallNumbersAsWords,
                     spokenEmoji: spokenEmoji,
                     chineseScript: chineseScript,
+                    serbianLatin: serbianLatin,
                     snippets: snippets,
                     vocabulary: vocabulary,
                     replacements: replacements,

@@ -536,6 +536,7 @@ fun VocaPhoneApp(
                 onSmallNumbersAsWords = { viewModel.setSmallNumbersAsWords(it) },
                 onSpokenEmoji = { viewModel.setSpokenEmoji(it) },
                 onChineseScript = { viewModel.setChineseScript(it) },
+                onSerbianLatin = { viewModel.setSerbianLatin(it) },
                 onDictationTone = { viewModel.setDictationTone(it) },
                 onStopAfterPause = { viewModel.setStopAfterPause(it) },
                 onMaximumRecordingLength = { viewModel.setMaximumRecordingLength(it) },

@@ -18,7 +18,9 @@ import Foundation
 ///    that reads words, so repair, custom vocabulary and snippets all see the
 ///    characters the user writes — a custom 軟體 is never compared with the
 ///    model's 软件. Every route and every style, `raw` included: it is a
-///    choice of writing system, not an edit.
+///    choice of writing system, not an edit. Serbian in Latin letters
+///    (``SerbianLatin``), when that is on, is the same kind of choice and
+///    happens here too.
 /// 3. Repair — the one stage allowed to change the words, and only when the
 ///    user has left Clean up speech on. It runs before styling because it is
 ///    what puts the sentence boundaries *there*: styling capitalizes and
@@ -103,6 +105,7 @@ enum DictatedTranscript {
         smallNumbersAsWords: Bool = false,
         spokenEmoji: Bool,
         chineseScript: ChineseScript = .unchanged,
+        serbianLatin: Bool = false,
         snippets: [Snippet] = SnippetStore.snippets,
         snippetExpander: SnippetExpanding = SnippetExpander(),
         vocabulary: [String] = CustomVocabulary.terms(LocalTranscriptionPreferences.customVocabulary),
@@ -120,6 +123,9 @@ enum DictatedTranscript {
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech: speech, language: language),
             script: chineseScript, language: language
         )
+        if serbianLatin {
+            cleaned = SerbianLatin.apply(cleaned, language: language)
+        }
         // Before styling, so the style applies to the Latin words. Hindi in
         // Latin letters then takes Latin punctuation (``SentencePunctuation``).
         if hinglish, HinglishRomanizer.applies(to: language) {

@@ -84,6 +84,7 @@ internal object BackupSettings {
             copy(maximumRecordingLength = it)
         },
         choice("chineseScript", ChineseScript.entries, { it.storedValue }, { it.chineseScript }) { copy(chineseScript = it) },
+        bool("serbianLatin", { it.serbianLatin }) { copy(serbianLatin = it) },
         bool("useNearbyText", { it.useNearbyText }) { copy(useNearbyText = it) },
         choice("transcriptionQuality", TranscriptionQuality.entries, { it.storedValue }, { it.transcriptionQuality }) {
             copy(transcriptionQuality = it)

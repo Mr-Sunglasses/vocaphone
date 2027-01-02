@@ -331,6 +331,21 @@ when Language is Automatic, Mandarin or Cantonese.
 - The words shown while you speak are the model's own. The conversion runs
   once, on the finished transcript.
 
+## Serbian came out in Cyrillic
+
+TinyASR writes Serbian only in Cyrillic. **Serbian in Latin letters** (Settings →
+Dictation) converts the finished text: "Добар дан" becomes "Dobar dan". The row
+shows when Language is Serbian, or Automatic on a phone that has Serbian among
+its languages or keyboards.
+
+- The conversion is letter for letter, on the phone, and applies to every writing
+  style, Raw included.
+- With Automatic, a sentence holding a letter Serbian does not have is left alone,
+  so Russian, Ukrainian and Bulgarian stay as they are. A short sentence without
+  one ("Да.") is converted. Any other pinned language is never converted.
+- The words shown while you speak are the model's own. The conversion runs
+  once, on the finished transcript.
+
 ## Some numbers stayed as words
 
 **Write numbers as digits** (Settings → Dictation) converts what it can read as

@@ -298,6 +298,7 @@ class SharedAudioTranscriber(
             smallNumbersAsWords = configuration.smallNumbersAsWords,
             spokenEmoji = configuration.spokenEmoji,
             chineseScript = configuration.chineseScript,
+            serbianLatin = configuration.serbianLatin,
             snippets = configuration.snippets,
             vocabulary = CustomVocabulary.terms(configuration.whisperVocabulary),
             replacements = configuration.replacements,

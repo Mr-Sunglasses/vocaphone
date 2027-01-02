@@ -20,7 +20,8 @@ import com.vocahq.vocaphone.writing.PosTagger
  *    that reads words, so repair, custom vocabulary and snippets all see the
  *    characters the user writes — a custom 軟體 is never compared with the
  *    model's 软件. Every route and every style, `RAW` included: it is a choice
- *    of writing system, not an edit.
+ *    of writing system, not an edit. Serbian in Latin letters ([SerbianLatin]),
+ *    when that is on, is the same kind of choice and happens here too.
  * 3. Repair — the one stage allowed to change the words, and only when the user
  *    has left Clean up speech on. First, spoken self-corrections of the same
  *    kind ("Tuesday, um, no, Wednesday" → "Wednesday"; [SpokenCorrections]),
@@ -99,6 +100,7 @@ object DictatedTranscript {
         smallNumbersAsWords: Boolean = false,
         spokenEmoji: Boolean = false,
         chineseScript: ChineseScript = ChineseScript.UNCHANGED,
+        serbianLatin: Boolean = false,
         snippets: List<Snippet> = emptyList(),
         vocabulary: List<String> = emptyList(),
         replacements: List<WordReplacement> = emptyList(),
@@ -109,11 +111,12 @@ object DictatedTranscript {
         pauseStopRepair: Boolean = true,
         posTagger: () -> PosTagger? = { null },
     ): String {
-        val cleaned = TraditionalChinese.apply(
+        val modelScript = TraditionalChinese.apply(
             HallucinationGuard.filter(TranscriptSanitizer.clean(raw), speech, language),
             chineseScript,
             language,
         )
+        val cleaned = if (serbianLatin) SerbianLatin.apply(modelScript, language) else modelScript
         val pauseStops = if (pauseStopRepair) {
             // Repair runs once per dictated line; the tagger still loads once.
             val tagger = lazy(LazyThreadSafetyMode.NONE) { posTagger() }

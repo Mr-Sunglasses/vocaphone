@@ -87,6 +87,7 @@ import com.vocahq.vocaphone.local.LocalModelCatalog
 import com.vocahq.vocaphone.local.LocalModelDescriptor
 import com.vocahq.vocaphone.local.LocalModelEngine
 import com.vocahq.vocaphone.local.LocalModelState
+import com.vocahq.vocaphone.local.catalogLanguageCode
 import com.vocahq.vocaphone.settings.AudioRetention
 import com.vocahq.vocaphone.settings.AutocorrectStrength
 import com.vocahq.vocaphone.settings.BlockedSuggestions
@@ -171,6 +172,7 @@ fun SettingsScreen(
     onSmallNumbersAsWords: (Boolean) -> Unit = {},
     onSpokenEmoji: (Boolean) -> Unit,
     onChineseScript: (ChineseScript) -> Unit,
+    onSerbianLatin: (Boolean) -> Unit,
     onDictationTone: (DictationTone) -> Unit,
     onStopAfterPause: (Boolean) -> Unit,
     onMaximumRecordingLength: (MaximumRecordingLength) -> Unit,
@@ -766,6 +768,25 @@ fun SettingsScreen(
                             label = { it.displayName },
                             detail = { it.detail },
                             onSelect = onChineseScript,
+                        )
+                        SettingsDivider()
+                    }
+                    // With Automatic, only for someone who has Serbian on this
+                    // phone: nobody else has a use for the row.
+                    val speaksSerbian = remember(settings) {
+                        KeyboardInputLanguages.spoken(context, settings)
+                            .any { catalogLanguageCode(it) == TranscriptionLanguage.SERBIAN.wireValue }
+                    }
+                    if (
+                        settings.effectiveLanguage == TranscriptionLanguage.SERBIAN ||
+                        settings.serbianLatin ||
+                        (settings.effectiveLanguage == TranscriptionLanguage.AUTOMATIC && speaksSerbian)
+                    ) {
+                        SettingsSwitchRow(
+                            title = "Serbian in Latin letters",
+                            supporting = "“Добар дан” comes out as “Dobar dan”.",
+                            checked = settings.serbianLatin,
+                            onCheckedChange = onSerbianLatin,
                         )
                         SettingsDivider()
                     }

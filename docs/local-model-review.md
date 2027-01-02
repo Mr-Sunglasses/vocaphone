@@ -723,7 +723,7 @@ clean read speech, and nothing was measured on a phone.
 | `tinyasr-yue` (42 MB) | Cantonese (CER) | 10.67 | SenseVoice **7.53** |
 
 Serbian and Cantonese are compared in one script: Whisper Small writes Serbian in
-Latin letters, where TinyASR writes only Cyrillic, and SenseVoice writes simplified
+Latin letters, where TinyASR writes only Cyrillic (a setting converts it), and SenseVoice writes simplified
 characters. Whisper Small writes Bengali in Latin letters and Gujarati in
 Devanagari, which is counted as the errors it is.
 
