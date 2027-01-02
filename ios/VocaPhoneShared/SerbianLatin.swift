@@ -52,6 +52,18 @@ enum SerbianLatin {
         }.joined()
     }
 
+    /// "sr" when every letter of `text` is Serbian and one is only Serbian, else
+    /// `language`. Asked of the model's own text, before a replacement can take
+    /// the letter that says so.
+    static func detect(_ text: String, language: String) -> String {
+        let range = NSRange(text.startIndex..., in: text)
+        let letters = webAddress?.stringByReplacingMatches(in: text, range: range, withTemplate: "") ?? text
+        let serbian = !language.lowercased().hasPrefix("mk")
+            && letters.unicodeScalars.contains(where: isOnlySerbian)
+            && !letters.unicodeScalars.contains(where: isForeign)
+        return serbian ? "sr" : language
+    }
+
     /// Each sentence with the marks and quotes that close it; together they are all of the text.
     private static func sentences(_ text: [Unicode.Scalar], inAddress: [Bool]) -> [Range<Int>] {
         var parts: [Range<Int>] = []

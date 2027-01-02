@@ -95,6 +95,26 @@ class SerbianLatinTest {
         }
     }
 
+    /** The same with digits on or off, and whatever a replacement took out. */
+    @Test
+    fun `what the user saved does not change what is converted`() {
+        for (digits in listOf(true, false)) {
+            fun finished(text: String, snippets: List<Snippet>, replacements: List<WordReplacement> = emptyList()) =
+                DictatedTranscript.finished(
+                    text, style = WritingStyle.FORMAL, repairSpeech = true, numbersAsDigits = digits,
+                    serbianLatin = true, snippets = snippets, replacements = replacements,
+                )
+            assertEquals(
+                "Zovem se George.",
+                finished("Зовем се Ђорђе.", emptyList(), listOf(WordReplacement(heard = "Ђорђе", written = "George"))),
+            )
+            assertEquals(
+                "Ovo Ana.",
+                finished("Ово је мој потпис.", listOf(Snippet("1", "је мој потпис", "Ana"), Snippet("2", "0", "nula"))),
+            )
+        }
+    }
+
     /** The user's own words are spelled the way they write, so they meet the converted text. */
     @Test
     fun `custom words in Latin letters are found`() {

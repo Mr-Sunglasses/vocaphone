@@ -233,7 +233,7 @@ object DictatedTranscript {
             if (layout == null) text else SpokenLists.mark(text, layout, keepingStops = namedStops)
         fun inLatin(text: String): String = SerbianLatin.apply(
             text,
-            language,
+            SerbianLatin.detect(cleaned, language),
             kept = SnippetExpander.triggerRanges(text, snippets),
         ) { part ->
             if (style == WritingStyle.RAW) return@apply part
@@ -252,7 +252,16 @@ object DictatedTranscript {
             return SnippetExpander.expand(if (serbianLatin) inLatin(text) else text, snippets)
         }
 
-        val protected = SnippetExpander.protect(emojified, snippets)
+        // With Serbian still to convert, each trigger is masked as itself, so the
+        // conversion reads it and the snippets expand after it.
+        val protected = SnippetExpander.protect(
+            emojified,
+            if (serbianLatin) {
+                snippets.filter { it.expansion.isNotBlank() }.map { it.copy(expansion = it.trigger) }
+            } else {
+                snippets
+            },
+        )
         val digited = SpokenNumbers.digitsIn(protected.text, smallNumbersAsWords)
         val newspaper = smallNumbersAsWords && style != WritingStyle.RAW &&
             TranscriptRepair.isEnglish(digited, language, isDictionaryWord)
@@ -267,8 +276,8 @@ object DictatedTranscript {
                 digited
             },
         )
-        // The triggers found before the digits are masked; any saved in Latin letters are not.
-        return protected.restore(if (serbianLatin) SnippetExpander.expand(inLatin(text), snippets) else text)
+        val restored = protected.restore(text)
+        return if (serbianLatin) SnippetExpander.expand(inLatin(restored), snippets) else restored
     }
 
     /** Step 6: the user's replacements, then their custom words. */

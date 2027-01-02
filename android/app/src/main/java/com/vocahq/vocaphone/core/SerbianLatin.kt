@@ -45,6 +45,18 @@ object SerbianLatin {
         }
     }
 
+    /**
+     * "sr" when every letter of [text] is Serbian and one is only Serbian, else
+     * [language]. Asked of the model's own text, before a replacement can take
+     * the letter that says so.
+     */
+    fun detect(text: String, language: String): String {
+        val letters = WEB_ADDRESS.replace(text, "")
+        val serbian = !language.startsWith("mk", ignoreCase = true) &&
+            letters.any(::isOnlySerbian) && letters.none(::isForeign)
+        return if (serbian) "sr" else language
+    }
+
     /** Each sentence with the marks and quotes that close it; together they are all of [text]. */
     private fun sentences(text: String, addresses: List<IntRange>): List<IntRange> {
         val parts = mutableListOf<IntRange>()

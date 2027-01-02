@@ -91,6 +91,27 @@ struct SerbianLatinTests {
         }
     }
 
+    /// The same with digits on or off, and whatever a replacement took out.
+    @Test func whatTheUserSavedDoesNotChangeWhatIsConverted() {
+        for digits in [true, false] {
+            func finished(_ text: String, snippets: [Snippet], replacements: [WordReplacement] = []) -> String {
+                DictatedTranscript.finished(
+                    text, style: .formal, repairSpeech: true, numbersAsDigits: digits, spokenEmoji: false,
+                    serbianLatin: true, snippets: snippets, vocabulary: [], replacements: replacements
+                )
+            }
+            #expect(
+                finished("Зовем се Ђорђе.", snippets: [], replacements: [WordReplacement(heard: "Ђорђе", written: "George")])
+                    == "Zovem se George."
+            )
+            #expect(
+                finished("Ово је мој потпис.", snippets: [
+                    Snippet(trigger: "је мој потпис", expansion: "Ana"), Snippet(trigger: "0", expansion: "nula"),
+                ]) == "Ovo Ana."
+            )
+        }
+    }
+
     /// The user's own words are spelled the way they write, so they meet the converted text.
     @Test func customWordsInLatinLettersAreFound() {
         #expect(finished("Зовем се ђорђе.", on: true, vocabulary: ["Đorđe"]) == "Zovem se Đorđe.")

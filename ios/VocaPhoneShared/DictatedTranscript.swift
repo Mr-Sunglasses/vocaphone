@@ -264,7 +264,9 @@ enum DictatedTranscript {
         let listed = layout.map { SpokenLists.mark(digited, layout: $0, keepingStops: namedStops) } ?? digited
         guard serbianLatin else { return snippetExpander.expand(in: listed, using: snippets) }
         let latin = SerbianLatin.apply(
-            listed, language: language, kept: SnippetExpander.triggerRanges(in: listed, using: snippets)
+            listed,
+            language: SerbianLatin.detect(cleaned, language: language),
+            kept: SnippetExpander.triggerRanges(in: listed, using: snippets)
         ) { part in
             guard style != .raw else { return part }
             let spelled = spell(
