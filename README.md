@@ -213,6 +213,9 @@ cd vocaphone
 On an existing clone: `git submodule update --init --recursive`. The first
 iOS build downloads the pinned `sherpa-onnx` package; `just ios fetch` only
 prefetches it.
+Both apps also build TinyASR's engine, which is written in Rust: install
+[rustup](https://rustup.rs) once, and the first build fetches the compiler it
+needs.
 Pin bumps live in
 [CONTRIBUTING.md](CONTRIBUTING.md#gateway-submodule-pin-dev-vs-ship).
 

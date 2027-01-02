@@ -1,10 +1,15 @@
 import Foundation
 
-/// One sherpa-onnx recognizer. The C bridge keeps the Swift side independent
-/// of the large generated API surface and exposes only the offline ASR calls
-/// VocaPhone needs.
+/// One recognizer: sherpa-onnx's, or TinyASR's own engine for `.tinyAsr`. The C
+/// bridge keeps the Swift side independent of sherpa-onnx's large generated API
+/// surface and exposes only the offline ASR calls VocaPhone needs.
 final class SherpaRecognizer: @unchecked Sendable {
-    private let native: UnsafeMutableRawPointer
+    private enum Engine {
+        case sherpa(UnsafeMutableRawPointer)
+        case tinyAsr(TinyAsrEngine)
+    }
+
+    private let engine: Engine
     /// sherpa-onnx recognizers are mutable native objects. Incremental decoding
     /// runs off the main actor while a retry or settings preparation can also
     /// reach this instance, so one recognizer must never decode two streams at
@@ -27,14 +32,14 @@ final class SherpaRecognizer: @unchecked Sendable {
     private let soleLanguage: String
 
     private init(
-        native: UnsafeMutableRawPointer,
+        engine: Engine,
         translating: Bool = false,
         featureDither: Float = 0,
         lowercasesCapitals: Bool = false,
         takesHotwords: Bool = false,
         soleLanguage: String = ""
     ) {
-        self.native = native
+        self.engine = engine
         self.translating = translating
         self.featureDither = featureDither
         self.lowercasesCapitals = lowercasesCapitals
@@ -43,7 +48,7 @@ final class SherpaRecognizer: @unchecked Sendable {
     }
 
     deinit {
-        VocaPhoneSherpaDestroy(native)
+        if case let .sherpa(native) = engine { VocaPhoneSherpaDestroy(native) }
     }
 
     static func create(
@@ -57,6 +62,11 @@ final class SherpaRecognizer: @unchecked Sendable {
     ) throws -> SherpaRecognizer {
         guard let family = model.sherpaFamily else {
             throw LocalModelManagerError.unsupportedModel(model.id)
+        }
+        if family == .tinyAsr {
+            return SherpaRecognizer(
+                engine: .tinyAsr(try TinyAsrEngine.create(model: model, directory: directory, threads: threads))
+            )
         }
 
         func path(_ name: String) throws -> String {
@@ -105,7 +115,7 @@ final class SherpaRecognizer: @unchecked Sendable {
                 quantizedOrPlain("encoder"), quantizedOrPlain("decoder"),
                 quantizedOrPlain("joiner"), ""
             ]
-        case .zipformerTransducer, .tinyAsr:
+        case .zipformerTransducer:
             models = try [
                 icefallGraph("encoder"), icefallGraph("decoder"), icefallGraph("joiner"), ""
             ]
@@ -130,6 +140,8 @@ final class SherpaRecognizer: @unchecked Sendable {
                 atPath: directory.appendingPathComponent("model.onnx").path
             ) ? "model.onnx" : "model.int8.onnx"
             models = try [path(name), "", "", ""]
+        case .tinyAsr:
+            throw LocalModelManagerError.unsupportedModel(model.id)
         }
 
         let languageHint: String
@@ -187,7 +199,7 @@ final class SherpaRecognizer: @unchecked Sendable {
         // Only the families that can honour a target are translating, whatever
         // the caller asked for.
         return SherpaRecognizer(
-            native: native,
+            engine: .sherpa(native),
             translating: family.acceptsLanguage && !translateTo.isEmpty,
             featureDither: family.featureDither,
             lowercasesCapitals: family.transcribesInCapitals,
@@ -213,7 +225,11 @@ final class SherpaRecognizer: @unchecked Sendable {
     ///
     /// `hotwords` is what `RecognitionHints.sherpaHotwords` made of the user's
     /// vocabulary for this family, or nil. Every window decodes with it.
-    func transcribe(_ samples: [Float], hotwords: String? = nil) -> SherpaDecodeOutcome {
+    /// `languages` is what `candidateLanguages` made of the user's languages for
+    /// this model; each window listens for which of them it is in.
+    func transcribe(
+        _ samples: [Float], hotwords: String? = nil, languages: [String] = []
+    ) -> SherpaDecodeOutcome {
         var transcript = SherpaTranscript.empty
         var previousEnd = 0
         var loudestSoFar = 0.0
@@ -244,7 +260,7 @@ final class SherpaRecognizer: @unchecked Sendable {
             )
             let outcome = SherpaEmptyChunkRecovery.decode(
                 samples: bounded,
-                decodeOnce: { self.decode($0, hotwords: hotwords) },
+                decodeOnce: { self.decode($0, hotwords: hotwords, languages: languages) },
                 deduplicateOverlap: !translating,
                 recoverAudibleShortInput: carriesNewSpeech
             )
@@ -261,10 +277,12 @@ final class SherpaRecognizer: @unchecked Sendable {
         return .decoded(transcript.trimmed)
     }
 
-    func transcribeChunk(_ samples: [Float], hotwords: String? = nil) -> SherpaDecodeOutcome {
+    func transcribeChunk(
+        _ samples: [Float], hotwords: String? = nil, languages: [String] = []
+    ) -> SherpaDecodeOutcome {
         SherpaEmptyChunkRecovery.decode(
             samples: samples,
-            decodeOnce: { self.decode($0, hotwords: hotwords) },
+            decodeOnce: { self.decode($0, hotwords: hotwords, languages: languages) },
             deduplicateOverlap: !translating
         )
     }
@@ -273,20 +291,29 @@ final class SherpaRecognizer: @unchecked Sendable {
     /// when the first stopped before the speech did or looped on a hotword
     /// (`SherpaHotwordCheck`): the user's spelling is never worth a lost or a
     /// garbled sentence.
-    private func decode(_ samples: [Float], hotwords: String?) -> SherpaDecodeOutcome {
-        guard takesHotwords, let hotwords, !hotwords.isEmpty else {
-            return decodeOnce(samples, hotwords: hotwords).outcome
+    private func decode(_ samples: [Float], hotwords: String?, languages: [String]) -> SherpaDecodeOutcome {
+        let native: UnsafeMutableRawPointer
+        switch engine {
+        case let .tinyAsr(engine):
+            decodeLock.lock()
+            defer { decodeLock.unlock() }
+            return engine.decode(samples, languages: languages)
+        case let .sherpa(recognizer):
+            native = recognizer
         }
-        let (outcome, lastTokenSeconds) = decodeOnce(samples, hotwords: hotwords)
+        guard takesHotwords, let hotwords, !hotwords.isEmpty else {
+            return decodeOnce(native, samples, hotwords: hotwords).outcome
+        }
+        let (outcome, lastTokenSeconds) = decodeOnce(native, samples, hotwords: hotwords)
         guard case let .decoded(transcript) = outcome else { return outcome }
         let stoppedEarly = SherpaHotwordCheck.stoppedEarly(samples, lastTokenSeconds: lastTokenSeconds)
         let repeats = SherpaHotwordCheck.repeatsAHotword(transcript.text, hotwords: hotwords)
         guard stoppedEarly || repeats else { return outcome }
-        return decodeOnce(samples, hotwords: nil).outcome
+        return decodeOnce(native, samples, hotwords: nil).outcome
     }
 
     private func decodeOnce(
-        _ samples: [Float], hotwords: String?
+        _ native: UnsafeMutableRawPointer, _ samples: [Float], hotwords: String?
     ) -> (outcome: SherpaDecodeOutcome, lastTokenSeconds: Double?) {
         guard !samples.isEmpty else { return (.failed(.invalidArgument), nil) }
         let samples = SherpaFeatureDither.applied(to: samples, dither: featureDither)
@@ -355,7 +382,8 @@ private extension SherpaFamily {
         case .omnilingualCtc: 8
         case .zipformerTransducer: 9
         case .qwen3Asr: 10
-        case .tinyAsr: 11
+        // Its own engine; the bridge never sees it.
+        case .tinyAsr: -1
         }
     }
 }
@@ -368,11 +396,12 @@ extension SherpaIncrementalSession {
         chunks: AsyncStream<Data>,
         recognizer: SherpaRecognizer,
         hotwords: String? = nil,
+        languages: [String] = [],
         detector: (@Sendable () -> SpeechActivityDetecting?)? = nil,
         onText: (@Sendable (String) -> Void)? = nil
     ) {
         self.init(chunks: chunks, detector: detector, onText: onText) {
-            recognizer.transcribeChunk($0, hotwords: hotwords)
+            recognizer.transcribeChunk($0, hotwords: hotwords, languages: languages)
         }
     }
 }

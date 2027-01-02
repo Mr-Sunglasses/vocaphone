@@ -619,6 +619,7 @@ enum SettingsRestore {
                 if defaults.string(forKey: LocalTranscriptionPreferences.modelKey) != model.id {
                     defaults.set(model.id, forKey: LocalTranscriptionPreferences.modelKey)
                     defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelReplacementKey)
+                    defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelLanguageKey)
                 }
                 report.model = .selected(model.id)
             }

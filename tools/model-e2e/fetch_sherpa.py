@@ -8,17 +8,21 @@ output directory is safe to reuse.
 
     tools/model-e2e/fetch_sherpa.py parakeet-tdt-ctc-110m-en ios/build/model-e2e
 
+A file pinned as a gzip (`unpacked` in the pins) is kept beside what it unpacks
+to, so that it need not be fetched again either.
+
 Writes `<out>/<model id>/...`, the layout `LocalModelManager` uses on the phone,
 and prints the model directory.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 from pathlib import Path
 
-from fetch_whisper import fetch
+from fetch_whisper import fetch, sha256
 
 PINS = Path(__file__).resolve().parents[2] / "ios/VocaPhoneApp/Models/sherpa_model_pins.json"
 
@@ -38,12 +42,25 @@ def plan(model_id: str, out: Path) -> list[tuple[str, Path, int, str]]:
             else f"{base}/{prefix}/{file['path']}"
             if prefix
             else f"{base}/{file['path']}",
-            out / model_id / file["path"],
+            out / model_id / (file["path"] + (".gz" if "unpacked" in file else "")),
             file["size"],
             file["sha256"],
         )
         for file in model["files"]
     ]
+
+
+def unpack(model_id: str, out: Path) -> None:
+    for file in json.loads(PINS.read_text())["models"][model_id]["files"]:
+        if "unpacked" not in file:
+            continue
+        destination = out / model_id / file["path"]
+        pinned = file["unpacked"]
+        contents = gzip.decompress(destination.with_name(destination.name + ".gz").read_bytes())
+        destination.write_bytes(contents)
+        if len(contents) != pinned["size"] or sha256(destination) != pinned["sha256"]:
+            destination.unlink()
+            sys.exit(f"{destination}: its contents do not match the pin")
 
 
 def all_plans(out: Path) -> list[tuple[str, Path, int, str]]:
@@ -57,6 +74,7 @@ def main() -> None:
     model_id, out = sys.argv[1], Path(sys.argv[2])
     for entry in plan(model_id, out):
         fetch(*entry)
+    unpack(model_id, out)
     print(out / model_id)
 
 

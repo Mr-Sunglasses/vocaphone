@@ -76,7 +76,7 @@ enum FavouriteLanguages {
     static func use(_ favourite: FavouriteLanguage) {
         guard let language = TranscriptionLanguage(rawValue: favourite.language) else { return }
         KeyboardPreferences.transcriptionLanguage = language
-        LocalTranscriptionPreferences.modelIdentifier = favourite.modelID
+        LocalTranscriptionPreferences.switchModel(to: favourite.modelID)
         LocalTranscriptionPreferences.selectedModelUnavailable = false
     }
 

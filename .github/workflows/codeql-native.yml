@@ -16,6 +16,8 @@ on:
       - '!android/**.md'
       - 'ios/**'
       - '!ios/**.md'
+      - 'native/**'
+      - '!native/**.md'
       - '.github/actions/setup-android/action.yml'
       - '.github/workflows/codeql-native.yml'
   schedule:
@@ -106,6 +108,11 @@ jobs:
                 ;;
               .github/actions/setup-android/action.yml)
                 android=true
+                ;;
+              native/*.md) ;;
+              native/*)
+                android=true
+                ios=true
                 ;;
               android/*.md) ;;
               android/*)

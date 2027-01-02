@@ -16,6 +16,7 @@ on:
     paths:
       - 'assets/keyboard/**'
       - 'tools/**'
+      - 'native/**'
       - 'android/app/src/main/java/com/vocahq/vocaphone/local/SherpaModelCatalog.kt'
       - 'ios/VocaPhoneShared/LocalModelCatalog.swift'
       - 'ios/VocaPhoneApp/Models/*model_pins.json'
@@ -68,3 +69,23 @@ jobs:
         run: python3 -m unittest discover -s tools/asr-bench -p 'test_*.py'
       - name: Check generated brand assets
         run: python3 assets/generate.py --check
+
+  # TinyASR's engine: which language each part of a dictation is heard in is
+  # decided here for both apps. The runner's rustup installs the compiler
+  # rust-toolchain.toml names.
+  tinyasr:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: native/tinyasr
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo fmt -p vocaphone-tinyasr --check
+      - run: cargo clippy -p vocaphone-tinyasr --locked --all-targets --no-deps -- -D warnings
+      - run: cargo test --locked
+      # The library is a copy of Telegram's; nothing may be edited in place.
+      - run: ./vendor.sh --check

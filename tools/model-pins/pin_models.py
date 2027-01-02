@@ -13,6 +13,10 @@ revision, and it prints the pins in the exact shape each platform wants.
     # JSON, for ios/VocaPhoneApp/Models/sherpa_model_pins.json
     tools/model-pins/pin_models.py csukuangfj/sherpa-onnx-nemo-... --format json
 
+    # Telegram's TinyASR: gzipped files the app unpacks, each pinned both ways.
+    tools/model-pins/pin_models.py TelegramMessenger/TinyASR --prefix models/ \
+        --unpack en-es-it-pt.tzf.gz tinylid.bin.gz silero_vad.onnx.gz --format kotlin
+
 `--revision` defaults to the repository's current main commit, which is then
 printed so it can be pinned; pass one explicitly to re-derive an existing pin.
 
@@ -31,6 +35,7 @@ actually loads and set `sizeBytes` to the sum of what you kept --
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -159,11 +164,38 @@ def pin(repo: str, revision: str, entry: dict) -> dict:
     return {"path": path, "size": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
 
 
+def pin_unpacked(repo: str, revision: str, entry: dict) -> dict:
+    """The pin of a gzipped file the app unpacks: the download, and what is in it.
+
+    Downloads the file whatever its LFS pointer says, because nothing publishes
+    the digest of the contents.
+    """
+    packed = _get(f"{HF}/{repo}/resolve/{revision}/{entry['path']}")
+    digest = hashlib.sha256(packed).hexdigest()
+    declared = (entry.get("lfs") or {}).get("oid", digest)
+    if digest != declared:
+        raise SystemExit(f"{entry['path']}: downloaded {digest}, but the repository declares {declared}")
+    contents = gzip.decompress(packed)
+    return {
+        "path": entry["path"].rsplit("/", 1)[-1].removesuffix(".gz"),
+        "size": len(packed),
+        "sha256": digest,
+        "remotePath": entry["path"],
+        "unpacked": {"size": len(contents), "sha256": hashlib.sha256(contents).hexdigest()},
+    }
+
+
 def emit_kotlin(pins: list[dict]) -> str:
     lines = ["            files = listOf("]
     for p in pins:
         lines.append(f'                PinnedFile("{p["path"]}", {p["size"]:_}L,')
-        lines.append(f'                    "{p["sha256"]}"),')
+        if "unpacked" not in p:
+            lines.append(f'                    "{p["sha256"]}"),')
+            continue
+        lines.append(f'                    "{p["sha256"]}",')
+        lines.append(f'                    remotePath = "{p["remotePath"]}",')
+        lines.append(f'                    unpacked = UnpackedFile({p["unpacked"]["size"]:_}L,')
+        lines.append(f'                        "{p["unpacked"]["sha256"]}")),')
     lines.append("            ),")
     return "\n".join(lines)
 
@@ -177,6 +209,12 @@ def main() -> int:
         "--all",
         action="store_true",
         help=f"pin every file, not just {'/'.join(RUNTIME_SUFFIXES)} (use to inspect a repo)",
+    )
+    parser.add_argument(
+        "--unpack",
+        nargs="+",
+        metavar="FILE.gz",
+        help="pin only these gzipped files under --prefix, in this order, and what each unpacks to",
     )
     parser.add_argument(
         "--format",
@@ -196,11 +234,17 @@ def main() -> int:
         raise SystemExit(f"{args.prefix!r} is not a valid path prefix")
 
     revision = resolve_revision(args.repository, args.revision)
-    entries = list_files(args.repository, revision, args.prefix, args.all)
-    if not entries:
+    entries = list_files(args.repository, revision, args.prefix, args.all or bool(args.unpack))
+    if args.unpack:
+        found = {e["path"]: e for e in entries}
+        missing = [name for name in args.unpack if args.prefix + name not in found]
+        if missing:
+            raise SystemExit(f"{args.repository}@{revision}: no {', '.join(missing)}")
+        pins = [pin_unpacked(args.repository, revision, found[args.prefix + name]) for name in args.unpack]
+    else:
+        pins = [pin(args.repository, revision, e) for e in entries]
+    if not pins:
         raise SystemExit(f"{args.repository}@{revision}: no files matched")
-
-    pins = [pin(args.repository, revision, e) for e in entries]
     total = sum(p["size"] for p in pins)
 
     if args.format == "kotlin":

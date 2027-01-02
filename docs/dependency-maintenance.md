@@ -10,6 +10,7 @@ privately when disclosure would put users at risk.
 | --- | --- |
 | GitHub Actions, including composite actions | Dependabot SHA updates; review upstream changes and workflow permissions |
 | Android Gradle dependencies | Dependabot plus dependency-graph submission from reviewed `main`; run Android CI and assess runtime changes on a device |
+| `native/tinyasr/vendor` | By hand: `native/tinyasr/vendor.sh <commit>` copies Telegram's TinyASR at that commit, and CI fails if the copy differs from it. Update `tools/native-dependencies.json` with the same commit, and measure again (docs/local-model-review.md) |
 | Git submodules | Dependabot proposes pins; gateway changes stay in vocagateway, and whisper.cpp is never edited here |
 | iOS Swift packages | Dependabot discovers Xcode package references and lockfile; reconcile proposed updates with `ios/project.yml`, regenerate Xcode, run iOS CI |
 | Android Sherpa / ONNX native binaries | Follow the provenance and rebuild instructions in `android/app/src/full/jniLibs/README.md`; inspect upstream advisories and validate both ABIs |

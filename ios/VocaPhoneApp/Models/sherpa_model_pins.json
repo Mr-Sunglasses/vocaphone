@@ -367,107 +367,39 @@
         }
       ]
     },
-    "tinyasr-en": {
-      "repository": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-en-int8",
-      "revision": "d079d620f5c1f6db93c3e68cff24e9fdc3a29553",
+    "tinyasr-en-es-it-pt": {
+      "repository": "TelegramMessenger/TinyASR",
+      "revision": "688bb321efd4609a4ff1378647faba0a6ce4e48e",
       "files": [
         {
-          "path": "encoder.int8.onnx",
-          "size": 63834395,
-          "sha256": "b946b825b0f9d5df78d87ce4ffb67707638c268f7ab1934c7f5d8a56d57e6025"
+          "path": "en-es-it-pt.tzf",
+          "size": 32201841,
+          "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+          "remotePath": "models/en-es-it-pt.tzf.gz",
+          "unpacked": {
+            "size": 36923569,
+            "sha256": "93d31b5893148bc52012611ad0075fd84d1b51eee5b32bac8fca39fa1c8afdf3"
+          }
         },
         {
-          "path": "decoder.int8.onnx",
-          "size": 2132870,
-          "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4"
+          "path": "tinylid.bin",
+          "size": 3877996,
+          "sha256": "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+          "remotePath": "models/tinylid.bin.gz",
+          "unpacked": {
+            "size": 4443098,
+            "sha256": "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc"
+          }
         },
         {
-          "path": "joiner.int8.onnx",
-          "size": 2693519,
-          "sha256": "a06e5673e0348647afc8b6fdd3e892bdfa5522f6fc9e36f22dbb7c3b4ee56ce9"
-        },
-        {
-          "path": "tokens.txt",
-          "size": 43879,
-          "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630"
-        }
-      ]
-    },
-    "tinyasr-es": {
-      "repository": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-es-int8",
-      "revision": "2f8bb9676dd2a8a73799eab81b4c08d8f71f2313",
-      "files": [
-        {
-          "path": "encoder.int8.onnx",
-          "size": 63834395,
-          "sha256": "c38d9fff88ee22e494d4b228ef7bad869d3838f8ded517f654df4235d96e8a66"
-        },
-        {
-          "path": "decoder.int8.onnx",
-          "size": 2132870,
-          "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4"
-        },
-        {
-          "path": "joiner.int8.onnx",
-          "size": 2693519,
-          "sha256": "85df9d23a5219fed6bd35452353faaa6dd1428b2da1a838affdb23ca20999f51"
-        },
-        {
-          "path": "tokens.txt",
-          "size": 43879,
-          "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630"
-        }
-      ]
-    },
-    "tinyasr-it": {
-      "repository": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-it-int8",
-      "revision": "f5f764b338e70575765a529a5fae8ad01572526a",
-      "files": [
-        {
-          "path": "encoder.int8.onnx",
-          "size": 63834395,
-          "sha256": "9c33aadfc0471b13d0b5f2481b613ed9a453cf05ed748b64040b46e12a6cea3d"
-        },
-        {
-          "path": "decoder.int8.onnx",
-          "size": 2132870,
-          "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4"
-        },
-        {
-          "path": "joiner.int8.onnx",
-          "size": 2693519,
-          "sha256": "8a49cbe72047d770bff555ba45a4575c86aac0fb187c751d3d76275302bcd1c4"
-        },
-        {
-          "path": "tokens.txt",
-          "size": 43879,
-          "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630"
-        }
-      ]
-    },
-    "tinyasr-pt": {
-      "repository": "csukuangfj/sherpa-onnx-tiny-asr-zipformer-pt-int8",
-      "revision": "e19e528a67604ca116a5a8ec9a250135abfeff26",
-      "files": [
-        {
-          "path": "encoder.int8.onnx",
-          "size": 63834395,
-          "sha256": "a12cee498937f4ab8dd21ce7b41171f46c60e4d78ed201b801d2debfa72f613e"
-        },
-        {
-          "path": "decoder.int8.onnx",
-          "size": 2132870,
-          "sha256": "38e6f0c5732a846c1063dd127b2357603693d92200f2fc1bc5a94097ae793ef4"
-        },
-        {
-          "path": "joiner.int8.onnx",
-          "size": 2693519,
-          "sha256": "2dd7ad126475641cc4cfeadd2ca49b80f3fec6f25abb5032b501180ab31370ea"
-        },
-        {
-          "path": "tokens.txt",
-          "size": 43879,
-          "sha256": "b3dccad9f3e6f492c76e189dd3d01086126e47ad5d41537ba2c12e6c73243630"
+          "path": "silero_vad.onnx",
+          "size": 1936861,
+          "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+          "remotePath": "models/silero_vad.onnx.gz",
+          "unpacked": {
+            "size": 2204103,
+            "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
+          }
         }
       ]
     }

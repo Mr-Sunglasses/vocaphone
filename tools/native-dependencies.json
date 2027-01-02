@@ -16,5 +16,11 @@
     "version": "in-tree",
     "source": "https://github.com/VocaHQ/vocaphone/tree/main/android/app/src/main/cpp/grammar",
     "license": "AGPL-3.0-only"
+  },
+  "libvocaphone_tinyasr.so": {
+    "name": "tinyasr",
+    "version": "82df8aaa266baacd80f54f80459028dd24e55b31",
+    "source": "https://github.com/dkaraush/tinyasr/tree/82df8aaa266baacd80f54f80459028dd24e55b31",
+    "license": "Apache-2.0"
   }
 }

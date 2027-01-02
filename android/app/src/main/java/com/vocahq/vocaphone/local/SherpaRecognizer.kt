@@ -17,14 +17,16 @@ import com.vocahq.vocaphone.core.TranscriptionQuality
 import java.io.File
 
 /**
- * One sherpa-onnx recognizer.
+ * One recognizer: sherpa-onnx's, or TinyASR's own engine for
+ * [SherpaFamily.TINY_ASR]. Exactly one of [recognizer] and [tinyAsr] is set.
  *
- * Every family in [SherpaFamily] differs only in which pinned files go into
+ * Every sherpa-onnx family in [SherpaFamily] differs only in which pinned files go into
  * which slot of `OfflineModelConfig`, so adding a family is a `when` branch here
  * plus an entry in [SherpaModelCatalog].
  */
 internal class SherpaRecognizer private constructor(
-    private val recognizer: OfflineRecognizer,
+    private val recognizer: OfflineRecognizer? = null,
+    private val tinyAsr: TinyAsrEngine? = null,
     /**
      * Whether this recognizer was built to translate, which changes how a
      * recording too long for one decode may be cut up. See [transcribe].
@@ -58,11 +60,14 @@ internal class SherpaRecognizer private constructor(
      *
      * [hotwords] is what [com.vocahq.vocaphone.core.RecognitionHints.sherpaHotwords]
      * made of the user's vocabulary for this family, or null. Every window
-     * decodes with it.
+     * decodes with it. [languages] is what [candidateLanguages] made of the
+     * user's languages for this model; each window listens for which of them it
+     * is in.
      */
     fun transcribe(
         samples: FloatArray,
         hotwords: String? = null,
+        languages: List<String> = emptyList(),
         isCancelled: () -> Boolean = { false },
     ): SherpaTranscript {
         var transcript = SherpaTranscript.EMPTY
@@ -89,7 +94,7 @@ internal class SherpaRecognizer private constructor(
             )
             val chunkResult = SherpaEmptyChunkRecovery.decode(
                 samples = samples.copyOfRange(chunk.start, chunk.endExclusive),
-                decodeOnce = { decode(it, hotwords) },
+                decodeOnce = { decode(it, hotwords, languages) },
                 deduplicateOverlap = !translating,
                 recoverAudibleShortInput = carriesNewSpeech,
             )
@@ -106,10 +111,14 @@ internal class SherpaRecognizer private constructor(
     }
 
     /** Decodes one bounded window, recovering an empty result with smaller windows. */
-    fun transcribeChunk(samples: FloatArray, hotwords: String? = null): SherpaTranscript =
+    fun transcribeChunk(
+        samples: FloatArray,
+        hotwords: String? = null,
+        languages: List<String> = emptyList(),
+    ): SherpaTranscript =
         SherpaEmptyChunkRecovery.decode(
             samples = samples,
-            decodeOnce = { decode(it, hotwords) },
+            decodeOnce = { decode(it, hotwords, languages) },
             deduplicateOverlap = !translating,
         )
 
@@ -119,7 +128,8 @@ internal class SherpaRecognizer private constructor(
      * ([SherpaHotwordCheck]): the user's spelling is never worth a lost or a
      * garbled sentence.
      */
-    private fun decode(samples: FloatArray, hotwords: String?): SherpaTranscript {
+    private fun decode(samples: FloatArray, hotwords: String?, languages: List<String>): SherpaTranscript {
+        tinyAsr?.let { return it.decode(samples, languages) }
         if (!takesTransducerHotwords || hotwords.isNullOrEmpty()) return decodeOnce(samples, hotwords).first
         val (transcript, lastTokenSeconds) = decodeOnce(samples, hotwords)
         val stoppedEarly = SherpaHotwordCheck.stoppedEarly(samples, lastTokenSeconds)
@@ -134,6 +144,7 @@ internal class SherpaRecognizer private constructor(
         // family answers it by exiting the process, and a greedy transducer
         // would split the words with no vocabulary. Qwen3-ASR reads them from a
         // stream option into its prompt.
+        val recognizer = checkNotNull(recognizer) { "no sherpa-onnx recognizer" }
         val stream = if (takesTransducerHotwords && !hotwords.isNullOrEmpty()) {
             recognizer.createStream(hotwords)
         } else {
@@ -165,7 +176,10 @@ internal class SherpaRecognizer private constructor(
         }
     }
 
-    fun release() = recognizer.release()
+    fun release() {
+        recognizer?.release()
+        tinyAsr?.release()
+    }
 
     companion object {
         /**
@@ -189,6 +203,9 @@ internal class SherpaRecognizer private constructor(
         ): SherpaRecognizer {
             val family = requireNotNull(model.sherpaFamily) {
                 "${model.displayName} has no sherpa-onnx family"
+            }
+            if (family == SherpaFamily.TINY_ASR) {
+                return SherpaRecognizer(tinyAsr = TinyAsrEngine.create(model, directory, threads), family = family)
             }
             fun path(name: String): String {
                 val file = File(directory, name)
@@ -285,7 +302,7 @@ internal class SherpaRecognizer private constructor(
                     ),
                 )
 
-                SherpaFamily.ZIPFORMER_TRANSDUCER, SherpaFamily.TINY_ASR -> OfflineModelConfig(
+                SherpaFamily.ZIPFORMER_TRANSDUCER -> OfflineModelConfig(
                     transducer = OfflineTransducerModelConfig(
                         encoder = pinnedGraph("encoder"),
                         decoder = pinnedGraph("decoder"),
@@ -310,13 +327,15 @@ internal class SherpaRecognizer private constructor(
                         maxNewTokens = 256,
                     ),
                 )
+
+                SherpaFamily.TINY_ASR -> error("TinyASR has its own engine")
             }
 
             // Never `quality.sherpaDecodingMethod` on its own: a family that
             // does not support beam search answers it by killing the process.
             val search = SherpaSearch.of(family, quality, hotwordVocabulary?.absolutePath)
             return SherpaRecognizer(
-                OfflineRecognizer(
+                recognizer = OfflineRecognizer(
                     assetManager = null,
                     config = OfflineRecognizerConfig(
                         featConfig = FeatureConfig(

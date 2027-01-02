@@ -165,3 +165,70 @@ if(VOCAPHONE_GRAMMAR)
     target_compile_options(vocaphone_grammar PRIVATE -ffile-prefix-map=${GRAMMAR_DIR}=/grammar)
     target_link_libraries(vocaphone_grammar ${LOG_LIB} dl)
 endif()
+
+# Telegram's TinyASR, for the full and x flavors only, like the grammar bridge
+# above. It is Rust with no dependencies, built from native/tinyasr by the
+# compiler its rust-toolchain.toml pins; rustup fetches that on first use. Every
+# flavor and build type shares one cargo directory, because the library is the
+# same for all of them. fdroid leaves this off, so its build needs no Rust.
+option(VOCAPHONE_TINYASR "Build the TinyASR engine (needs rustup)" OFF)
+# Nor does x86_64: TinyASR is offered where sherpa-onnx is, which is Arm only.
+if(VOCAPHONE_TINYASR AND NOT ANDROID_ABI STREQUAL "x86_64")
+    set(RUST_FEATURES "")
+    if(ANDROID_ABI STREQUAL "arm64-v8a")
+        set(RUST_TARGET aarch64-linux-android)
+    elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+        set(RUST_TARGET armv7-linux-androideabi)
+        # The NDK assumes NEON on every 32-bit Arm phone; Rust has to be told.
+        set(RUST_FEATURES " -Ctarget-feature=+neon")
+    else()
+        message(FATAL_ERROR "No Rust target for ${ANDROID_ABI}")
+    endif()
+
+    # Gradle's daemon may have been started without the shell's PATH.
+    find_program(CARGO cargo HINTS "$ENV{CARGO_HOME}/bin" "$ENV{HOME}/.cargo/bin")
+    if(NOT CARGO)
+        message(FATAL_ERROR "cargo is missing. TinyASR is written in Rust: install rustup from https://rustup.rs")
+    endif()
+
+    get_filename_component(TINYASR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../native/tinyasr" ABSOLUTE)
+    get_filename_component(TINYASR_JNI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../tinyasr" ABSOLUTE)
+    get_filename_component(TINYASR_BUILD "${CMAKE_CURRENT_SOURCE_DIR}/../../../../build/tinyasr" ABSOLUTE)
+    # The first cargo to run has rustup install the compiler. Gradle configures
+    # and builds the ABIs at the same time, and two installs at once break each
+    # other, so it happens here, one at a time.
+    file(MAKE_DIRECTORY ${TINYASR_BUILD})
+    file(LOCK ${TINYASR_BUILD}/rustup.lock GUARD PROCESS TIMEOUT 900)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -E env --unset=RUSTUP_TOOLCHAIN ${CARGO} --version
+        WORKING_DIRECTORY ${TINYASR_DIR}
+        RESULT_VARIABLE CARGO_STATUS
+        ERROR_VARIABLE CARGO_ERROR
+        OUTPUT_QUIET)
+    file(LOCK ${TINYASR_BUILD}/rustup.lock RELEASE)
+    if(NOT CARGO_STATUS EQUAL 0)
+        message(FATAL_ERROR "rustup could not install the compiler TinyASR is built with:\n${CARGO_ERROR}")
+    endif()
+
+    set(TINYASR_LIBRARY ${TINYASR_BUILD}/${RUST_TARGET}/release/libvocaphone_tinyasr.a)
+    file(GLOB_RECURSE TINYASR_SOURCES CONFIGURE_DEPENDS
+        ${TINYASR_DIR}/src/*.rs ${TINYASR_DIR}/vendor/src/*.rs)
+    add_custom_command(
+        OUTPUT ${TINYASR_LIBRARY}
+        COMMAND ${CMAKE_COMMAND} -E env
+            --unset=RUSTUP_TOOLCHAIN
+            "CARGO_TARGET_DIR=${TINYASR_BUILD}"
+            "RUSTFLAGS=--remap-path-prefix=${TINYASR_DIR}=/tinyasr${RUST_FEATURES}"
+            ${CARGO} build --release --lib --locked --target ${RUST_TARGET}
+        WORKING_DIRECTORY ${TINYASR_DIR}
+        DEPENDS ${TINYASR_SOURCES} ${TINYASR_DIR}/Cargo.toml ${TINYASR_DIR}/Cargo.lock
+            ${TINYASR_DIR}/rust-toolchain.toml ${TINYASR_DIR}/vendor/Cargo.toml
+        COMMENT "Building TinyASR for ${RUST_TARGET}"
+        VERBATIM)
+    add_library(vocaphone_tinyasr SHARED ${TINYASR_JNI_DIR}/tinyasr_jni.c ${TINYASR_LIBRARY})
+    target_include_directories(vocaphone_tinyasr PRIVATE ${TINYASR_DIR}/include)
+    target_compile_options(vocaphone_tinyasr PRIVATE
+        -fvisibility=hidden -ffile-prefix-map=${TINYASR_JNI_DIR}=/tinyasr-jni)
+    target_link_options(vocaphone_tinyasr PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+    target_link_libraries(vocaphone_tinyasr ${TINYASR_LIBRARY} ${LOG_LIB} dl m)
+endif()

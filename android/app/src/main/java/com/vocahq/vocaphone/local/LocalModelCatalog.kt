@@ -85,14 +85,21 @@ enum class SherpaFamily(
     QWEN3_ASR,
 
     /**
-     * Telegram's TinyASR, as k2-fsa exports it: one language per download, in
-     * three graphs like [ZIPFORMER_TRANSDUCER]'s. Its own constant because it
-     * writes capitals and punctuation itself, so nothing here may lower-case a
-     * one-word "NASA". sherpa-onnx 2.0.4 decodes the English, Spanish, Italian
-     * and Portuguese ones only; the rest need its #4611 and #4641.
+     * Telegram's TinyASR, on its own engine ([TinyAsrEngine]) instead of
+     * sherpa-onnx: sherpa's exports hold one language each, and its 2.0.4
+     * decodes four of them. Everything around the decode -- windows, pauses,
+     * overlaps, recovery -- is shared with the sherpa families, which is why it
+     * is one of them.
      */
-    TINY_ASR("transducer"),
+    TINY_ASR,
     ;
+
+    /**
+     * Whether this family is told, per decode, which languages the speaker may
+     * be using; see [candidateLanguages]. Unlike [acceptsLanguage], nothing is
+     * rebuilt when the choice changes.
+     */
+    val choosesAmongLanguages: Boolean get() = this == TINY_ASR
 
     /**
      * Whether the transcript has to be rebuilt from the decoded tokens.
@@ -108,16 +115,13 @@ enum class SherpaFamily(
      * as "to$1,200", and v2 does the same with its "$". Their tokens still
      * carry the space; see [joinTokens] for the marks it is rightly removed
      * before.
-     *
-     * TinyASR for both reasons: its Korean loses its spaces, and its
-     * punctuation is written the way Parakeet's is.
      */
     val joinsTokens: Boolean
-        get() = this == ZIPFORMER_TRANSDUCER || this == NEMO_TRANSDUCER || this == TINY_ASR
+        get() = this == ZIPFORMER_TRANSDUCER || this == NEMO_TRANSDUCER
 
     /** [tokens] as the model spelled them; see [joinsTokens] and [joinTokens]. */
     fun joinedText(tokens: Array<String>): String =
-        joinTokens(tokens, closingUpPunctuation = this == NEMO_TRANSDUCER || this == TINY_ASR)
+        joinTokens(tokens, closingUpPunctuation = this == NEMO_TRANSDUCER)
 
     /**
      * Whether this family was trained on upper-cased transcripts.
@@ -192,14 +196,21 @@ enum class SherpaFamily(
     }
 }
 
-/** One file of a model, pinned by exact byte length and SHA-256. */
+/** One file of a model, pinned by exact byte length and SHA-256 as it is downloaded. */
 data class PinnedFile(
     val path: String,
     val sizeBytes: Long,
     val sha256: String,
     /** Optional repository-relative path that overrides [LocalModelDescriptor.pathPrefix]. */
     val remotePath: String? = null,
-)
+    /** What the file holds once unpacked, for a download that is a gzip of it. */
+    val unpacked: UnpackedFile? = null,
+) {
+    /** What is on the phone at [path] once the model is installed. */
+    val installed: UnpackedFile get() = unpacked ?: UnpackedFile(sizeBytes, sha256)
+}
+
+data class UnpackedFile(val sizeBytes: Long, val sha256: String)
 
 /** The models with a [LocalModelDescriptor.hotwordVocabularyFile]. */
 internal val MODELS_WITH_HOTWORD_VOCABULARY = setOf(
@@ -358,6 +369,8 @@ fun catalogLanguageCode(raw: String?): String? {
     }
     if (code.startsWith("zh")) code = "zh"
     if (code == "fil") code = TranscriptionLanguage.FILIPINO.wireValue
+    // What a phone or keyboard set to Norwegian says it is.
+    if (code == "nb" || code == "nn") code = TranscriptionLanguage.NORWEGIAN.wireValue
     if (code == TranscriptionLanguage.AUTOMATIC.wireValue || code == "und" || code == "mul") return null
     if (code !in PICKER_LANGUAGES) return null
     return code
@@ -434,11 +447,13 @@ object LocalModelCatalog {
      * that compile everything from source (the `fdroid` flavor), and the tree
      * only carries the two Arm ABIs for the flavors that do include it. An
      * x86_64 emulator still runs every whisper.cpp model because that one is
-     * built from source for whatever ABI Gradle asks for.
+     * built from source for whatever ABI Gradle asks for. Only the first ABI
+     * counts: an x86_64 device that translates Arm lists both, and runs the
+     * whole app as x86_64.
      */
     val sherpaAvailable: Boolean by lazy {
         BuildConfig.SHERPA_ONNX &&
-            Build.SUPPORTED_ABIS?.any { it == "arm64-v8a" || it == "armeabi-v7a" } == true
+            Build.SUPPORTED_ABIS?.firstOrNull().let { it == "arm64-v8a" || it == "armeabi-v7a" }
     }
 
     fun find(id: String): LocalModelDescriptor? = all.firstOrNull { it.id == id }
@@ -706,8 +721,7 @@ object LocalModelCatalog {
      */
     private fun smallPhoneStarter(language: String): LocalModelDescriptor? =
         when (language.lowercase(Locale.ROOT)) {
-            "it" -> find("tinyasr-it")
-            "pt" -> find("tinyasr-pt")
+            "it", "pt" -> find("tinyasr-en-es-it-pt")
             else -> null
         }
 }

@@ -235,6 +235,12 @@ class LocalModelManager(
     private val downloadScope: CoroutineScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> },
     ),
+    /**
+     * The languages the user speaks, as far as the phone knows, likeliest
+     * first: what Automatic may choose among on a model that is told. See
+     * [candidateLanguages].
+     */
+    private val spokenLanguages: suspend () -> List<String> = { DeviceProfile.phoneLanguages() },
 ) {
     private val appContext = context.applicationContext
     private val modelRoot = File(appContext.filesDir, LOCAL_MODELS_DIR).also { it.mkdirs() }
@@ -563,20 +569,30 @@ class LocalModelManager(
         // microphone starts, and the first decode waits for a pause in speech
         // anyway. Decodes run one at a time, so the first one settles it.
         var hotwords: String? = null
-        var hotwordsResolved = false
+        var languages: List<String> = emptyList()
+        var resolvedForDecode = false
         return SherpaIncrementalSession(
             scope = scope,
             prepare = { prepareEngine(model, resolved, quality, target, hotwordSearch) },
             detector = detector,
             decode = { samples ->
-                if (!hotwordsResolved) {
+                if (!resolvedForDecode) {
                     hotwords = sherpaHotwords(model, vocabulary, replacementTargets, contextTerms())
-                    hotwordsResolved = true
+                    languages = candidateLanguages(model, resolved)
+                    resolvedForDecode = true
                 }
-                decodePreparedSherpa(samples, model, resolved, quality, target, hotwords, hotwordSearch)
+                decodePreparedSherpa(samples, model, resolved, quality, target, hotwords, hotwordSearch, languages)
             },
         )
     }
+
+    /** [LocalModelDescriptor.candidateLanguages], asking who is speaking only when the model listens. */
+    private suspend fun candidateLanguages(model: LocalModelDescriptor, requested: String): List<String> =
+        if (model.sherpaFamily?.choosesAmongLanguages == true) {
+            model.candidateLanguages(requested, spokenLanguages())
+        } else {
+            emptyList()
+        }
 
     private val decodeCapacity by lazy {
         DecodeCapacity(totalRamGB, readCoreMaxKHz(), Build.VERSION.MEDIA_PERFORMANCE_CLASS)
@@ -697,7 +713,14 @@ class LocalModelManager(
             try {
                 var completed = 0L
                 model.files.forEach { pinned ->
-                    val destination = File(staging, pinned.path)
+                    val installed = File(staging, pinned.path)
+                    // Unpacked by an attempt that was interrupted later on. The
+                    // digest pass below still reads every byte of it.
+                    if (pinned.unpacked != null && installed.length() == pinned.unpacked.sizeBytes) {
+                        completed += pinned.sizeBytes
+                        return@forEach
+                    }
+                    val destination = if (pinned.unpacked == null) installed else File(staging, "${pinned.path}.gz")
                     destination.parentFile?.mkdirs()
                     val actual = downloadFile(
                         url = LocalModelCatalog.downloadUrl(model, pinned),
@@ -711,6 +734,10 @@ class LocalModelManager(
                     }
                     if (!actual.equals(pinned.sha256, ignoreCase = true)) {
                         throw LocalModelIntegrityException(model.id, pinned.sha256, actual)
+                    }
+                    if (pinned.unpacked != null) {
+                        unpackGzip(destination, installed, pinned.unpacked.sizeBytes)
+                        destination.delete()
                     }
                     completed += pinned.sizeBytes
                 }
@@ -1130,11 +1157,12 @@ class LocalModelManager(
         }
         sherpaRecognizer?.let { recognizer ->
             val hotwords = sherpaHotwords(model, vocabulary, replacementTargets, contextTerms)
+            val languages = candidateLanguages(model, resolvedLanguage)
             return@withLock withContext(Dispatchers.Default) {
                 // Cancelled (the shared-file screen closed, the dictation was
                 // cancelled), the decode stops at the next window and the
                 // partial result is thrown away rather than returned.
-                val result = recognizer.transcribe(samples, hotwords) { !isActive }
+                val result = recognizer.transcribe(samples, hotwords, languages) { !isActive }
                 ensureActive()
                 // No confidence: the prebuilt sherpa-onnx JNI's
                 // OfflineRecognizerResult carries no log probabilities, so
@@ -1168,6 +1196,7 @@ class LocalModelManager(
         resolvedTranslateTo: String,
         hotwords: String?,
         requestedHotwordSearch: Boolean,
+        languages: List<String>,
     ): SherpaTranscript = engineMutex.withLock {
         check(
             sherpaEngineStillLoaded(
@@ -1190,7 +1219,7 @@ class LocalModelManager(
             "On-device model changed during transcription"
         }
         val recognizer = sherpaRecognizer ?: error("Sherpa transcription engine is not loaded")
-        withContext(Dispatchers.Default) { recognizer.transcribeChunk(samples, hotwords) }
+        withContext(Dispatchers.Default) { recognizer.transcribeChunk(samples, hotwords, languages) }
     }
 
     suspend fun transcribe(

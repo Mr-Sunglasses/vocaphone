@@ -41,6 +41,22 @@ packages:
   sherpa-onnx:
     url: https://github.com/k2-fsa/sherpa-onnx.git
     exactVersion: 2.0.4
+# TinyASR's engine, shared with Android and written in Rust. A target of its own
+# so that the app and the tests, which both link it, build it once. The keyboard
+# never does: it runs no model.
+aggregateTargets:
+  TinyASR:
+    buildScripts:
+      - name: Build native/tinyasr
+        path: tools/build-tinyasr.sh
+        # cargo knows better than Xcode whether anything changed.
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(BUILT_PRODUCTS_DIR)/libvocaphone_tinyasr.a
+    settings:
+      base:
+        # cargo reads the whole crate and writes its own folder.
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
 targets:
   VocaPhoneApp:
     type: application
@@ -141,9 +157,10 @@ targets:
         INFOPLIST_FILE: VocaPhoneApp/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_OBJC_BRIDGING_HEADER: VocaPhoneApp/Models/SherpaOnnx-Bridging-Header.h
-        HEADER_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models"
-        OTHER_LDFLAGS: "$(inherited) -lc++"
+        HEADER_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models $(PROJECT_DIR)/../native/tinyasr/include"
+        OTHER_LDFLAGS: "$(inherited) -lc++ -lz -lvocaphone_tinyasr"
     dependencies:
+      - target: TinyASR
       - package: WhisperKit
         product: WhisperKit
       - package: sherpa-onnx
@@ -210,6 +227,7 @@ targets:
     type: bundle.unit-test
     platform: iOS
     dependencies:
+      - target: TinyASR
       - package: WhisperKit
       # The real recognizer and its C bridge, so the model tests can decode
       # speech with a pinned sherpa model rather than stand a closure in.
@@ -228,6 +246,8 @@ targets:
       - path: VocaPhoneApp/Models/WhisperDictation.swift
       - path: VocaPhoneApp/Models/SherpaRecognizer.swift
       - path: VocaPhoneApp/Models/SherpaOnnxBridge.c
+      - path: VocaPhoneApp/Models/TinyAsrEngine.swift
+      - path: VocaPhoneApp/Models/GzipUnpack.c
       # The real voice activity detector, and the Whisper session that listens
       # to it, so pause detection and trimming are tested on actual audio.
       - path: VocaPhoneApp/Models/SileroSpeechDetector.swift
@@ -404,8 +424,8 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_OBJC_BRIDGING_HEADER: VocaPhoneApp/Models/SherpaOnnx-Bridging-Header.h
-        HEADER_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models"
-        OTHER_LDFLAGS: "$(inherited) -lc++"
+        HEADER_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models $(PROJECT_DIR)/../native/tinyasr/include"
+        OTHER_LDFLAGS: "$(inherited) -lc++ -lz -lvocaphone_tinyasr"
 schemes:
   VocaPhone:
     build:

@@ -58,6 +58,7 @@ On an existing clone: `git submodule update --init --recursive`.
 | JDK **21** exactly | F-Droid rebuilds on 21; reproducible APKs need the same javac. `android/gradle/gradle-daemon-jvm.properties` auto-provisions 21 for Gradle; `just android doctor` checks the JDK on `PATH` |
 | Xcode + XcodeGen | iOS. `ios/project.yml` is the project source |
 | `uv` + FFmpeg (+ Docker for Compose) | Gateway recipes in the submodule |
+| [rustup](https://rustup.rs) | `native/tinyasr`, which both apps link. `rust-toolchain.toml` pins the compiler and rustup fetches it on the first build. The `fdroid` flavor needs no Rust |
 | Android SDK, CMake 3.22.1, NDK 27.2.12479018 | Android. `local.properties` / `ANDROID_HOME` |
 
 `just doctor` reports all three legs and **exits 0** even when some are missing.
@@ -72,6 +73,7 @@ not load `gateway/.env` into the shell (that is the Compose bearer token).
 | --- | --- |
 | `android/` | Kotlin IME, foreground mic service, on-device engines, unit tests. Read [android/AGENTS.md](android/AGENTS.md) before changing the keyboard |
 | `ios/` | Swift app, keyboard extension, Live Activity, shared App Group state, tests |
+| `native/tinyasr/` | TinyASR's engine for both apps, in Rust: which language each part of a dictation is in (`src/plan.rs`), a C interface, and Telegram's library in `vendor/` |
 | `gateway/` | Pinned vocagateway checkout (not developed as a first-class tree here) |
 | `assets/keyboard/` | Shared word list, bigrams, emoji catalog, typing layouts (`layouts/layouts.json`; both keyboards), Writing check rules and spelling dictionary (both keyboards and apps), Traditional Chinese tables (both apps' transcript funnel) |
 | `assets/dictation/` | Shared test fixtures for finished dictation (one JSON file per feature, e.g. `capitals.json`) and for the Export / Import settings file (`settings_backup.json`, format in [docs/settings-backup.md](docs/settings-backup.md)), read from the repository by both apps' unit tests; not shipped |
@@ -105,6 +107,7 @@ just gateway-sync           # local gateway/ → .gitmodules branch tip; does no
 | Android | `just android run` · `just android test '*FooTest'` · `just android permissions` · `just android logs` · `just android model-test` | `just android ci` |
 | iOS | `just ios run` · `just ios test VocaPhoneTests/KeyLayoutTests` · `just ios edit` · `just ios device` · `just ios model-test` | `just ios ci` |
 | Gateway (submodule checked out, `uv` present) | `just gateway install` · `just gateway run` · `just gateway unit` | `just gateway test` |
+| TinyASR engine | `cd native/tinyasr && cargo test` · `./vendor.sh <commit>` moves the copy of Telegram's library; never edit `vendor/` | `cargo fmt -p vocaphone-tinyasr --check`, `cargo clippy`, `cargo test`, `./vendor.sh --check` |
 | Web | `cd web && npm run check` · `npm run dev` (port 4173) | `npm run check` |
 | Emoji suggestions | `python3 tools/generate-emoji-catalog.py --write` after editing `tools/emoji-strip.tsv` (what typing offers); never edit `assets/keyboard/emoji/*.tsv` | `--check`; both ports' tests read `assets/dictation/emoji_suggestions.json` |
 | Brand / emoji | `python3 assets/generate.py --check` · `python3 tools/generate-emoji-catalog.py --check` | same (`just ci` always runs the brand check) |
@@ -267,7 +270,8 @@ every model is pinned per file by size and SHA-256:
 Do not hand-write a pin. `tools/model-pins/pin_models.py <repo>` resolves a
 Hugging Face repository to per-file size and SHA-256 and prints it as Kotlin or
 JSON; `tools/model-pins/check_catalogs.py` then asserts the three files agree on
-every id, repository, revision and digest, and that each bundled hotword
+every id, repository, revision and digest (for a file downloaded as a gzip, of
+both the download and its contents), and that each bundled hotword
 vocabulary rebuilds its model's pinned `tokens.txt`. The checker is offline and
 belongs in any change that touches the catalog.
 
@@ -317,6 +321,7 @@ why (docs-only, Linux host, no submodule, …).
 | --- | --- | --- |
 | `android/**`, `assets/keyboard/**`, `assets/speech/**`, `assets/dictation/**` | `just android ci` | Quality (Android) — JDK 21, recursive submodules, Room schema, 16 KB alignment |
 | `ios/**`, `assets/keyboard/**`, `assets/speech/**`, `assets/dictation/**` | `just ios ci` | Quality (iOS) — macOS, stale `xcodeproj`, preview isolation, unit tests |
+| `native/**` | `cargo test` in `native/tinyasr`, and both apps' gates | Quality (Android), Quality (iOS), Quality (shared assets) |
 | WhisperKit or sherpa-onnx version, `ios/VocaPhoneApp/Models/**`, `Sherpa*`, transcript finishing | `just ios model-test` (downloads the pinned Whisper and Parakeet models) | Quality (iOS) runs it on those paths: real models on synthesized speech. Unit tests stub both engines, so only this catches a decoder regression |
 | `web/**` | `cd web && npm run check` | Quality (web); CodeQL (web) |
 | `assets/keyboard/**`, `tools/**` | `python3 tools/generate-emoji-catalog.py --check` | Quality (shared assets) |

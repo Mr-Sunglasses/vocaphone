@@ -2,11 +2,15 @@ package com.vocahq.vocaphone.local
 
 import java.io.File
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.util.zip.GZIPOutputStream
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class LocalModelIntegrityTest {
@@ -163,14 +167,73 @@ class LocalModelIntegrityTest {
             }
             if (model.engine == LocalModelEngine.SHERPA_ONNX) {
                 assertTrue("${model.id} needs a family", model.sherpaFamily != null)
-                // Qwen3-ASR's LLM decoder reads a tokenizer directory instead.
-                val tokenTable =
-                    if (model.sherpaFamily == SherpaFamily.QWEN3_ASR) "tokenizer/vocab.json" else "tokens.txt"
+                // Qwen3-ASR's LLM decoder reads a tokenizer directory instead, and
+                // a TinyASR model file carries its own tokens.
+                val tokenTable = when (model.sherpaFamily) {
+                    SherpaFamily.QWEN3_ASR -> "tokenizer/vocab.json"
+                    SherpaFamily.TINY_ASR -> ".tzf"
+                    else -> "tokens.txt"
+                }
                 assertTrue(
                     "${model.id} needs $tokenTable",
-                    model.files.any { it.path == tokenTable },
+                    model.files.any { it.path.endsWith(tokenTable) },
                 )
             }
+        }
+    }
+
+    @Test
+    fun aPackedFileIsVerifiedByWhatItUnpacksTo() = runTest {
+        val contents = "weights, unpacked".repeat(100)
+        val root = directory()
+        try {
+            val packed = File(root, "weights.bin.gz")
+            GZIPOutputStream(packed.outputStream()).use { it.write(contents.toByteArray()) }
+            val pinned = PinnedFile(
+                "weights.bin",
+                packed.length(),
+                LocalModelIntegrity.sha256(packed),
+                unpacked = UnpackedFile(contents.length.toLong(), sha256(contents)),
+            )
+            unpackGzip(packed, File(root, pinned.path), pinned.installed.sizeBytes)
+            LocalModelIntegrity.verifyDigests(descriptor(pinned), root)
+            assertEquals(contents, File(root, "weights.bin").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aFileThatUnpacksToAnotherSizeLeavesNothingBehind() = runTest {
+        val root = directory()
+        try {
+            val packed = File(root, "weights.bin.gz")
+            GZIPOutputStream(packed.outputStream()).use { it.write(ByteArray(1_000)) }
+            for (expected in listOf(999L, 1_001L)) {
+                val failure = runCatching { unpackGzip(packed, File(root, "weights.bin"), expected) }
+                assertTrue(failure.exceptionOrNull() is ModelDownloadSizeException)
+                assertEquals(listOf("weights.bin.gz"), root.list()?.toList())
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun aFullPhoneIsNotReportedAsADroppedConnection() = runTest {
+        // Linux only: a device every write to fails for want of room.
+        assumeTrue(File("/dev/full").exists())
+        val root = directory()
+        try {
+            val packed = File(root, "weights.bin.gz")
+            GZIPOutputStream(packed.outputStream()).use { it.write(ByteArray(1_000)) }
+            Files.createSymbolicLink(File(root, "weights.bin.unpacking").toPath(), File("/dev/full").toPath())
+            val failure = runCatching { unpackGzip(packed, File(root, "weights.bin"), 1_000) }.exceptionOrNull()
+            assertTrue(failure is LocalModelStorageException)
+            assertTrue("free space" in downloadFailureMessage("TinyASR", requireNotNull(failure)))
+            assertEquals(listOf("weights.bin.gz"), root.list()?.toList())
+        } finally {
+            root.deleteRecursively()
         }
     }
 }

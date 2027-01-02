@@ -24,13 +24,27 @@ enum LocalTranscriptionPreferences {
     /// Setting it also clears `retiredModelReplacement`: every write except the
     /// migration's is a model the person chose, and "Your voice model was
     /// updated" would be a false explanation if that model later went missing.
-    /// The migration writes its marker straight after.
+    /// The migration writes its marker straight after. `retiredModelLanguage`
+    /// goes only with a different model: choosing the replacement again is how
+    /// it is downloaded.
     static var modelIdentifier: String? {
         get { defaults?.string(forKey: modelKey) }
-        set {
-            defaults?.set(newValue, forKey: modelKey)
-            defaults?.removeObject(forKey: retiredModelReplacementKey)
+        set { defaults.map { chooseModel(newValue, in: $0) } }
+    }
+
+    /// A switch of model that is not a choice of one for good: to a favourite,
+    /// or to a download that finished later. `retiredModelLanguage` stays for
+    /// when the replacement is used again.
+    static func switchModel(to id: String) {
+        defaults.map { chooseModel(id, forGood: false, in: $0) }
+    }
+
+    static func chooseModel(_ id: String?, forGood: Bool = true, in defaults: UserDefaults) {
+        if forGood, id != defaults.string(forKey: modelKey) {
+            defaults.removeObject(forKey: retiredModelLanguageKey)
         }
+        defaults.set(id, forKey: modelKey)
+        defaults.removeObject(forKey: retiredModelReplacementKey)
     }
 
     static let selectedModelUnavailableKey = "localTranscriptionSelectedModelUnavailable"
@@ -69,6 +83,16 @@ enum LocalTranscriptionPreferences {
     static var retiredModelReplacement: String? {
         get { defaults?.string(forKey: retiredModelReplacementKey) }
         set { defaults?.set(newValue, forKey: retiredModelReplacementKey) }
+    }
+
+    static let retiredModelLanguageKey = "localTranscriptionRetiredModelLanguage"
+
+    /// The language a retired single-language model wrote, while the model that
+    /// took its place is in use, or nil. It is one the user speaks, whatever the
+    /// iPhone says; see `KeyboardInputLanguages.spoken`.
+    static var retiredModelLanguage: String? {
+        guard modelIdentifier == RetiredLocalModels.listeningReplacement else { return nil }
+        return defaults?.string(forKey: retiredModelLanguageKey)
     }
 
     /// The selection is a replacement the migration chose, not the user.

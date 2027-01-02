@@ -16,7 +16,8 @@ This reads:
     ios/VocaPhoneApp/Models/grammar_model_pins.json
 
 and asserts that every sherpa id exists in all three with the same repository,
-revision, per-file size and SHA-256, and that each entry's `sizeBytes` is the
+revision, per-file size and SHA-256 (of the download, and of what a gzipped one
+unpacks to), and that each entry's `sizeBytes` is the
 sum of the files it pins. Each bundled hotword vocabulary,
 `assets/speech/<model id>.bpe.vocab` (see `bpe_vocab.py`), has to rebuild its
 model's pinned `tokens.txt` byte for byte: the same pieces in the same order. The grammar model is checked the same way between
@@ -61,9 +62,15 @@ def read_android(source: str | None = None) -> dict[str, dict]:
             "pathPrefix": next(iter(re.findall(r'pathPrefix = "([^"]+)"', block)), None),
             "sizeBytes": _int(re.search(r"sizeBytes = ([\d_]+)L", block).group(1)),
             "files": {
-                path: (_int(size), digest, remote_path or None)
-                for path, size, digest, remote_path in re.findall(
-                    r'PinnedFile\("([^"]+)",\s*([\d_]+)L,\s*"([0-9a-f]{64})"(?:,\s*remotePath = "([^"]+)")?\)',
+                path: (
+                    _int(size),
+                    digest,
+                    remote_path or None,
+                    (_int(unpacked_size), unpacked_digest) if unpacked_size else None,
+                )
+                for path, size, digest, remote_path, unpacked_size, unpacked_digest in re.findall(
+                    r'PinnedFile\("([^"]+)",\s*([\d_]+)L,\s*"([0-9a-f]{64})"(?:,\s*remotePath = "([^"]+)")?'
+                    r'(?:,\s*unpacked = UnpackedFile\(([\d_]+)L,\s*"([0-9a-f]{64})"\))?\)',
                     block,
                 )
             },
@@ -200,7 +207,7 @@ def main() -> int:
             if a[field] != i[field]:
                 problems.append(f"{model_id}: {field} is {a[field]!r} on Android, {i[field]!r} on iOS")
 
-        pinned_total = sum(size for size, _, _ in a["files"].values())
+        pinned_total = sum(file[0] for file in a["files"].values())
         if pinned_total != a["sizeBytes"]:
             problems.append(
                 f"{model_id}: sizeBytes is {a['sizeBytes']} but the pinned files sum to {pinned_total}"
@@ -215,7 +222,15 @@ def main() -> int:
             problems.append(f"{model_id}: sherpa_model_pins repository disagrees with the catalog")
         if pin["revision"] != a["revision"]:
             problems.append(f"{model_id}: sherpa_model_pins revision disagrees with the catalog")
-        pinned = {f["path"]: (f["size"], f["sha256"], f.get("remotePath")) for f in pin["files"]}
+        pinned = {
+            f["path"]: (
+                f["size"],
+                f["sha256"],
+                f.get("remotePath"),
+                (f["unpacked"]["size"], f["unpacked"]["sha256"]) if "unpacked" in f else None,
+            )
+            for f in pin["files"]
+        }
         if pinned != a["files"]:
             problems.append(f"{model_id}: sherpa_model_pins files disagree with the Android PinnedFile set")
 

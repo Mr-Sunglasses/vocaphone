@@ -1,5 +1,7 @@
 package com.vocahq.vocaphone.local
 
+import com.vocahq.vocaphone.core.TranscriptionLanguage
+
 /**
  * Where a stored selection goes when the model it names has left the catalog.
  *
@@ -102,6 +104,58 @@ object RetiredModels {
         // family and hotwords path, every language it covered, a smaller
         // download and fewer errors on its card.
         put("qwen3-asr-0.6b", listOf("rumble-2-flash"))
+        // The four single-language TinyASR builds retire onto Telegram's own
+        // file, which holds all four in about half of one's download and hears
+        // which is spoken. Their accuracy is level (docs/local-model-review.md).
+        TINY_ASR_LANGUAGES.keys.forEach { put(it, listOf(LISTENING_REPLACEMENT)) }
+    }
+
+    /** What each single-language TinyASR build heard, whatever the language setting said. */
+    private val TINY_ASR_LANGUAGES: Map<String, String>
+        get() = mapOf("tinyasr-en" to "en", "tinyasr-es" to "es", "tinyasr-it" to "it", "tinyasr-pt" to "pt")
+
+    /**
+     * The one language [retired] wrote, or null for any other model.
+     *
+     * Someone who picked TinyASR Spanish speaks Spanish, even on a phone that
+     * never mentions it. The replacement chooses among the languages it knows
+     * the user speaks, so this is remembered as one of them. Not as the language
+     * setting: the gateway reads that too.
+     */
+    fun languageHeard(retired: String): String? = TINY_ASR_LANGUAGES[retired]
+
+    /**
+     * Whether what [languageHeard] said is for [model]. It says nothing of the
+     * order someone speaks their languages in to a model they chose themselves.
+     */
+    fun isReplacementThatListens(model: String): Boolean = model == LISTENING_REPLACEMENT
+
+    private const val LISTENING_REPLACEMENT = "tinyasr-en-es-it-pt"
+
+    /**
+     * Whether [retired] never listened to the [selected] language: English
+     * chosen for an earlier model stayed stored while TinyASR Spanish wrote
+     * Spanish. The replacement would obey it.
+     */
+    fun ignoredSelection(retired: String, selected: String): Boolean {
+        val heard = TINY_ASR_LANGUAGES[retired] ?: return false
+        return selected != heard && selected != TranscriptionLanguage.AUTOMATIC.wireValue
+    }
+
+    /** [favourites] with every retired model replaced by what its language now uses here. */
+    fun migrateFavourites(
+        favourites: List<FavouriteLanguage>,
+        totalRamGB: Long,
+        sherpaAvailable: Boolean = LocalModelCatalog.sherpaAvailable,
+    ): List<FavouriteLanguage> = favourites.map { favourite ->
+        val outcome = resolve(
+            stored = favourite.modelId,
+            totalRamGB = totalRamGB,
+            sherpaAvailable = sherpaAvailable,
+            languages = listOf(favourite.language),
+            primaryLanguage = favourite.language,
+        )
+        if (outcome is Outcome.Replaced) favourite.copy(modelId = outcome.id) else favourite
     }
 
     /** Whether [id] names something the catalog used to ship and no longer does. */

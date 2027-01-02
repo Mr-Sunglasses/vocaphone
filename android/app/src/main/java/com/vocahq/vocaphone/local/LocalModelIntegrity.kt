@@ -54,8 +54,8 @@ object LocalModelIntegrity {
         files.forEach { pinned ->
             val file = File(directory, pinned.path)
             check(file.isFile) { "$displayName is incomplete: ${pinned.path} is missing." }
-            check(file.length() == pinned.sizeBytes) {
-                "${pinned.path} has ${file.length()} bytes; expected ${pinned.sizeBytes}."
+            check(file.length() == pinned.installed.sizeBytes) {
+                "${pinned.path} has ${file.length()} bytes; expected ${pinned.installed.sizeBytes}."
             }
         }
         if (requireMarker) {
@@ -69,8 +69,8 @@ object LocalModelIntegrity {
         verifySizes(displayName, files, directory, requireMarker = false)
         files.forEach { pinned ->
             val actual = sha256(File(directory, pinned.path))
-            if (!actual.equals(pinned.sha256, ignoreCase = true)) {
-                throw LocalModelIntegrityException(id, pinned.sha256, actual)
+            if (!actual.equals(pinned.installed.sha256, ignoreCase = true)) {
+                throw LocalModelIntegrityException(id, pinned.installed.sha256, actual)
             }
         }
         writeMarker(files, directory)
@@ -96,7 +96,7 @@ object LocalModelIntegrity {
     fun fingerprint(files: List<PinnedFile>): String {
         val digest = MessageDigest.getInstance("SHA-256")
         files.sortedBy { it.path }.forEach { pinned ->
-            digest.update("${pinned.path}|${pinned.sizeBytes}|${pinned.sha256}\n".toByteArray())
+            digest.update("${pinned.path}|${pinned.installed.sizeBytes}|${pinned.installed.sha256}\n".toByteArray())
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }

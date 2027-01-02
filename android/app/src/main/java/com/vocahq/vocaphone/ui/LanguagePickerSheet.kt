@@ -69,6 +69,7 @@ fun LanguagePickerSheet(
     translationTargets: Set<String> = emptySet(),
     translationNeedsSource: Boolean = false,
     sourceIsAutomatic: Boolean = false,
+    automaticListensFor: List<String> = emptyList(),
     /** Replaces the title and the explanation, for a sheet asking something else. */
     title: String? = null,
     note: String? = null,
@@ -116,6 +117,7 @@ fun LanguagePickerSheet(
             detectsLanguageAutomatically,
             onDevice = onDevice,
             canTranslate = ModelTranslationSupport.isSupported(translationTargets),
+            automaticListensFor = automaticListensFor,
         )
     }
 

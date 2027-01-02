@@ -231,6 +231,19 @@ transcript; the existing failure state retains the recording for retry. See
 [the model review](local-model-review.md) for the pinned-runtime behavior and
 verification limits.
 
+**TinyASR.** It is in the catalog as a sherpa family, because the windows,
+pauses, overlaps and recovery around its decode are the same, but the decode
+itself is Telegram's own Rust library, built from `native/tinyasr` into both
+apps (`TinyAsrEngine.kt` through a JNI bridge, `TinyAsrEngine.swift` through the
+C header). Each decode is given the languages the user may be speaking
+(`candidateLanguages`): the one they picked, or on Automatic those of the phone,
+its keyboards and vocaphone's own layouts that the model has. The shared layer
+splits the audio at pauses, hears each stretch's language among them, and
+decodes it in that one. All of it runs on the phone. Its model files are
+downloaded as gzips from the pinned Hugging Face revision, checked, unpacked and
+checked again. The `fdroid` flavor does not build it, and the iOS keyboard does
+not link it.
+
 **Window seams.** The sherpa families decode a recording longer than twelve
 seconds in windows of ten to fourteen seconds (`SherpaLongAudio`, both
 platforms), cut where a 300 ms quiet run is found or, failing that, at ten

@@ -122,9 +122,55 @@ enum RetiredLocalModels {
         // family and hotwords path, every language it covered, a smaller
         // download and fewer errors on its card.
         table["qwen3-asr-0.6b"] = ["rumble-2-flash"]
+        // The four single-language TinyASR builds retire onto Telegram's own
+        // file, which holds all four in about half of one's download and hears
+        // which is spoken. Their accuracy is level (docs/local-model-review.md).
+        for id in tinyAsrLanguages.keys { table[id] = [listeningReplacement] }
 
         return table
     }()
+
+    /// What each single-language TinyASR build heard, whatever the language
+    /// setting said.
+    private static let tinyAsrLanguages = [
+        "tinyasr-en": "en", "tinyasr-es": "es", "tinyasr-it": "it", "tinyasr-pt": "pt",
+    ]
+
+    /// The one language `retired` wrote, or nil for any other model.
+    ///
+    /// Someone who picked TinyASR Spanish speaks Spanish, even on an iPhone that
+    /// never mentions it. The replacement chooses among the languages it knows
+    /// the user speaks, so this is remembered as one of them. Not as the
+    /// language setting: the gateway and Apple's recognition read that too.
+    static func languageHeard(_ retired: String) -> String? { tinyAsrLanguages[retired] }
+
+    /// The model what `languageHeard` said is for. It says nothing of the order
+    /// someone speaks their languages in to a model they chose themselves.
+    static let listeningReplacement = "tinyasr-en-es-it-pt"
+
+    /// Whether `retired` never listened to the `selected` language: English
+    /// chosen for an earlier model stayed stored while TinyASR Spanish wrote
+    /// Spanish. The replacement would obey it.
+    static func ignoredSelection(_ retired: String, selected: String) -> Bool {
+        guard let heard = tinyAsrLanguages[retired] else { return false }
+        return ![heard, "", TranscriptionLanguage.automatic.rawValue].contains(selected)
+    }
+
+    /// `favourites` with every retired model replaced by what its language now
+    /// uses on this iPhone.
+    static func migrateFavourites(
+        _ favourites: [FavouriteLanguage],
+        deviceMemoryGB: Int = LocalModelCatalog.deviceMemoryGB
+    ) -> [FavouriteLanguage] {
+        favourites.map { favourite in
+            let outcome = resolve(
+                favourite.modelID, deviceMemoryGB: deviceMemoryGB,
+                primaryLanguage: favourite.language, languages: [favourite.language]
+            )
+            guard case let .replaced(id) = outcome else { return favourite }
+            return FavouriteLanguage(language: favourite.language, modelID: id)
+        }
+    }
 
     /// Whether `id` names something the catalog used to ship and no longer does.
     static func isRetired(_ id: String) -> Bool { replacements[id] != nil }
@@ -268,6 +314,21 @@ enum RetiredLocalModels {
             // Interrupted in between, the before-recording check still covers
             // a replacement that has not been downloaded yet.
             defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelReplacementKey)
+            if let heard = languageHeard(stored) {
+                defaults.set(heard, forKey: LocalTranscriptionPreferences.retiredModelLanguageKey)
+            }
+            // The gateway and Apple's recognition read the same setting: a
+            // model that is only kept for later must not change what they are
+            // asked for.
+            let usesAppleSpeech = defaults.bool(forKey: AppleSpeechRoute.selectedKey)
+                && AppleSpeechRoute.isSupported
+            if defaults.bool(forKey: LocalTranscriptionPreferences.enabledKey), !usesAppleSpeech,
+               ignoredSelection(stored, selected: chosen) {
+                defaults.set(
+                    TranscriptionLanguage.automatic.rawValue,
+                    forKey: KeyboardPreferences.transcriptionLanguageKey
+                )
+            }
             defaults.set(id, forKey: LocalTranscriptionPreferences.modelKey)
             // Remembered so the picker can say why the model changed and offer
             // the download.
@@ -281,6 +342,7 @@ enum RetiredLocalModels {
             defaults.set(false, forKey: LocalTranscriptionPreferences.enabledKey)
             defaults.removeObject(forKey: LocalTranscriptionPreferences.modelKey)
             defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelReplacementKey)
+            defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelLanguageKey)
         }
     }
 }

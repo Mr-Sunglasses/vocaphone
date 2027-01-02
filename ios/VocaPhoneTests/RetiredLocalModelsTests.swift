@@ -358,4 +358,84 @@ struct RetiredLocalModelsTests {
         )
         #expect(sherpaRetired.isSubset(of: Set(RetiredLocalModels.replacements.keys)))
     }
+
+    @Test func theSingleLanguageTinyAsrBuildsMoveToTheOneThatHoldsAllFour() {
+        for language in ["en", "es", "it", "pt"] {
+            #expect(
+                RetiredLocalModels.resolve("tinyasr-\(language)", deviceMemoryGB: 2)
+                    == .replaced("tinyasr-en-es-it-pt")
+            )
+        }
+    }
+
+    /// TinyASR Spanish wrote Spanish, whatever the iPhone's language or the
+    /// setting.
+    @Test func aSingleLanguageModelsLanguageIsRememberedAndAChoiceItIgnoredIsNot() throws {
+        #expect(RetiredLocalModels.languageHeard("tinyasr-es") == "es")
+        #expect(RetiredLocalModels.languageHeard("openai_whisper-medium") == nil)
+        #expect(RetiredLocalModels.ignoredSelection("tinyasr-es", selected: "en"))
+        for selected in ["es", "auto", ""] {
+            #expect(!RetiredLocalModels.ignoredSelection("tinyasr-es", selected: selected))
+        }
+        #expect(!RetiredLocalModels.ignoredSelection("openai_whisper-medium", selected: "en"))
+
+        // The setting changes only while the iPhone's own models are in use:
+        // the gateway and Apple's recognition read it too.
+        let routes: [(onThisIPhone: Bool, apple: Bool, language: String)] = [
+            (false, false, "en"), (true, AppleSpeechRoute.isSupported, AppleSpeechRoute.isSupported ? "en" : "auto"),
+            (true, false, "auto"),
+        ]
+        for (onThisIPhone, apple, language) in routes {
+            let suite = "RetiredLocalModelsTests.\(UUID().uuidString)"
+            let defaults = try #require(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            defaults.set("tinyasr-es", forKey: LocalTranscriptionPreferences.modelKey)
+            defaults.set("en", forKey: KeyboardPreferences.transcriptionLanguageKey)
+            defaults.set(onThisIPhone, forKey: LocalTranscriptionPreferences.enabledKey)
+            defaults.set(apple, forKey: AppleSpeechRoute.selectedKey)
+            RetiredLocalModels.migrateStoredSelection(deviceMemoryGB: 4, defaults: defaults)
+            #expect(
+                defaults.string(forKey: LocalTranscriptionPreferences.modelKey) == "tinyasr-en-es-it-pt"
+            )
+            #expect(
+                defaults.string(forKey: LocalTranscriptionPreferences.retiredModelLanguageKey) == "es"
+            )
+            #expect(
+                defaults.string(forKey: KeyboardPreferences.transcriptionLanguageKey) == language
+            )
+        }
+    }
+
+    /// It belongs to the replacement: choosing that again is how it is
+    /// downloaded, and another model ends it.
+    @Test func theRememberedLanguageGoesWithADifferentModel() throws {
+        let suite = "RetiredLocalModelsTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let language = LocalTranscriptionPreferences.retiredModelLanguageKey
+        defaults.set("tinyasr-en-es-it-pt", forKey: LocalTranscriptionPreferences.modelKey)
+        defaults.set("es", forKey: language)
+
+        LocalTranscriptionPreferences.chooseModel("tinyasr-en-es-it-pt", in: defaults)
+        #expect(defaults.string(forKey: language) == "es")
+        // A favourite is used for a while, not chosen for good.
+        LocalTranscriptionPreferences.chooseModel("kanaria-ja", forGood: false, in: defaults)
+        #expect(defaults.string(forKey: language) == "es")
+        LocalTranscriptionPreferences.chooseModel("canary-180m-flash", in: defaults)
+        #expect(defaults.string(forKey: language) == nil)
+    }
+
+    @Test func favouritesFollowTheirModels() {
+        let migrated = RetiredLocalModels.migrateFavourites(
+            [
+                FavouriteLanguage(language: "es", modelID: "tinyasr-es"),
+                FavouriteLanguage(language: "ja", modelID: "kanaria-ja"),
+            ],
+            deviceMemoryGB: 8
+        )
+        #expect(migrated == [
+            FavouriteLanguage(language: "es", modelID: "tinyasr-en-es-it-pt"),
+            FavouriteLanguage(language: "ja", modelID: "kanaria-ja"),
+        ])
+    }
 }

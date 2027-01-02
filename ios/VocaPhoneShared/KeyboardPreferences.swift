@@ -1468,6 +1468,12 @@ enum KeyboardPreferences {
         return activeLocalModel?.detectsLanguageAutomatically ?? modelDetectsLanguage
     }
 
+    /// What Automatic listens for on this iPhone's model, given `spoken`; see
+    /// `LocalModelDescriptor.automaticLanguages`.
+    static func automaticListensFor(spoken: [String]) -> [String] {
+        activeLocalModel?.automaticLanguages(spoken: spoken) ?? []
+    }
+
     /// The language to actually dictate in, after discarding a stored choice the
     /// current model cannot honour.
     static var effectiveTranscriptionLanguage: TranscriptionLanguage {

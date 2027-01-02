@@ -303,4 +303,39 @@ class RetiredModelsTest {
             RetiredModels.resolve("fast-conformer-ctc-4-lang", totalRamGB = phone, sherpaAvailable = false),
         )
     }
+
+    @Test
+    fun `the single-language tinyasr builds move to the one that holds all four`() {
+        for (language in listOf("en", "es", "it", "pt")) {
+            assertEquals(
+                RetiredModels.Outcome.Replaced("tinyasr-en-es-it-pt"),
+                RetiredModels.resolve("tinyasr-$language", totalRamGB = 2, sherpaAvailable = true),
+            )
+        }
+    }
+
+    /** TinyASR Spanish wrote Spanish, whatever the phone's language or the setting. */
+    @Test
+    fun `a single-language model's language is remembered and a choice it ignored is not`() {
+        assertEquals("es", RetiredModels.languageHeard("tinyasr-es"))
+        assertNull(RetiredModels.languageHeard("medium-q5_0"))
+
+        assertTrue(RetiredModels.ignoredSelection("tinyasr-es", "en"))
+        assertFalse(RetiredModels.ignoredSelection("tinyasr-es", "es"))
+        assertFalse(RetiredModels.ignoredSelection("tinyasr-es", "auto"))
+        assertFalse(RetiredModels.ignoredSelection("medium-q5_0", "en"))
+    }
+
+    @Test
+    fun `favourites follow their models`() {
+        val migrated = RetiredModels.migrateFavourites(
+            listOf(FavouriteLanguage("es", "tinyasr-es"), FavouriteLanguage("ja", "kanaria-ja")),
+            totalRamGB = phone,
+            sherpaAvailable = true,
+        )
+        assertEquals(
+            listOf(FavouriteLanguage("es", "tinyasr-en-es-it-pt"), FavouriteLanguage("ja", "kanaria-ja")),
+            migrated,
+        )
+    }
 }

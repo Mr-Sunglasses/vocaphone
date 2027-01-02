@@ -995,6 +995,9 @@ fun SettingsScreen(
             detectsLanguageAutomatically = settings.activeModelDetectsLanguage,
             onDevice = settings.localTranscriptionEnabled,
             translationTargets = settings.activeModelTranslationTargets,
+            automaticListensFor = remember(settings) {
+                settings.automaticListensFor(KeyboardInputLanguages.spoken(context, settings))
+            },
             onSelect = onLanguage,
             onDismiss = { pickingLanguage = false },
         )

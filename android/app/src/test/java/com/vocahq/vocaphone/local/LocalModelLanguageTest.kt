@@ -17,10 +17,60 @@ class LocalModelLanguageTest {
     /** No transducer reports a language, so a model with only one names it. */
     @Test
     fun `a model for one language names it`() {
-        assertEquals("it", LocalModelCatalog.find("tinyasr-it")?.soleLanguage)
+        assertEquals("vi", LocalModelCatalog.find("zipformer-vi")?.soleLanguage)
         assertEquals("ja", LocalModelCatalog.find("kanaria-ja")?.soleLanguage)
         assertEquals("", LocalModelCatalog.find("parakeet-tdt-0.6b-ultra")?.soleLanguage)
         assertEquals("", LocalModelCatalog.find("base-q8_0")?.soleLanguage)
+    }
+
+    private val tinyAsr = requireNotNull(LocalModelCatalog.find("tinyasr-en-es-it-pt"))
+
+    @Test
+    fun `automatic chooses only among languages the user speaks`() {
+        assertEquals(
+            listOf("pt", "en"),
+            tinyAsr.candidateLanguages("auto", listOf("pt-BR", "de-DE", "en-US", "pt", "emoji")),
+        )
+        // None of them: every language the picker lists, and no other in the file.
+        val all = listOf("en", "es", "it", "pt")
+        assertEquals(all, tinyAsr.candidateLanguages("auto", listOf("de-DE")))
+        assertEquals(all, tinyAsr.candidateLanguages("", emptyList()))
+    }
+
+    @Test
+    fun `an explicit language is the only candidate`() {
+        assertEquals(listOf("es"), tinyAsr.candidateLanguages("es", listOf("en", "pt")))
+        // One the model lacks is Automatic, as everywhere else.
+        assertEquals(listOf("en", "pt"), tinyAsr.candidateLanguages("de", listOf("en", "pt")))
+    }
+
+    @Test
+    fun `a model that is not told its languages gets none`() {
+        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-ultra"))
+        assertEquals(emptyList<String>(), parakeet.candidateLanguages("auto", listOf("en", "es")))
+        assertEquals(emptyList<String>(), parakeet.candidateLanguages("es", listOf("en", "es")))
+    }
+
+    @Test
+    fun `the picker names what automatic listens for`() {
+        assertEquals(listOf("Portuguese", "English"), tinyAsr.automaticLanguages(listOf("pt-BR", "en-US")))
+        assertEquals(4, tinyAsr.automaticLanguages(listOf("de-DE")).size)
+        val parakeet = requireNotNull(LocalModelCatalog.find("parakeet-tdt-0.6b-ultra"))
+        assertEquals(emptyList<String>(), parakeet.automaticLanguages(listOf("en")))
+    }
+
+    @Test
+    fun `a norwegian phone is norwegian`() {
+        assertEquals("no", catalogLanguageCode("nb-NO"))
+        assertEquals("no", catalogLanguageCode("nn"))
+    }
+
+    /** Changing the language must not reload the model. */
+    @Test
+    fun `tinyasr is told the language per decode`() {
+        assertFalse(SherpaFamily.TINY_ASR.acceptsLanguage)
+        assertTrue(SherpaFamily.TINY_ASR.choosesAmongLanguages)
+        assertFalse(tinyAsr.detectsLanguage)
     }
     @Test
     fun omnilingualHasExplicitCoverageAndUsesSafeGreedyDecoding() {

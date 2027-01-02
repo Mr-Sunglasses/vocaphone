@@ -264,6 +264,13 @@ doctor:
         echo "MISSING  Android SDK — install Android Studio, or set ANDROID_HOME"
         ok=1
     fi
+    # TinyASR's engine is Rust; rustup fetches the pinned compiler by itself.
+    if command -v rustup >/dev/null 2>&1 || [ -x "${CARGO_HOME:-$HOME/.cargo}/bin/rustup" ]; then
+        echo "ok       rustup"
+    else
+        echo "MISSING  rustup — install it from https://rustup.rs"
+        ok=1
+    fi
     if [ "${ok}" -ne 0 ]; then
         echo
         echo "Install what is marked MISSING above, then run just doctor again."

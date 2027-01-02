@@ -2,6 +2,10 @@ package com.vocahq.vocaphone.ui
 
 import android.content.Context
 import android.view.inputmethod.InputMethodManager
+import com.vocahq.vocaphone.ime.KeyboardLanguages
+import com.vocahq.vocaphone.local.DeviceProfile
+import com.vocahq.vocaphone.local.RetiredModels
+import com.vocahq.vocaphone.settings.VocaPhoneSettings
 
 /**
  * The language tags of every enabled system keyboard, in the order the person
@@ -37,4 +41,29 @@ object KeyboardInputLanguages {
         }
         tags.toList()
     }.getOrDefault(emptyList())
+
+    /**
+     * What this person speaks, as far as the phone and [settings] say, in the
+     * order to believe it: what a model they picked for one language wrote, the
+     * phone's languages, the keyboards in use, the layouts turned on in
+     * vocaphone's own, and the favourites. Until layouts are chosen the default
+     * ones count, but only while that keyboard is in use: the `x` flavor has none.
+     */
+    fun spoken(context: Context, settings: VocaPhoneSettings): List<String> =
+        listOf(settings.retiredModelLanguage)
+            .filter { it.isNotEmpty() && RetiredModels.isReplacementThatListens(settings.localModelId) } +
+            DeviceProfile.phoneLanguages() + enabled(context) +
+            layouts(context, settings) +
+            settings.favouriteLanguages.map { it.language }
+
+    private fun layouts(context: Context, settings: VocaPhoneSettings): List<String> {
+        if (settings.keyboardLayouts.isEmpty() && !usesOurKeyboard(context)) return emptyList()
+        return KeyboardLanguages.enabled(settings.keyboardLayouts, KeyboardLanguages.deviceLanguageTags())
+            .map { it.id }
+    }
+
+    private fun usesOurKeyboard(context: Context): Boolean = runCatching {
+        context.applicationContext.getSystemService(InputMethodManager::class.java)
+            ?.enabledInputMethodList.orEmpty().any { it.packageName == context.packageName }
+    }.getOrDefault(false)
 }

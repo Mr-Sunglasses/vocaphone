@@ -14,4 +14,7 @@
 # trailing whitespace for `git diff --check`.
 *.bat whitespace=cr-at-eol
 
+# Byte for byte what Telegram ships; vendor.sh --check fails on any difference.
+native/tinyasr/vendor/** -whitespace
+
 *.xcuserstate binary

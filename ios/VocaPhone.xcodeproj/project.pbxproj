@@ -6,6 +6,22 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXAggregateTarget section */
+		8D670681AF223835AFE3F85E /* TinyASR */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = A5BA44793FEB29526EA1B2C3 /* Build configuration list for PBXAggregateTarget "TinyASR" */;
+			buildPhases = (
+				50751F444F6E8DDBD8C1D3E7 /* Build native/tinyasr */,
+			);
+			dependencies = (
+			);
+			name = TinyASR;
+			packageProductDependencies = (
+			);
+			productName = TinyASR;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXBuildFile section */
 		0069E089E72DDD8C60E55258 /* SuggestionQualityFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AA7C0AA25A007F7668A925F /* SuggestionQualityFixtures.swift */; };
 		00FB74A674997E0E7E4489A8 /* WhisperDictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = D02BC7720453E34A121B9EFB /* WhisperDictation.swift */; };
@@ -333,6 +349,7 @@
 		63BC0E226633FBBE88C60EBE /* SmartPunctuationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8CE24C7BC4F4CA618F4B79 /* SmartPunctuationTests.swift */; };
 		6565BFD7DC56DDCECDBC0D7C /* KeyboardStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F34BD131F1AB394941AC87 /* KeyboardStatus.swift */; };
 		65CEFBC031FD4995B3856827 /* CorrectionLearnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4859DD56CFB78E40EB68650 /* CorrectionLearnerTests.swift */; };
+		65E232E1E169F22F4845A43C /* GzipUnpack.c in Sources */ = {isa = PBXBuildFile; fileRef = B44941419736CAEA20B7BF92 /* GzipUnpack.c */; };
 		663C582DDAB01DA422623E66 /* KeyboardSurfacesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2BBC25D25CA0799E3C83FC9 /* KeyboardSurfacesTests.swift */; };
 		66535B114962F592723E110D /* s2hant.tsv in Resources */ = {isa = PBXBuildFile; fileRef = E7BC06ADB8EA2CB2CC48E76A /* s2hant.tsv */; };
 		66953F3527F012E1BABAF4E6 /* SherpaThreads.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E8A407AEA42CEE6E00BF48 /* SherpaThreads.swift */; };
@@ -341,6 +358,7 @@
 		67883BFA07C1D055BF00E118 /* ModelTranslationSupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA1F0347FCF246193F6CF96 /* ModelTranslationSupportTests.swift */; };
 		6791BD668581868C0ED274A6 /* SharedAudioTranscription.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14FDDA187C5FBE940456B114 /* SharedAudioTranscription.swift */; };
 		67B842A93BF69D4542744655 /* DictatedTranscriptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F810558C0B42C924BC6CF21 /* DictatedTranscriptTests.swift */; };
+		67CD912F472969DDF6897B4F /* LocalModelUnpackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D21D2EF37E60E0EBFB9441E /* LocalModelUnpackTests.swift */; };
 		6814AEDCC13C13D0A90306DA /* LocalModelFileRemoval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6078E8DEF142AE1E8A034A5D /* LocalModelFileRemoval.swift */; };
 		6816CDDCE817A5BDAFA9BCC5 /* SeamRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F8F2DAFB382DDA33225F6F /* SeamRepair.swift */; };
 		682EBEBF72662BD9A3B4058E /* ModelDownloadStartDecision.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4ABCA9AE680E3AD5604F718 /* ModelDownloadStartDecision.swift */; };
@@ -417,6 +435,7 @@
 		80FD3782D90A8B6292B1CDBB /* SherpaThreads.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E8A407AEA42CEE6E00BF48 /* SherpaThreads.swift */; };
 		81131D34DE3F3CBDBA61BE4E /* SwipeTrailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEEBFC48C457EF15183DB453 /* SwipeTrailView.swift */; };
 		81BFE90A24876CEE127974AE /* TypingFieldPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC2CD13AAF5FDF79DD5D0075 /* TypingFieldPolicy.swift */; };
+		81DC83CE87A61A011ACB2E95 /* GzipUnpack.c in Sources */ = {isa = PBXBuildFile; fileRef = B44941419736CAEA20B7BF92 /* GzipUnpack.c */; };
 		81DDEADAD62C978ED52AAE90 /* SentencePunctuation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78AF826E0D2C7820CBB4B78C /* SentencePunctuation.swift */; };
 		81EAE017C69703CA2E206197 /* PackedWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63E53DA02116528F4054C750 /* PackedWords.swift */; };
 		825C92F4A7114541F04C8313 /* TranscriptionSourceStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5995603DDA33014FFA52B079 /* TranscriptionSourceStatus.swift */; };
@@ -688,6 +707,7 @@
 		CAB64141CA202E40B0250284 /* SuggestionRankerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFB3B9331D9519A3BF756B43 /* SuggestionRankerTests.swift */; };
 		CBA58C28BECD9961255A345B /* CorrectionWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90F045A4F6DC3DFEB527F0F /* CorrectionWatch.swift */; };
 		CBDD7EA88BB630D32EA393EA /* SuggestionForms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D05D1FD6B57DB2A2A0D416F /* SuggestionForms.swift */; };
+		CC4C9CDB5CA01E1423586E9A /* TinyAsrEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17DE3735764389AE678BF6F8 /* TinyAsrEngine.swift */; };
 		CC4D709082CB402F7F641343 /* CorrectionWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90F045A4F6DC3DFEB527F0F /* CorrectionWatch.swift */; };
 		CCB8FA553746EACCB3A66193 /* SentenceAbbreviations.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2914CE32AD21D4D13C19BB2 /* SentenceAbbreviations.swift */; };
 		CCD390494013BD1FD1C9DE6D /* DoubleMetaphone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 252E16D91C6BED31408DE83F /* DoubleMetaphone.swift */; };
@@ -700,6 +720,7 @@
 		CE233C6820D0F370B4472684 /* RecordingLengthLimitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EAE27610AB18D2395ACC1E0 /* RecordingLengthLimitTests.swift */; };
 		CE9227DEA1DE35F0F9987562 /* AppConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 894063AE1B3DDA92C529268D /* AppConfiguration.swift */; };
 		CECEE56F97E0E2A8DA745127 /* DictationDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56CBB52C51FCB114EDFF2F50 /* DictationDesk.swift */; };
+		CF0E76FCECECA65E29FB366F /* TinyAsrEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17DE3735764389AE678BF6F8 /* TinyAsrEngine.swift */; };
 		CFDFE23404464C29BCA0D9B3 /* WritingCheckInApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC85C3E57A02A6D3F91D6D1 /* WritingCheckInApp.swift */; };
 		CFF7A7DC99B4880EB955D603 /* KeyboardHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858088F81E12EC57E13F9492 /* KeyboardHaptics.swift */; };
 		D0821F2588C154E273477F1A /* DictationDeskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F62AC3D061764B90C712BD8 /* DictationDeskTests.swift */; };
@@ -905,12 +926,26 @@
 			remoteGlobalIDString = 2439C57D534B9770D35D98EE;
 			remoteInfo = VocaPhoneLiveActivity;
 		};
+		7F603246B099ACCE739DF5F0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9BE609EECC97FF38A7DC0AA6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8D670681AF223835AFE3F85E;
+			remoteInfo = TinyASR;
+		};
 		C93B12E734271D29E75763F8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 9BE609EECC97FF38A7DC0AA6 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 8064393ED94ED8E4DF68D37C;
 			remoteInfo = VocaPhoneKeyboard;
+		};
+		F485916E784B3CBBDF43739D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9BE609EECC97FF38A7DC0AA6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8D670681AF223835AFE3F85E;
+			remoteInfo = TinyASR;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -978,6 +1013,7 @@
 		16F32D245EEFCF9217AB5913 /* GatewayLanguageFallback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayLanguageFallback.swift; sourceTree = "<group>"; };
 		170B244BF481F4D70B984B4D /* SpokenCorrections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpokenCorrections.swift; sourceTree = "<group>"; };
 		17B4671FC8BBA4DD4FD5AA8C /* GatewaySetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewaySetupView.swift; sourceTree = "<group>"; };
+		17DE3735764389AE678BF6F8 /* TinyAsrEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinyAsrEngine.swift; sourceTree = "<group>"; };
 		19C2D36CB0267E9482CCA307 /* DictationCorrectionObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCorrectionObserver.swift; sourceTree = "<group>"; };
 		1A66400BE363FA38DCD1CB29 /* SpeechActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechActivityTests.swift; sourceTree = "<group>"; };
 		1CF82ECCA1F28AB94B4142DE /* SwipeAlternatesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeAlternatesTests.swift; sourceTree = "<group>"; };
@@ -1127,6 +1163,7 @@
 		6CF871FC84B4C6B2627A43C2 /* RecordingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingCoordinator.swift; sourceTree = "<group>"; };
 		6D05D1FD6B57DB2A2A0D416F /* SuggestionForms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionForms.swift; sourceTree = "<group>"; };
 		6D194D7D1AF785F5942FFF64 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		6D21D2EF37E60E0EBFB9441E /* LocalModelUnpackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalModelUnpackTests.swift; sourceTree = "<group>"; };
 		6E6B8E83834D44110EBE4C3A /* KeyboardRecordingFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardRecordingFile.swift; sourceTree = "<group>"; };
 		6FA34A676312F05C0C76F2C0 /* KeyboardDictation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardDictation.swift; sourceTree = "<group>"; };
 		7083ED482761906EE2589E97 /* SherpaFeatureDither.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SherpaFeatureDither.swift; sourceTree = "<group>"; };
@@ -1206,6 +1243,7 @@
 		99B91C00AC40E6F2670724C9 /* HexParityKeyboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HexParityKeyboardTests.swift; sourceTree = "<group>"; };
 		9A0A752EC9784F6FD2274150 /* GatewayEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GatewayEndpoint.swift; sourceTree = "<group>"; };
 		9A4F080BC0FDCE0F53A90232 /* AbandonedSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AbandonedSessionTests.swift; sourceTree = "<group>"; };
+		9B1A2403D6E5611502021D22 /* GzipUnpack.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GzipUnpack.h; sourceTree = "<group>"; };
 		9B4CAA6A710C9EA76EABE051 /* KeyboardMemoryBudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardMemoryBudgetTests.swift; sourceTree = "<group>"; };
 		9B90ACCDCBABF9F7412EE906 /* KeyProximity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyProximity.swift; sourceTree = "<group>"; };
 		9B9571AEC75B1A986C5D3077 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
@@ -1241,6 +1279,7 @@
 		B154124C04655D1A36F1B4E4 /* TranscriptionSourceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionSourceTests.swift; sourceTree = "<group>"; };
 		B15DE10A5F8F90C87D4BA48A /* AudioCapturePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioCapturePipeline.swift; sourceTree = "<group>"; };
 		B433665FF81481E6CD0E1612 /* QuickDictationRecoveryOffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickDictationRecoveryOffer.swift; sourceTree = "<group>"; };
+		B44941419736CAEA20B7BF92 /* GzipUnpack.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = GzipUnpack.c; sourceTree = "<group>"; };
 		B67629F24A2CF6C990BA991A /* en.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = en.txt; sourceTree = "<group>"; };
 		B6B395C37266816A19C38B59 /* SemanticPaletteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SemanticPaletteTests.swift; sourceTree = "<group>"; };
 		B7028AF4B134C7EDD726891E /* VocaPhoneKeyboard.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = VocaPhoneKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1677,6 +1716,8 @@
 				3F583D5DB3E56A5C13F9E739 /* GrammarOnnxBridge.h */,
 				E4F5C7978DBF158DF2ABD0D1 /* GrammarSession.swift */,
 				81C6A75C96E185ED196E833B /* GrammarTagger.swift */,
+				B44941419736CAEA20B7BF92 /* GzipUnpack.c */,
+				9B1A2403D6E5611502021D22 /* GzipUnpack.h */,
 				DBAE2B11D3A27A798D0F39ED /* local_model_pins.json */,
 				6078E8DEF142AE1E8A034A5D /* LocalModelFileRemoval.swift */,
 				629821E8C5C22C9824A13665 /* LocalModelIntegrity.swift */,
@@ -1689,6 +1730,7 @@
 				2E6C1FB17BFD787FDDCBBF82 /* SherpaOnnxBridge.h */,
 				0358A093FE299D51D513BC30 /* SherpaRecognizer.swift */,
 				A0A2865A99E8F5891708C76D /* SileroSpeechDetector.swift */,
+				17DE3735764389AE678BF6F8 /* TinyAsrEngine.swift */,
 				52A3CB77B6D680259A21B686 /* TypedGrammarResponder.swift */,
 				D02BC7720453E34A121B9EFB /* WhisperDictation.swift */,
 				58A4134A163D826517CE5B42 /* WhisperIncrementalSession.swift */,
@@ -1849,6 +1891,7 @@
 				FF28F6F60B7FDEA4EB183B6F /* LocalModelCatalogTests.swift */,
 				05D4358F110A92E3D49FA4EE /* LocalModelEndToEndTests.swift */,
 				6A74E702D642171D04B0EB8A /* LocalModelFileRemovalTests.swift */,
+				6D21D2EF37E60E0EBFB9441E /* LocalModelUnpackTests.swift */,
 				38DF3550B5AC441953B116BC /* LocalSpellingTests.swift */,
 				442B4339E607E3DBDA8D65DC /* MeterPlaybackTests.swift */,
 				EE41EF03C8A4F930315EFE77 /* ModelLanguageSupportTests.swift */,
@@ -2054,6 +2097,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				DB3A401672188663D996E4CF /* PBXTargetDependency */,
 			);
 			name = VocaPhoneTests;
 			packageProductDependencies = (
@@ -2094,6 +2138,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				D34BF7C3211EFBECC0A860E0 /* PBXTargetDependency */,
 				3FE88C802E77699F576488CF /* PBXTargetDependency */,
 				DA9DBBEED5819188D47E2953 /* PBXTargetDependency */,
 			);
@@ -2127,6 +2172,10 @@
 						DevelopmentTeam = "$(LOCAL_DEVELOPMENT_TEAM:default=92962VK378)";
 						ProvisioningStyle = Automatic;
 					};
+					8D670681AF223835AFE3F85E = {
+						DevelopmentTeam = "$(LOCAL_DEVELOPMENT_TEAM:default=92962VK378)";
+						ProvisioningStyle = Automatic;
+					};
 					B1FFCB59AB3A9C83423539EC = {
 						DevelopmentTeam = "$(LOCAL_DEVELOPMENT_TEAM:default=92962VK378)";
 						ProvisioningStyle = Automatic;
@@ -2155,6 +2204,7 @@
 				8064393ED94ED8E4DF68D37C /* VocaPhoneKeyboard */,
 				2439C57D534B9770D35D98EE /* VocaPhoneLiveActivity */,
 				25EE7CD122403ED0C22EE2DE /* VocaPhoneTests */,
+				8D670681AF223835AFE3F85E /* TinyASR */,
 			);
 		};
 /* End PBXProject section */
@@ -2231,6 +2281,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		50751F444F6E8DDBD8C1D3E7 /* Build native/tinyasr */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build native/tinyasr";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/libvocaphone_tinyasr.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "#!/usr/bin/env bash\n# Builds native/tinyasr as a static library for the platform and architectures\n# Xcode is building, and leaves it beside the other build products, where the\n# app and the tests link it. Run by the TinyASR target in project.yml.\nset -euo pipefail\n\n# Xcode's PATH has neither rustup's nor Homebrew's folder.\nexport PATH=\"${CARGO_HOME:-$HOME/.cargo}/bin:/opt/homebrew/bin:/opt/homebrew/opt/rustup/bin:/usr/local/bin:$PATH\"\nif ! command -v rustup >/dev/null 2>&1; then\n    echo \"error: Rust is missing. Install it with rustup (https://rustup.rs), then build again.\" >&2\n    exit 1\nfi\n\n# cargo compiles for the Mac as well as the phone, and Xcode's SDKROOT would\n# send the Mac half to the iPhone SDK.\nunset SDKROOT\n\ncrate=\"$SRCROOT/../native/tinyasr\"\noutput=\"$BUILT_PRODUCTS_DIR/libvocaphone_tinyasr.a\"\n# Its own folder rather than the crate's: derived data is what `just clean` and\n# Xcode's Clean remove.\nexport CARGO_TARGET_DIR=\"$TARGET_TEMP_DIR/cargo\"\n\nlibraries=()\nfor arch in $ARCHS; do\n    case \"$PLATFORM_NAME-$arch\" in\n        iphoneos-arm64) target=aarch64-apple-ios ;;\n        iphonesimulator-arm64) target=aarch64-apple-ios-sim ;;\n        iphonesimulator-x86_64) target=x86_64-apple-ios ;;\n        *)\n            echo \"error: TinyASR has no build for $PLATFORM_NAME $arch\" >&2\n            exit 1\n            ;;\n    esac\n    # From the crate, so that its rust-toolchain.toml picks the compiler.\n    # Always optimized: an unoptimized recognizer is slower than speech.\n    (cd \"$crate\" && cargo build --release --locked --lib --target \"$target\")\n    libraries+=(\"$CARGO_TARGET_DIR/$target/release/libvocaphone_tinyasr.a\")\ndone\n\nmkdir -p \"$BUILT_PRODUCTS_DIR\"\nlipo -create \"${libraries[@]}\" -output \"$output\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		4BD0D6DD35B769E44E38EA81 /* Sources */ = {
@@ -2471,6 +2544,7 @@
 				3D6975A89D8AE446B2379297 /* GrammarSession.swift in Sources */,
 				B6EA93DEA65AD990072A1E19 /* GrammarStage.swift in Sources */,
 				82A4F799D86269B61CF1461A /* GrammarTagger.swift in Sources */,
+				81DC83CE87A61A011ACB2E95 /* GzipUnpack.c in Sources */,
 				73B5B29BA81F3EA207A29E1B /* HallucinationGuard.swift in Sources */,
 				ADF0F68E7AD260C08A189064 /* HardwareKeyboardSettingsView.swift in Sources */,
 				DB928E92298CFD0975F15474 /* HinglishLexicon.swift in Sources */,
@@ -2594,6 +2668,7 @@
 				70232F18D7B4AA7F6BB15C64 /* TelemetrySink.swift in Sources */,
 				7B0D3581B262BEB5AC561C23 /* TelemetryStats.swift in Sources */,
 				89E3D47D85EBD6AD5A093813 /* TextInsertion.swift in Sources */,
+				CF0E76FCECECA65E29FB366F /* TinyAsrEngine.swift in Sources */,
 				3C2121AE66D6504A24B201A8 /* ToggleDictationIntent.swift in Sources */,
 				C6408C0FBE97AC8E61B7A373 /* TouchTrace.swift in Sources */,
 				DAB0807EB39C3EA6AFEB03F4 /* TouchWitness.swift in Sources */,
@@ -2856,6 +2931,7 @@
 				BAB1F4EAE7ADB40BDDD9D5B6 /* GrammarStage.swift in Sources */,
 				77664C4D67289CB43F701C79 /* GrammarTagger.swift in Sources */,
 				86373592971D74ECE831CBC5 /* GrammarTaggerTests.swift in Sources */,
+				65E232E1E169F22F4845A43C /* GzipUnpack.c in Sources */,
 				38152AE17632C06F027C5372 /* HallucinationGuard.swift in Sources */,
 				E46AEE38E061FD473C44890A /* HallucinationGuardTests.swift in Sources */,
 				EE7376517BE7F3DD451BB213 /* HandoffForegroundTests.swift in Sources */,
@@ -2913,6 +2989,7 @@
 				8A53D64D1F53E4555399FC86 /* LocalModelFileRemoval.swift in Sources */,
 				8509302F6F0C1F5E3402B5A0 /* LocalModelFileRemovalTests.swift in Sources */,
 				62CAA88EE72C12E64D50286C /* LocalModelIntegrity.swift in Sources */,
+				67CD912F472969DDF6897B4F /* LocalModelUnpackTests.swift in Sources */,
 				AFF7E2DDB11F10C6FD52DAC5 /* LocalSpellingTests.swift in Sources */,
 				482A8494DA8A03BDB5DF1B0E /* LocalTranscriptionPreferences.swift in Sources */,
 				2CEB4EBD3B0A8463F8668E49 /* MaximumRecordingLength.swift in Sources */,
@@ -3038,6 +3115,7 @@
 				361B273516585197E5B3D8F1 /* TelemetryTests.swift in Sources */,
 				D7CC096732C721CE14B5F682 /* TextInsertion.swift in Sources */,
 				9A92029F85994B1E2431B052 /* TextInsertionTests.swift in Sources */,
+				CC4C9CDB5CA01E1423586E9A /* TinyAsrEngine.swift in Sources */,
 				C571D55DDA9D6C70259F0236 /* TouchTrace.swift in Sources */,
 				32ACD083D95E809FF6453331 /* TouchWitness.swift in Sources */,
 				1CA592D0D7544BD5A56E23C5 /* TraditionalChineseTests.swift in Sources */,
@@ -3109,10 +3187,20 @@
 			target = 8064393ED94ED8E4DF68D37C /* VocaPhoneKeyboard */;
 			targetProxy = C93B12E734271D29E75763F8 /* PBXContainerItemProxy */;
 		};
+		D34BF7C3211EFBECC0A860E0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8D670681AF223835AFE3F85E /* TinyASR */;
+			targetProxy = F485916E784B3CBBDF43739D /* PBXContainerItemProxy */;
+		};
 		DA9DBBEED5819188D47E2953 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 2439C57D534B9770D35D98EE /* VocaPhoneLiveActivity */;
 			targetProxy = 354ADE35152315DF69CC545A /* PBXContainerItemProxy */;
+		};
+		DB3A401672188663D996E4CF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8D670681AF223835AFE3F85E /* TinyASR */;
+			targetProxy = 7F603246B099ACCE739DF5F0 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -3122,13 +3210,13 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models";
+				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models $(PROJECT_DIR)/../native/tinyasr/include";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lc++";
+				OTHER_LDFLAGS = "$(inherited) -lc++ -lz -lvocaphone_tinyasr";
 				PRODUCT_BUNDLE_IDENTIFIER = com.vocahq.VocaPhoneTests;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = "VocaPhoneApp/Models/SherpaOnnx-Bridging-Header.h";
@@ -3152,6 +3240,13 @@
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		28CF3E8A9656A2925EFD6C14 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 			};
 			name = Release;
 		};
@@ -3182,13 +3277,13 @@
 				CODE_SIGN_ENTITLEMENTS = "$(LOCAL_APP_ENTITLEMENTS:default=VocaPhoneApp/VocaPhoneApp.entitlements)";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
-				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models";
+				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models $(PROJECT_DIR)/../native/tinyasr/include";
 				INFOPLIST_FILE = VocaPhoneApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lc++";
+				OTHER_LDFLAGS = "$(inherited) -lc++ -lz -lvocaphone_tinyasr";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCAPHONE_APP_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = "VocaPhoneApp/Models/SherpaOnnx-Bridging-Header.h";
@@ -3203,13 +3298,13 @@
 				CODE_SIGN_ENTITLEMENTS = "$(LOCAL_APP_ENTITLEMENTS:default=VocaPhoneApp/VocaPhoneApp.entitlements)";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
-				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models";
+				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models $(PROJECT_DIR)/../native/tinyasr/include";
 				INFOPLIST_FILE = VocaPhoneApp/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lc++";
+				OTHER_LDFLAGS = "$(inherited) -lc++ -lz -lvocaphone_tinyasr";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCAPHONE_APP_BUNDLE_ID)";
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = "VocaPhoneApp/Models/SherpaOnnx-Bridging-Header.h";
@@ -3222,13 +3317,13 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GENERATE_INFOPLIST_FILE = YES;
-				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models";
+				HEADER_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/VocaPhoneApp/Models $(PROJECT_DIR)/../native/tinyasr/include";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -lc++";
+				OTHER_LDFLAGS = "$(inherited) -lc++ -lz -lvocaphone_tinyasr";
 				PRODUCT_BUNDLE_IDENTIFIER = com.vocahq.VocaPhoneTests;
 				SDKROOT = iphoneos;
 				SWIFT_OBJC_BRIDGING_HEADER = "VocaPhoneApp/Models/SherpaOnnx-Bridging-Header.h";
@@ -3412,6 +3507,13 @@
 			};
 			name = Debug;
 		};
+		E817BEB87AD7BDECB94A3839 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -3456,6 +3558,15 @@
 			buildConfigurations = (
 				CD1310FDA21FA5ACDB4C6448 /* Debug */,
 				68792551E893F952F8DE7305 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A5BA44793FEB29526EA1B2C3 /* Build configuration list for PBXAggregateTarget "TinyASR" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E817BEB87AD7BDECB94A3839 /* Debug */,
+				28CF3E8A9656A2925EFD6C14 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
