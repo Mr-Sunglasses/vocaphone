@@ -418,6 +418,9 @@ struct RetiredLocalModelsTests {
 
         LocalTranscriptionPreferences.chooseModel("tinyasr-en-es-it-pt", in: defaults)
         #expect(defaults.string(forKey: language) == "es")
+        // A favourite is used for a while, not chosen for good.
+        LocalTranscriptionPreferences.chooseModel("kanaria-ja", forGood: false, in: defaults)
+        #expect(defaults.string(forKey: language) == "es")
         LocalTranscriptionPreferences.chooseModel("canary-180m-flash", in: defaults)
         #expect(defaults.string(forKey: language) == nil)
     }

@@ -300,7 +300,7 @@ final class LocalModelManager {
         {
             return
         }
-        LocalTranscriptionPreferences.modelIdentifier = id
+        LocalTranscriptionPreferences.switchModel(to: id)
         LocalTranscriptionPreferences.enabled = true
 #if DEBUG
         ModelDownloadTrace.record("adopt.ok", id)

@@ -933,7 +933,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun useFavouriteLanguage(favourite: FavouriteLanguage) {
         context.dataStore.edit { preferences ->
             preferences[Keys.LANGUAGE] = favourite.language
-            preferences.chooseLocalModel(favourite.modelId)
+            // Not a choice of model for good, so the language of a retired one
+            // stays for when they switch back.
+            preferences[Keys.LOCAL_MODEL_ID] = favourite.modelId
+            preferences.remove(Keys.RETIRED_MODEL_REPLACEMENT)
         }
     }
 

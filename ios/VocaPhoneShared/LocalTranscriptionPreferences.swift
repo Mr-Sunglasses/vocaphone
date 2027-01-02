@@ -32,8 +32,15 @@ enum LocalTranscriptionPreferences {
         set { defaults.map { chooseModel(newValue, in: $0) } }
     }
 
-    static func chooseModel(_ id: String?, in defaults: UserDefaults) {
-        if id != defaults.string(forKey: modelKey) {
+    /// A switch of model that is not a choice of one for good: to a favourite,
+    /// or to a download that finished later. `retiredModelLanguage` stays for
+    /// when the replacement is used again.
+    static func switchModel(to id: String) {
+        defaults.map { chooseModel(id, forGood: false, in: $0) }
+    }
+
+    static func chooseModel(_ id: String?, forGood: Bool = true, in defaults: UserDefaults) {
+        if forGood, id != defaults.string(forKey: modelKey) {
             defaults.removeObject(forKey: retiredModelLanguageKey)
         }
         defaults.set(id, forKey: modelKey)
