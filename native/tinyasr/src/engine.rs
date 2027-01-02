@@ -61,8 +61,8 @@ pub struct Engine {
     models: Models,
     /// Missing for a model with one language, which needs no detector.
     detector: Option<lid::Model>,
-    /// The model's code for the language last decoded with certainty, for a
-    /// dictation too short to tell.
+    /// The model's code for the language last heard, for a dictation too short to
+    /// tell.
     previous: Mutex<Option<String>>,
 }
 
@@ -162,14 +162,18 @@ impl Engine {
         let before = previous
             .as_ref()
             .and_then(|code| codes.iter().position(|known| known == code));
-        let mut sure = None;
+        let mut sure = false;
         let parts = plan::parts(audio.len(), &speech, before, |stretch: &Stretch| {
             let heard = hear(detector, &audio[stretch.start..stretch.end], &codes)?;
-            sure = heard.sure(stretch.speech).or(sure);
+            sure |= heard.sure(stretch.speech).is_some();
             Some(heard)
         });
-        if let Some(language) = sure {
-            *previous = Some(codes[language].to_string());
+        // The apps hand over a long dictation in windows, so this is also what
+        // the next one continues in. A mere guess is not worth remembering.
+        if let Some(last) = parts.last()
+            && (sure || before.is_some_and(|before| before != last.language))
+        {
+            *previous = Some(codes[last.language].to_string());
         }
         parts
     }

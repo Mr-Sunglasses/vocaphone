@@ -697,8 +697,8 @@ could be Spanish or Portuguese does not stay in English. Neighbouring stretches 
 one language are decoded together, so speech in a single language is never cut.
 
 With the four languages taking turns, one clip each, the right one was heard on
-135 of 160 two-second clips and 151 of 160 at three and a half seconds; in runs of
-ten clips of one language, 153 and 160. On ten recordings of an English sentence
+134 of 160 two-second clips and 151 of 160 at three and a half seconds; in runs of
+ten clips of one language, 154 and 160. On ten recordings of an English sentence
 followed by a Spanish one, choosing one language for the whole recording gave
 29.2% WER, and choosing after each pause 5.4%, with both languages heard in all
 ten. A switch inside a sentence, with no pause, still comes back in one

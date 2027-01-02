@@ -13,7 +13,8 @@ const PAUSE: usize = SAMPLE_RATE / 5;
 const SHORTEST: usize = SAMPLE_RATE * 3 / 2;
 
 /// With less than this for all the candidates together, the speech is most
-/// likely in none of them and the detector's answer is not used at all.
+/// likely in none of them and the detector's answer is not used at all. Asking
+/// for half already cost nine of 160 two-second clips that were in one of them.
 const LAST_RESORT: f32 = 0.4;
 
 /// How likely each candidate is the language of some audio.
