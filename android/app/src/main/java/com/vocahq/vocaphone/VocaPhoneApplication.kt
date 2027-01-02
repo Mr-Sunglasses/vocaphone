@@ -304,17 +304,11 @@ class AppContainer(context: Context) {
             replace = { replacement ->
                 settings.replaceRetiredLocalModel(
                     replacement,
+                    heard = RetiredModels.languageHeard(snapshot.localModelId),
                     // The gateway reads the same setting: a model that is only
                     // kept for later must not change what it is asked for.
-                    language = if (snapshot.localTranscriptionEnabled) {
-                        RetiredModels.languageToKeep(
-                            retired = snapshot.localModelId,
-                            selected = snapshot.language.wireValue,
-                            spoken = KeyboardInputLanguages.spoken(appContext, snapshot),
-                        )
-                    } else {
-                        null
-                    },
+                    toAutomatic = snapshot.localTranscriptionEnabled &&
+                        RetiredModels.ignoredSelection(snapshot.localModelId, snapshot.language.wireValue),
                 )
             },
             // No fitting replacement: turn the switch off with the selection.
@@ -381,6 +375,9 @@ class VocaPhoneApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // The typing layouts (assets/keyboard/layouts/layouts.json): a few
+        // kilobytes. Before the container, whose start reads which are on.
+        KeyboardLanguages.bind(assets)
         // Audio kept for a retry that never happened must not outlive its window,
         // and a recording whose process was killed mid-dictation becomes one the
         // user can retry.
@@ -415,10 +412,8 @@ class VocaPhoneApplication : Application() {
                 runCatching { TraditionalChinese.warm() }
             }
         }
-        // The typing layouts (assets/keyboard/layouts/layouts.json): a few
-        // kilobytes, parsed once here so neither the keyboard's first frame
-        // nor Settings reads the file.
-        KeyboardLanguages.bind(assets)
+        // The typing layouts, parsed once here so neither the keyboard's first
+        // frame nor Settings reads the file.
         container.workScope.launch {
             runCatching { KeyboardLanguages.catalogue }
         }

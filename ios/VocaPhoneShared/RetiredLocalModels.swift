@@ -136,27 +136,20 @@ enum RetiredLocalModels {
         "tinyasr-en": "en", "tinyasr-es": "es", "tinyasr-it": "it", "tinyasr-pt": "pt",
     ]
 
-    /// The language to store with the replacement for `retired`, or nil to
-    /// leave the setting alone.
+    /// The one language `retired` wrote, or nil for any other model.
     ///
-    /// A single-language model needed no setting: TinyASR Spanish wrote Spanish
-    /// on Automatic, on an iPhone that never mentions Spanish. Its replacement
-    /// chooses among the languages it knows the user speaks (`spoken`), so for
-    /// that user the choice they made by picking the model has to be written
-    /// down.
-    ///
-    /// It had no use for a setting either: English chosen for an earlier model
-    /// stayed stored while TinyASR Spanish wrote Spanish. The replacement would
-    /// obey it, so a `selected` language the old model never heard goes too.
-    /// Mirrors `languageToKeep` in `RetiredModels.kt`.
-    static func languageToKeep(retired: String, selected: String, spoken: [String]) -> String? {
-        guard let heard = tinyAsrLanguages[retired] else { return nil }
-        let automatic = TranscriptionLanguage.automatic.rawValue
-        let selected = selected.isEmpty ? automatic : selected
-        if selected == heard { return nil }
-        let speaksIt = spoken.compactMap(LocalModelCatalog.normalizedLanguageCode).contains(heard)
-        let kept = speaksIt ? automatic : heard
-        return kept == selected ? nil : kept
+    /// Someone who picked TinyASR Spanish speaks Spanish, even on an iPhone that
+    /// never mentions it. The replacement chooses among the languages it knows
+    /// the user speaks, so this is remembered as one of them. Not as the
+    /// language setting: the gateway and Apple's recognition read that too.
+    static func languageHeard(_ retired: String) -> String? { tinyAsrLanguages[retired] }
+
+    /// Whether `retired` never listened to the `selected` language: English
+    /// chosen for an earlier model stayed stored while TinyASR Spanish wrote
+    /// Spanish. The replacement would obey it.
+    static func ignoredSelection(_ retired: String, selected: String) -> Bool {
+        guard let heard = tinyAsrLanguages[retired] else { return false }
+        return ![heard, "", TranscriptionLanguage.automatic.rawValue].contains(selected)
     }
 
     /// `favourites` with every retired model replaced by what its language now
@@ -291,13 +284,9 @@ enum RetiredLocalModels {
     /// the catalog out of the keyboard process, which shares this value and has
     /// no reason to know it. `defaults` stays injectable so tests can drive the
     /// write without touching the App Group.
-    ///
-    /// `spoken` is what the phone and the app say this person speaks; see
-    /// `languageToKeep`.
     static func migrateStoredSelection(
         deviceMemoryGB: Int = LocalModelCatalog.deviceMemoryGB,
         languages: [String] = [],
-        spoken: [String] = [],
         defaults: UserDefaults? = UserDefaults(suiteName: AppConfiguration.appGroupIdentifier)
     ) {
         guard let defaults,
@@ -321,14 +310,20 @@ enum RetiredLocalModels {
             // Interrupted in between, the before-recording check still covers
             // a replacement that has not been downloaded yet.
             defaults.removeObject(forKey: LocalTranscriptionPreferences.retiredModelReplacementKey)
+            if let heard = languageHeard(stored) {
+                defaults.set(heard, forKey: LocalTranscriptionPreferences.retiredModelLanguageKey)
+            }
             // The gateway and Apple's recognition read the same setting: a
             // model that is only kept for later must not change what they are
             // asked for.
             let usesAppleSpeech = defaults.bool(forKey: AppleSpeechRoute.selectedKey)
                 && AppleSpeechRoute.isSupported
             if defaults.bool(forKey: LocalTranscriptionPreferences.enabledKey), !usesAppleSpeech,
-               let language = languageToKeep(retired: stored, selected: chosen, spoken: spoken) {
-                defaults.set(language, forKey: KeyboardPreferences.transcriptionLanguageKey)
+               ignoredSelection(stored, selected: chosen) {
+                defaults.set(
+                    TranscriptionLanguage.automatic.rawValue,
+                    forKey: KeyboardPreferences.transcriptionLanguageKey
+                )
             }
             defaults.set(id, forKey: LocalTranscriptionPreferences.modelKey)
             // Remembered so the picker can say why the model changed and offer

@@ -442,8 +442,7 @@ final class LocalModelManager {
     /// Stat-only pass, safe to run on the main actor during launch.
     func refresh() {
         RetiredLocalModels.migrateStoredSelection(
-            languages: RetiredLocalModels.languagesForMigration(),
-            spoken: KeyboardInputLanguages.spoken
+            languages: RetiredLocalModels.languagesForMigration()
         )
         let favourites = FavouriteLanguages.stored
         let migrated = RetiredLocalModels.migrateFavourites(favourites)

@@ -115,24 +115,23 @@ object RetiredModels {
         get() = mapOf("tinyasr-en" to "en", "tinyasr-es" to "es", "tinyasr-it" to "it", "tinyasr-pt" to "pt")
 
     /**
-     * The language to store with the replacement for [retired], or null to
-     * leave the setting alone.
+     * The one language [retired] wrote, or null for any other model.
      *
-     * A single-language model needed no setting: TinyASR Spanish wrote Spanish
-     * on Automatic, on a phone that never mentions Spanish. Its replacement
-     * chooses among the languages it knows the user speaks ([spoken]), so for
-     * that user the choice they made by picking the model has to be written down.
-     *
-     * It had no use for a setting either: English chosen for an earlier model
-     * stayed stored while TinyASR Spanish wrote Spanish. The replacement would
-     * obey it, so a [selected] language the old model never heard goes too.
+     * Someone who picked TinyASR Spanish speaks Spanish, even on a phone that
+     * never mentions it. The replacement chooses among the languages it knows
+     * the user speaks, so this is remembered as one of them. Not as the language
+     * setting: the gateway reads that too.
      */
-    fun languageToKeep(retired: String, selected: String, spoken: Collection<String>): String? {
-        val heard = TINY_ASR_LANGUAGES[retired] ?: return null
-        if (selected == heard) return null
-        val automatic = TranscriptionLanguage.AUTOMATIC.wireValue
-        val kept = if (heard in spoken.mapNotNull(::catalogLanguageCode)) automatic else heard
-        return kept.takeIf { it != selected }
+    fun languageHeard(retired: String): String? = TINY_ASR_LANGUAGES[retired]
+
+    /**
+     * Whether [retired] never listened to the [selected] language: English
+     * chosen for an earlier model stayed stored while TinyASR Spanish wrote
+     * Spanish. The replacement would obey it.
+     */
+    fun ignoredSelection(retired: String, selected: String): Boolean {
+        val heard = TINY_ASR_LANGUAGES[retired] ?: return false
+        return selected != heard && selected != TranscriptionLanguage.AUTOMATIC.wireValue
     }
 
     /** [favourites] with every retired model replaced by what its language now uses here. */

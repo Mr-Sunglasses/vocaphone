@@ -390,6 +390,11 @@ data class VocaPhoneSettings(
      * setting but cannot fetch hundreds of megabytes on its own.
      */
     val retiredModelReplacement: String = "",
+    /**
+     * The language a retired single-language model wrote, or empty. It is one
+     * the user speaks, whatever the phone says; see `KeyboardInputLanguages.spoken`.
+     */
+    val retiredModelLanguage: String = "",
     /** Governs the on-device engines only; the gateway decides for itself. */
     val transcriptionQuality: TranscriptionQuality = TranscriptionQuality.DEFAULT,
     /**
@@ -873,12 +878,19 @@ class SettingsRepository(private val context: Context) {
     /**
      * Move the selection off a retired model and remember that it was the
      * migration, not the user, that chose [replacementId]. One transaction, so
-     * the notice can never name a model that is not the selection. [language] is
-     * what the old model heard without being told; see [RetiredModels.languageToKeep].
+     * the notice can never name a model that is not the selection. [heard] is
+     * the language the old model wrote without being told
+     * ([RetiredModels.languageHeard]); [toAutomatic] drops a language choice it
+     * never listened to.
      */
-    suspend fun replaceRetiredLocalModel(replacementId: String, language: String? = null) {
+    suspend fun replaceRetiredLocalModel(
+        replacementId: String,
+        heard: String? = null,
+        toAutomatic: Boolean = false,
+    ) {
         context.dataStore.edit { preferences ->
-            if (language != null) preferences[Keys.LANGUAGE] = language
+            if (heard != null) preferences[Keys.RETIRED_MODEL_LANGUAGE] = heard
+            if (toAutomatic) preferences[Keys.LANGUAGE] = TranscriptionLanguage.AUTOMATIC.wireValue
             preferences[Keys.LOCAL_MODEL_ID] = replacementId
             preferences[Keys.RETIRED_MODEL_REPLACEMENT] = replacementId
         }
@@ -1479,6 +1491,7 @@ class SettingsRepository(private val context: Context) {
         favouriteLanguages = FavouriteLanguages.decode(this[Keys.FAVOURITE_LANGUAGES]),
         localModelId = this[Keys.LOCAL_MODEL_ID].orEmpty(),
         retiredModelReplacement = this[Keys.RETIRED_MODEL_REPLACEMENT].orEmpty(),
+        retiredModelLanguage = this[Keys.RETIRED_MODEL_LANGUAGE].orEmpty(),
         transcriptionQuality = TranscriptionQuality.fromStored(this[Keys.TRANSCRIPTION_QUALITY]),
         customVocabulary = this[Keys.CUSTOM_VOCABULARY].orEmpty(),
         syncWhisperDictionary = this[Keys.SYNC_WHISPER_DICTIONARY] ?: true,
@@ -1590,6 +1603,7 @@ class SettingsRepository(private val context: Context) {
         val LOCAL_MODEL_ID = stringPreferencesKey("local_model_id")
         val FAVOURITE_LANGUAGES = stringPreferencesKey("favourite_languages")
         val RETIRED_MODEL_REPLACEMENT = stringPreferencesKey("retired_model_replacement")
+        val RETIRED_MODEL_LANGUAGE = stringPreferencesKey("retired_model_language")
         val TRANSCRIPTION_QUALITY = stringPreferencesKey("transcription_quality")
         val CUSTOM_VOCABULARY = stringPreferencesKey("custom_vocabulary")
         val SYNC_WHISPER_DICTIONARY = booleanPreferencesKey("sync_whisper_dictionary")

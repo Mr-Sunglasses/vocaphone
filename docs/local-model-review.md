@@ -702,9 +702,11 @@ English the detector was only 59% sure of, which took the language of what
 followed. A switch inside a sentence, with no pause, still comes back in one
 language.
 
-Someone who picked a single-language build and left the language on Automatic
-keeps that language: it is written into their settings when the phone itself
-does not name it (`RetiredModels.languageToKeep`).
+Someone who picked a single-language build speaks that language, whatever the
+phone says, so it is remembered as the first one Automatic listens for
+(`RetiredModels.languageHeard`). The language setting itself is left alone: the
+gateway reads it too. Only a choice the old build never listened to is dropped,
+and only while on-device models are in use.
 
 ## Retired: TinyASR English, Spanish, Italian and Portuguese (added 2026-12-31)
 

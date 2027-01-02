@@ -314,19 +314,16 @@ class RetiredModelsTest {
         }
     }
 
-    /** TinyASR Spanish wrote Spanish on Automatic, whatever the phone's language. */
+    /** TinyASR Spanish wrote Spanish, whatever the phone's language or the setting. */
     @Test
-    fun `a single-language model's language is kept when the phone does not say it`() {
-        assertEquals("es", RetiredModels.languageToKeep("tinyasr-es", "auto", listOf("en-US")))
-        // The phone says Spanish, so Automatic finds it.
-        assertNull(RetiredModels.languageToKeep("tinyasr-es", "auto", listOf("en-US", "es-MX")))
-        // A language already chosen stays.
-        assertNull(RetiredModels.languageToKeep("tinyasr-es", "es", listOf("en-US")))
-        // One chosen for an earlier model, which this one never listened to, goes.
-        assertEquals("es", RetiredModels.languageToKeep("tinyasr-es", "en", listOf("en-US")))
-        assertEquals("auto", RetiredModels.languageToKeep("tinyasr-es", "en", listOf("en-US", "es-MX")))
-        // Every other retired model had no language of its own to keep.
-        assertNull(RetiredModels.languageToKeep("medium-q5_0", "auto", listOf("en-US")))
+    fun `a single-language model's language is remembered and a choice it ignored is not`() {
+        assertEquals("es", RetiredModels.languageHeard("tinyasr-es"))
+        assertNull(RetiredModels.languageHeard("medium-q5_0"))
+
+        assertTrue(RetiredModels.ignoredSelection("tinyasr-es", "en"))
+        assertFalse(RetiredModels.ignoredSelection("tinyasr-es", "es"))
+        assertFalse(RetiredModels.ignoredSelection("tinyasr-es", "auto"))
+        assertFalse(RetiredModels.ignoredSelection("medium-q5_0", "en"))
     }
 
     @Test

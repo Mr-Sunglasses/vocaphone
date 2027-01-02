@@ -447,11 +447,13 @@ object LocalModelCatalog {
      * that compile everything from source (the `fdroid` flavor), and the tree
      * only carries the two Arm ABIs for the flavors that do include it. An
      * x86_64 emulator still runs every whisper.cpp model because that one is
-     * built from source for whatever ABI Gradle asks for.
+     * built from source for whatever ABI Gradle asks for. Only the first ABI
+     * counts: an x86_64 device that translates Arm lists both, and runs the
+     * whole app as x86_64.
      */
     val sherpaAvailable: Boolean by lazy {
         BuildConfig.SHERPA_ONNX &&
-            Build.SUPPORTED_ABIS?.any { it == "arm64-v8a" || it == "armeabi-v7a" } == true
+            Build.SUPPORTED_ABIS?.firstOrNull().let { it == "arm64-v8a" || it == "armeabi-v7a" }
     }
 
     fun find(id: String): LocalModelDescriptor? = all.firstOrNull { it.id == id }
