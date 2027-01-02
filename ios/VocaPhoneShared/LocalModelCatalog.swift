@@ -850,6 +850,345 @@ enum LocalModelCatalog {
             englishOnly: false,
             languageCodesOverride: ["en", "es", "it", "pt"]
         ),
+        .init(
+            id: "tinyasr-lt-lv",
+            displayName: "TinyASR Lithuanian, Latvian",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Lithuanian 7.30, Latvian 5.54.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 42_622_496,
+            minimumRamGB: 2,
+            languages: "Lithuanian, Latvian",
+            englishOnly: false,
+            languageCodesOverride: ["lt", "lv"]
+        ),
+        .init(
+            id: "tinyasr-pl-cs-sk",
+            displayName: "TinyASR Polish, Czech, Slovak",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Polish 8.71, Czech 6.81, Slovak 4.92.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_628_620,
+            minimumRamGB: 2,
+            languages: "Polish, Czech, Slovak",
+            englishOnly: false,
+            languageCodesOverride: ["pl", "cs", "sk"]
+        ),
+        .init(
+            id: "tinyasr-hu-fi-et",
+            displayName: "TinyASR Hungarian, Finnish, Estonian",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Hungarian 12.20, Finnish 7.81, Estonian 9.29.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 43_589_623,
+            minimumRamGB: 2,
+            languages: "Hungarian, Finnish, Estonian",
+            englishOnly: false,
+            languageCodesOverride: ["hu", "fi", "et"]
+        ),
+        .init(
+            id: "tinyasr-bg-sr-hr-sl",
+            displayName: "TinyASR Bulgarian, Serbian, Croatian, Slovenian",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Bulgarian 7.73, Serbian 5.44, Croatian 5.98,
+            // Slovenian 12.09.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 42_607_767,
+            minimumRamGB: 2,
+            languages: "Bulgarian, Serbian, Croatian, Slovenian",
+            englishOnly: false,
+            languageCodesOverride: ["bg", "sr", "hr", "sl"]
+        ),
+        .init(
+            id: "tinyasr-ro",
+            displayName: "TinyASR Romanian",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Romanian 10.25.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 42_624_247,
+            minimumRamGB: 2,
+            languages: "Romanian",
+            englishOnly: false,
+            languageCodesOverride: ["ro"]
+        ),
+        .init(
+            id: "tinyasr-el",
+            displayName: "TinyASR Greek",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Greek 10.22.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_781_865,
+            minimumRamGB: 2,
+            languages: "Greek",
+            englishOnly: false,
+            languageCodesOverride: ["el"]
+        ),
+        .init(
+            id: "tinyasr-nl-sv-no-da",
+            displayName: "TinyASR Dutch, Swedish, Norwegian, Danish",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Dutch 11.89, Swedish 13.81, Norwegian 7.33, Danish
+            // 15.40.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 44_093_073,
+            minimumRamGB: 2,
+            languages: "Dutch, Swedish, Norwegian, Danish",
+            englishOnly: false,
+            languageCodesOverride: ["nl", "sv", "no", "da"]
+        ),
+        .init(
+            id: "tinyasr-en-ru-uk",
+            displayName: "TinyASR English, Russian, Ukrainian",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Russian 5.58, Ukrainian 5.80.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 39_215_792,
+            minimumRamGB: 2,
+            languages: "English, Russian, Ukrainian",
+            englishOnly: false,
+            languageCodesOverride: ["en", "ru", "uk"]
+        ),
+        .init(
+            id: "tinyasr-fr-de",
+            displayName: "TinyASR French, German",
+            engine: .sherpaOnnx,
+            // FLEURS WER: French 8.58, German 6.40.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 38_089_450,
+            minimumRamGB: 2,
+            languages: "French, German",
+            englishOnly: false,
+            languageCodesOverride: ["fr", "de"]
+        ),
+        .init(
+            id: "tinyasr-tr",
+            displayName: "TinyASR Turkish",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Turkish 5.83.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_128_353,
+            minimumRamGB: 2,
+            languages: "Turkish",
+            englishOnly: false,
+            languageCodesOverride: ["tr"]
+        ),
+        .init(
+            id: "tinyasr-ar",
+            displayName: "TinyASR Arabic",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Arabic 9.56.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 33_225_041,
+            minimumRamGB: 2,
+            languages: "Arabic",
+            englishOnly: false,
+            languageCodesOverride: ["ar"]
+        ),
+        .init(
+            id: "tinyasr-fa",
+            displayName: "TinyASR Persian",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Persian 7.63.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_752_551,
+            minimumRamGB: 2,
+            languages: "Persian",
+            englishOnly: false,
+            languageCodesOverride: ["fa"]
+        ),
+        .init(
+            id: "tinyasr-he",
+            displayName: "TinyASR Hebrew",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Hebrew 19.92.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 39_736_424,
+            minimumRamGB: 2,
+            languages: "Hebrew",
+            englishOnly: false,
+            languageCodesOverride: ["he"]
+        ),
+        .init(
+            id: "tinyasr-hi-mr-ur",
+            displayName: "TinyASR Hindi, Marathi, Urdu",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Hindi 10.30, Marathi 18.83, Urdu 14.55.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_660_439,
+            minimumRamGB: 2,
+            languages: "Hindi, Marathi, Urdu",
+            englishOnly: false,
+            languageCodesOverride: ["hi", "mr", "ur"]
+        ),
+        .init(
+            id: "tinyasr-bn",
+            displayName: "TinyASR Bengali",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Bengali 11.30.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_771_243,
+            minimumRamGB: 2,
+            languages: "Bengali",
+            englishOnly: false,
+            languageCodesOverride: ["bn"]
+        ),
+        .init(
+            id: "tinyasr-gu-pa",
+            displayName: "TinyASR Gujarati, Punjabi",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Gujarati 15.62, Punjabi 16.05.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 44_105_650,
+            minimumRamGB: 2,
+            languages: "Gujarati, Punjabi",
+            englishOnly: false,
+            languageCodesOverride: ["gu", "pa"]
+        ),
+        .init(
+            id: "tinyasr-ta-te-kn-ml",
+            displayName: "TinyASR Tamil, Telugu, Kannada, Malayalam",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Tamil 32.85, Telugu 19.26, Kannada 15.18, Malayalam
+            // 19.55.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 44_564_251,
+            minimumRamGB: 2,
+            languages: "Tamil, Telugu, Kannada, Malayalam",
+            englishOnly: false,
+            languageCodesOverride: ["ta", "te", "kn", "ml"]
+        ),
+        .init(
+            id: "tinyasr-id-ms",
+            displayName: "TinyASR Indonesian, Malay",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Indonesian 4.92, Malay 6.32.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 37_122_593,
+            minimumRamGB: 2,
+            languages: "Indonesian, Malay",
+            englishOnly: false,
+            languageCodesOverride: ["id", "ms"]
+        ),
+        .init(
+            id: "tinyasr-th",
+            displayName: "TinyASR Thai",
+            engine: .sherpaOnnx,
+            // FLEURS Thai 3.39 CER.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 38_741_731,
+            minimumRamGB: 2,
+            languages: "Thai",
+            englishOnly: false,
+            languageCodesOverride: ["th"]
+        ),
+        .init(
+            id: "tinyasr-vi",
+            displayName: "TinyASR Vietnamese",
+            engine: .sherpaOnnx,
+            // FLEURS WER: Vietnamese 5.04.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 38_730_929,
+            minimumRamGB: 2,
+            languages: "Vietnamese",
+            englishOnly: false,
+            languageCodesOverride: ["vi"]
+        ),
+        .init(
+            id: "tinyasr-ko",
+            displayName: "TinyASR Korean",
+            engine: .sherpaOnnx,
+            // FLEURS Korean 5.15 CER.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 39_708_507,
+            minimumRamGB: 2,
+            languages: "Korean",
+            englishOnly: false,
+            languageCodesOverride: ["ko"]
+        ),
+        .init(
+            id: "tinyasr-ja",
+            displayName: "TinyASR Japanese",
+            engine: .sherpaOnnx,
+            // FLEURS Japanese 6.31 CER.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 40_701_013,
+            minimumRamGB: 2,
+            languages: "Japanese",
+            englishOnly: false,
+            languageCodesOverride: ["ja"]
+        ),
+        .init(
+            id: "tinyasr-zh",
+            displayName: "TinyASR Mandarin Chinese",
+            engine: .sherpaOnnx,
+            // FLEURS Mandarin Chinese 7.98 CER.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 39_185_289,
+            minimumRamGB: 2,
+            languages: "Mandarin Chinese",
+            englishOnly: false,
+            languageCodesOverride: ["zh"]
+        ),
+        .init(
+            id: "tinyasr-yue",
+            displayName: "TinyASR Cantonese",
+            engine: .sherpaOnnx,
+            // FLEURS Cantonese 10.82 CER.
+            repository: "TelegramMessenger/TinyASR",
+            revision: "688bb321efd4609a4ff1378647faba0a6ce4e48e",
+            sherpaFamily: .tinyAsr,
+            sizeBytes: 41_664_988,
+            minimumRamGB: 2,
+            languages: "Cantonese",
+            englishOnly: false,
+            languageCodesOverride: ["yue"]
+        ),
     ]
 
     static func descriptor(for id: String?) -> LocalModelDescriptor? {
@@ -1104,7 +1443,7 @@ enum LocalModelCatalog {
         case "zh", "yue":
             return ["sense-voice"] + largeV3
         case "ko":
-            return ["sense-voice", "zipformer-ko"] + largeV3
+            return ["tinyasr-ko", "sense-voice", "zipformer-ko"] + largeV3
         case "vi":
             return ["zipformer-vi"] + largeV3
         case "hi":
@@ -1112,6 +1451,11 @@ enum LocalModelCatalog {
         case "de", "es", "fr":
             return ["parakeet-tdt-0.6b-ultra", "canary-180m-flash"] + largeV3
         default:
+            if tinyAsrLeads.contains(code), let tiny = tinyAsr(for: code) {
+                return [tiny.id]
+                    + (LocalModelLanguages.parakeetV3.contains(code) ? ["parakeet-tdt-0.6b-ultra"] : [])
+                    + largeV3
+            }
             if LocalModelLanguages.parakeetV3.contains(code) {
                 return ["parakeet-tdt-0.6b-ultra"] + largeV3
             }
@@ -1274,17 +1618,28 @@ enum LocalModelCatalog {
         deviceMemoryGB: Int
     ) -> LocalModelDescriptor? {
         let code = language.lowercased()
-        // Only on an iPhone too small for the multilingual Parakeet, which is
-        // the better model for these two wherever it fits.
-        if ["it", "pt"].contains(code),
-           firstFitting(["parakeet-tdt-0.6b-ultra"], deviceMemoryGB: deviceMemoryGB) == nil {
-            return descriptor(for: "tinyasr-en-es-it-pt")
+        if tinyAsrLeads.contains(code) { return tinyAsr(for: code) }
+        if let model = descriptor(for: starterIDs[code]), deviceMemoryGB >= model.minimumRamGB {
+            return model
         }
-        guard let id = starterIDs[code] else { return nil }
-        guard let model = descriptor(for: id), deviceMemoryGB >= model.minimumRamGB
-        else { return nil }
-        return model
+        // The multilingual Parakeet is the better model wherever it covers the
+        // language and fits. Where it does not, TinyASR goes before the small
+        // Whisper builds.
+        let parakeet = firstFitting(["parakeet-tdt-0.6b-ultra"], deviceMemoryGB: deviceMemoryGB)
+        return parakeet?.covers(code) == true ? nil : tinyAsr(for: code)
     }
+
+    /// TinyASR's row for `language`, or nil.
+    private static func tinyAsr(for language: String) -> LocalModelDescriptor? {
+        all.first { $0.sherpaFamily == .tinyAsr && $0.covers(language) }
+    }
+
+    /// Languages TinyASR leads in: at least 30% fewer errors on FLEURS than the
+    /// multilingual Parakeet, for Thai than Omnilingual and for Korean than
+    /// SenseVoice. See docs/local-model-review.md.
+    private static let tinyAsrLeads: Set<String> = [
+        "bg", "cs", "el", "et", "fi", "hr", "hu", "ko", "lt", "lv", "ro", "sk", "sl", "th"
+    ]
 
     private static func fitting(deviceMemoryGB: Int) -> [LocalModelDescriptor] {
         all.filter { deviceMemoryGB >= $0.minimumRamGB }
@@ -1342,7 +1697,7 @@ enum LocalModelCatalog {
     /// scoring, which keeps its 874 MB large build off first run.
     private static let starterIDs: [String: String] = [
         "de": "canary-180m-flash", "es": "canary-180m-flash", "fr": "canary-180m-flash",
-        "zh": "sense-voice", "yue": "sense-voice", "ko": "sense-voice",
+        "zh": "sense-voice", "yue": "sense-voice",
         // Kanaria: fewer errors than SenseVoice's Japanese, in 287 MB.
         "ja": "kanaria-ja",
         "ru": "giga-am-v4-ru",

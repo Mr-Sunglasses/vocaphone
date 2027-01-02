@@ -503,13 +503,11 @@ object LocalModelCatalog {
         val english = bestEnglish(profile)
         val multilingual = bestMultilingual(profile)
         val regionalLanguage = profile.languages.firstOrNull { it != "en" } ?: profile.language
-        val regional = (
-            starterForLanguage(regionalLanguage)
-                ?: smallPhoneStarter(regionalLanguage).takeUnless {
-                    multilingual?.engine == LocalModelEngine.SHERPA_ONNX &&
-                        multilingual.coversLanguage(regionalLanguage)
-                }
-            )?.takeIf { profile.fits(it) }
+        val regional = starterForLanguage(regionalLanguage)?.takeIf { profile.fits(it) }
+            ?: smallPhoneStarter(regionalLanguage)?.takeIf { profile.fits(it) }?.takeUnless {
+                multilingual?.engine == LocalModelEngine.SHERPA_ONNX &&
+                    multilingual.coversLanguage(regionalLanguage)
+            }
         val compact = smallestCovering(profile)
 
         // First role wins when two roles land on the same model, which is why
@@ -568,10 +566,18 @@ object LocalModelCatalog {
             .maxByOrNull { scoreModel(it, profile) }
 
     private fun smallestCovering(profile: DeviceProfile): LocalModelDescriptor? =
-        all.filter { profile.fits(it) && it.coversAll(profile.languages) }
-            .minByOrNull { it.sizeBytes }
-            ?: all.filter { profile.fits(it) && it.coversLanguage(profile.language) }
-                .minByOrNull { it.sizeBytes }
+        smallest(all.filter { profile.fits(it) && it.coversAll(profile.languages) })
+            ?: smallest(all.filter { profile.fits(it) && it.coversLanguage(profile.language) })
+
+    /**
+     * The smallest download of [models]. A TinyASR row goes before Whisper Tiny,
+     * which is half a megabyte less than some of them and far less accurate.
+     */
+    internal fun smallest(models: List<LocalModelDescriptor>): LocalModelDescriptor? =
+        models.filter { it.sherpaFamily == SherpaFamily.TINY_ASR }.ifEmpty { models }
+            .minWithOrNull(
+                compareBy<LocalModelDescriptor> { it.sizeBytes }.thenBy { it.minimumRamGB }.thenBy { it.id },
+            )
 
     private fun firstFitting(
         profile: DeviceProfile,
@@ -698,7 +704,7 @@ object LocalModelCatalog {
         val id = when (language.lowercase(Locale.ROOT)) {
             "en" -> "parakeet-tdt-ctc-110m-en"
             "de", "es", "fr" -> "canary-180m-flash"
-            "zh", "yue", "ko" -> "sense-voice"
+            "zh", "yue" -> "sense-voice"
             // Kanaria: fewer errors than SenseVoice's Japanese and the retired
             // Parakeet's, in 287 MB.
             "ja" -> "kanaria-ja"
@@ -709,21 +715,23 @@ object LocalModelCatalog {
             // FLEURS Hindi. A phone without sherpa, or without the memory,
             // still falls through to Whisper scoring.
             "hi" -> "indic-conformer-hi"
+            in TINY_ASR_LEADS -> return tinyAsr(language)
             else -> null
         }
         return id?.let { find(it) }
     }
 
     /**
-     * The specialist for a phone too small for the multilingual Parakeet, which
-     * is the better model for these languages wherever it fits. Without one,
-     * such a phone started Italian and Portuguese on Whisper Tiny.
+     * The start for a language whose only other answer is Whisper: the
+     * multilingual Parakeet does not cover it, or the phone is too small for it.
+     * Without TinyASR, such a phone started on Whisper Tiny to Small.
      */
-    private fun smallPhoneStarter(language: String): LocalModelDescriptor? =
-        when (language.lowercase(Locale.ROOT)) {
-            "it", "pt" -> find("tinyasr-en-es-it-pt")
-            else -> null
-        }
+    private fun smallPhoneStarter(language: String): LocalModelDescriptor? = tinyAsr(language)
+
+    /** TinyASR's row for [language], or null. */
+    private fun tinyAsr(language: String): LocalModelDescriptor? = language.lowercase(Locale.ROOT).let { code ->
+        all.firstOrNull { it.sherpaFamily == SherpaFamily.TINY_ASR && it.coversLanguage(code) }
+    }
 }
 
 /**
@@ -734,7 +742,7 @@ enum class ModelPickRole(val label: String) {
     ENGLISH("Best for English"),
     MULTILINGUAL("Multilingual"),
     REGIONAL("Your language"),
-    COMPACT("Smallest download"),
+    COMPACT("Small download"),
 }
 
 data class ModelPick(val role: ModelPickRole, val model: LocalModelDescriptor)
@@ -769,6 +777,14 @@ private val MULTILINGUAL_PREFERENCE = listOf(
     "canary-180m-flash",
     "sense-voice",
 )
+
+/**
+ * Languages TinyASR leads in: at least 30% fewer errors on FLEURS than the
+ * multilingual Parakeet, for Thai than Omnilingual and for Korean than SenseVoice.
+ * See docs/local-model-review.md.
+ */
+private val TINY_ASR_LEADS =
+    setOf("bg", "cs", "el", "et", "fi", "hr", "hu", "ko", "lt", "lv", "ro", "sk", "sl", "th")
 
 internal val SENSE_VOICE_LANGUAGES = setOf("zh", "en", "ja", "ko", "yue")
 

@@ -209,6 +209,7 @@ impl Engine {
         recognition.push(audio);
         recognition.finish();
         let mut text = String::new();
+        // A sentence at a time, or as much as was said between two pauses.
         for words in &mut recognition {
             for word in words {
                 if !word.join && !text.is_empty() {
@@ -216,8 +217,11 @@ impl Engine {
                 }
                 text.push_str(&word.text);
             }
+            if matches!(code, "ta" | "te" | "kn" | "ml") {
+                text = closing_with_a_stop(text);
+            }
         }
-        Ok(text.trim().to_string())
+        Ok(composing_sara_am(text.trim()))
     }
 }
 
@@ -241,6 +245,48 @@ fn hear(detector: &lid::Model, audio: &[f32], codes: &[&str]) -> Option<Heard> {
         })
         .collect();
     Some(Heard { shares })
+}
+
+/// Thai's sara am (U+0E33) as the one character a keyboard types. TinyASR writes
+/// its two halves, with or without a tone mark between them: they look the same,
+/// but no search or dictionary matches them, and Unicode's NFC does not join them.
+fn composing_sara_am(text: &str) -> String {
+    const NIKHAHIT: char = '\u{0E4D}';
+    const SARA_AA: char = '\u{0E32}';
+    const SARA_AM: char = '\u{0E33}';
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.chars();
+    while let Some(letter) = rest.next() {
+        if letter == NIKHAHIT {
+            let mut after = rest.clone();
+            let mut next = after.next();
+            let tone = next.filter(|mark| ('\u{0E48}'..='\u{0E4B}').contains(mark));
+            if tone.is_some() {
+                next = after.next();
+            }
+            if next == Some(SARA_AA) {
+                out.extend(tone);
+                out.push(SARA_AM);
+                rest = after;
+                continue;
+            }
+        }
+        out.push(letter);
+    }
+    out
+}
+
+/// The model for Tamil, Telugu, Kannada and Malayalam ends nearly everything with
+/// an apostrophe where the full stop belongs. None of them ends a word with one.
+fn closing_with_a_stop(mut text: String) -> String {
+    let said = text.trim_end_matches(['\'', '.']).len();
+    if text[said..].contains('\'') {
+        text.truncate(said);
+        if !text.is_empty() && !text.ends_with(['?', '!']) {
+            text.push('.');
+        }
+    }
+    text
 }
 
 /// Those of `languages` the model has, in the caller's order, or all of the
@@ -307,6 +353,36 @@ mod tests {
             "Hola, buenos días. Good morning everyone. Empezamos ahora."
         );
         assert_eq!(Decoded::from(vec![]), Decoded::default());
+    }
+
+    #[test]
+    fn writes_thai_sara_am_as_one_character() {
+        for (halves, whole) in [
+            ("\u{0E17}\u{0E4D}\u{0E32}", "\u{0E17}\u{0E33}"),
+            (
+                "\u{0E19}\u{0E4D}\u{0E49}\u{0E32}",
+                "\u{0E19}\u{0E49}\u{0E33}",
+            ),
+            // A nikhahit of its own stays.
+            ("\u{0E4D}\u{0E49}", "\u{0E4D}\u{0E49}"),
+            ("NASA", "NASA"),
+        ] {
+            assert_eq!(composing_sara_am(halves), whole);
+        }
+    }
+
+    #[test]
+    fn closes_with_a_stop_for_an_apostrophe() {
+        for (written, meant) in [
+            ("ధన్యవాదాలు'", "ధన్యవాదాలు."),
+            ("நன்றி.'.", "நன்றி."),
+            ("ನಿಜವೇ?'", "ನಿಜವೇ?"),
+            ("നന്ദി.", "നന്ദി."),
+            ("നന്ദി", "നന്ദി"),
+            ("'", ""),
+        ] {
+            assert_eq!(closing_with_a_stop(written.to_string()), meant);
+        }
     }
 
     #[test]
